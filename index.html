@@ -47,7 +47,7 @@
     <button class="pill" id="bHr"><svg class="i" aria-hidden="true"><use href="#i-heart"/></svg><span id="sHr"></span></button>
     <button class="pill" id="bStrava"><svg class="i" aria-hidden="true"><use href="#i-up"/></svg><span id="sStrava"></span></button>
     <button class="tvb" id="bTv" aria-label="Ver en la TV" title="Ver en la TV"><svg class="i" aria-hidden="true"><use href="#i-tv"/></svg></button>
-    <details id="acc"><summary id="ini" aria-label="Cuenta">C</summary><div><span id="who"></span><button class="quiet" id="bSettings">Ajustes</button><button class="quiet" id="bOut">Cerrar sesión</button></div></details>
+    <details id="acc"><summary id="ini" aria-label="Cuenta">C</summary><div><span id="who"></span><button class="quiet" id="bSettings">Ajustes</button><a class="btn quiet" id="bManual" href="/manual" target="_blank" rel="noopener">Manual</a><button class="quiet" id="bOut">Cerrar sesión</button></div></details>
   </div>
   <div id="hero"><canvas id="heroCv" aria-hidden="true"></canvas><div id="heroTx"></div></div>
   <main>
@@ -83,7 +83,7 @@
     <div><span>Velocidad, km/h</span><b id="vV">0</b><small id="vVa"></small></div>
     <div id="gear" class="gears" role="img" aria-label="Marcha puesta" hidden></div>
   </div>
-  <div id="mid"><div class="r" id="leaf"></div><div class="r" id="goog"></div><canvas class="r" id="rib" aria-hidden="true"></canvas><i class="r" id="dot" aria-hidden="true"></i><p class="r" id="satMsg" hidden></p><canvas class="r" id="map" role="img" aria-label="Trazado completo de la ruta"></canvas><canvas class="p" id="pv" role="img" aria-label="Bloques del entreno y potencia real"></canvas><div id="msg" role="status" hidden></div></div>
+  <div id="mid"><div class="r" id="leaf"></div><div class="r" id="calle" hidden></div><div class="r" id="goog"></div><canvas class="r" id="rib" aria-hidden="true"></canvas><i class="r" id="dot" aria-hidden="true"></i><p class="r" id="satMsg" hidden></p><canvas class="r" id="map" role="img" aria-label="Trazado completo de la ruta"></canvas><canvas class="p" id="pv" role="img" aria-label="Bloques del entreno y potencia real"></canvas><div id="msg" role="status" hidden></div></div>
   <div id="rgt">
     <div class="g0 r"><span>Pendiente</span><b id="hG">0 %</b><span id="hE"></span></div>
     <div class="two r"><div><span>Recorrido</span><b id="kDone"></b></div><div><span>Te queda</span><b id="kLeft"></b></div></div>
@@ -124,12 +124,14 @@
 
 <dialog id="dCard"></dialog>
 <dialog id="dSet"><form method="dialog">
-  <h2>Ajustes</h2>
+  <h2>Ajustes</h2><p class="soft" style="margin:0">Todo explicado en el <a href="/manual#ajustes" target="_blank" rel="noopener">manual</a>.</p>
   <label>FTP, W<small>Potencia que puedes mantener alrededor de una hora. Los entrenos por potencia se calculan con ella.</small><input id="cFtp" type="number" min="50" max="600" step="1"></label>
   <div class="row" style="flex-wrap:nowrap"><label style="flex:1">Tu peso, kg<input id="cRider" type="number" min="30" max="200" step="0.5"></label><label style="flex:1">Peso de la bici, kg<input id="cBike" type="number" min="4" max="30" step="0.5"></label></div>
   <div class="row" style="flex-wrap:nowrap;align-items:start"><label style="flex:1">Platos<select id="gRing"></select><input id="gRingX" aria-label="Platos, dientes separados por comas" placeholder="52, 36" hidden></label><label style="flex:1">Casete<select id="gCas"></select><input id="gCasX" aria-label="Piñones, dientes separados por comas" placeholder="10, 11, 12" hidden></label></div>
   <div id="gNow" class="gears" aria-hidden="true" hidden></div>
   <small><span id="gSt" role="status"></span> Pon el mismo desarrollo que tengas en la app de Stages: Cota no lo cambia en la bici.</small>
+  <label class="row" style="flex-wrap:nowrap"><input type="checkbox" id="cTvWait"><span>Música de espera en la TV<small>Suena en la TV vinculada mientras no compartes ningún entreno.</small></span></label>
+  <label class="row" style="flex-wrap:nowrap"><input type="checkbox" id="cTvNews"><span>Noticias en la TV en espera<small>Titulares de actualidad en la pantalla de espera.</small></span></label>
   <label class="row" style="flex-wrap:nowrap"><input type="checkbox" id="cTvSnd"><span>Música en la TV<small>Con la TV conectada, la música de los entrenos por potencia suena en ella y no en este aparato.</small></span></label>
   <label class="row" style="flex-wrap:nowrap"><input type="checkbox" id="cCoast"><span>Seguir rodando al dejar de pedalear<small>Con la inercia de la carretera. Sin marcar, la velocidad baja a cero en unos segundos.</small></span></label>
   <label>Suavizado del desnivel<small>Cuanto más fuerte, menos saltos y rampas más redondeadas.</small><select id="cSmooth"><option value="suave">Suave (25 m)</option><option value="media">Medio (50 m)</option><option value="fuerte">Fuerte (100 m)</option></select></label>
@@ -211,6 +213,7 @@
 <script src="rutas-asturias.js"></script>
 <script src="zonas.js"></script>
 <script src="music.js"></script>
+<script src="calle.js"></script>
 <script src="app.js"></script>
 <script src="mapa.js"></script>
 </body>

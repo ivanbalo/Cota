@@ -19,13 +19,14 @@ const DIR = process.env.COTA_DATA || path.join(__dirname, 'datos'), DATA = path.
 const OLD = path.join(process.env.COTA_DATA || __dirname, 'strava.json'); // versión anterior, sin cuentas
 const FILES = { '/': ['index.html', 'text/html; charset=utf-8'], '/core.js': ['core.js', 'text/javascript; charset=utf-8'], '/ruta-ejemplo.js': ['ruta-ejemplo.js', 'text/javascript; charset=utf-8'],
   '/leaflet.js': ['leaflet/leaflet.js', 'text/javascript; charset=utf-8'], '/leaflet.css': ['leaflet/leaflet.css', 'text/css; charset=utf-8'] };
-for (const f of ['app.js', 'music.js', 'app.css', 'rutas-asturias.js', 'zonas.js', 'mapa.js']) FILES['/' + f] = [f, (f.endsWith('js') ? 'text/javascript' : 'text/css') + '; charset=utf-8'];
+FILES['/maplibre/maplibre-gl.js'] = ['maplibre/maplibre-gl.js', 'text/javascript; charset=utf-8']; FILES['/maplibre/maplibre-gl.css'] = ['maplibre/maplibre-gl.css', 'text/css; charset=utf-8']; FILES['/manual'] = ['manual.html', 'text/html; charset=utf-8'];
+for (const f of ['calle.js', 'app.js', 'music.js', 'app.css', 'rutas-asturias.js', 'zonas.js', 'mapa.js']) FILES['/' + f] = [f, (f.endsWith('js') ? 'text/javascript' : 'text/css') + '; charset=utf-8'];
 for (const f of ['barlow-latin-400-normal', 'barlow-latin-500-normal', 'barlow-latin-600-normal', 'barlow-condensed-latin-600-normal', 'barlow-condensed-latin-700-normal']) FILES[`/fuentes/${f}.woff2`] = [`fuentes/${f}.woff2`, 'font/woff2'];
 for (const f of ['icono-180.png', 'icono-192.png', 'icono-512.png']) FILES['/' + f] = ['iconos/' + f, 'image/png'];
 FILES['/manifest.webmanifest'] = ['manifest.webmanifest', 'application/manifest+json; charset=utf-8'];
 const STORES = ['routes', 'rides', 'plans'];
 const TRAZA = process.env.COTA_TRAZADO || 'https://valhalla1.openstreetmap.de/route?json=', LUGAR = process.env.COTA_LUGARES || 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=es&q=';
-const VERSION = '18';
+const VERSION = '19';
 const states = new Map(), DAY = 864e5;
 class Fail extends Error { constructor(code, msg) { super(msg); this.code = code; } }
 /* Límite de intentos por ventana de tiempo. Detrás de un proxy, la dirección real es la última de X-Forwarded-For. */
@@ -200,7 +201,24 @@ function listen(req, res, ch) { stream(req, res); ch.clients.add(res); res.on('c
 const pairs = new Map(), tickets = new Map(), TVUA = /SMART-TV|SmartTV|Smart-TV|Web0S|NetCast|BRAVIA|HbbTV|GoogleTV|Android TV|AFT[A-Z]/i;
 const tvUser = (req, q) => { const k = q?.get('k'), c = (/^[0-9a-f]{64}$/.test(k || '') && k) || (/(?:^|;\s*)cotatv=([0-9a-f]{64})/.exec(req.headers.cookie || '') || [])[1], t = c && D.tvs?.[sha(c)]; return t && t.exp > Date.now() ? D.users.find(u => u.id === t.user) : null; };
 function newCode(p) { pairs.delete(p.code); do p.code = String(crypto.randomInt(0, 1e6)).padStart(6, '0'); while (pairs.has(p.code)); p.end = Date.now() + 6e5; pairs.set(p.code, p); emit(p.res, 'code', JSON.stringify({ code: p.code, host: pubHost() })); }
+/* Titulares para la TV en espera. Las fuentes se cambian con COTA_NOTICIAS (direcciones RSS separadas por comas). */
+const FEEDS = (process.env.COTA_NOTICIAS || 'https://news.google.com/rss?hl=es&gl=ES&ceid=ES:es,https://api2.rtve.es/rss/temas_noticias.xml,https://www.europapress.es/rss/rss.aspx').split(',').map(s => s.trim()).filter(Boolean), newsC = { t: 0, items: [], p: null };
+const unx = s => s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/<[^>]+>/g, '').replace(/&(#\d+|#x[\da-f]+|amp|lt|gt|quot|apos|nbsp);/gi, (m, e) => e[0] === '#' ? String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : +e.slice(1)) : { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }[e.toLowerCase()]).replace(/\s+/g, ' ').trim();
+async function headlines() {
+  if (Date.now() - newsC.t < 9e5) return newsC.items; if (newsC.p) return newsC.p;
+  return newsC.p = (async () => {
+    const all = []; await Promise.all(FEEDS.map(async u => { try {
+      const r = await fetch(u, { signal: AbortSignal.timeout(8000), headers: { 'user-agent': 'Cota (TV en espera)' } }); if (!r.ok) return; const x = (await r.text()).slice(0, 2e6), chan = unx((/<title>([\s\S]*?)<\/title>/.exec(x) || [])[1] || '');
+      for (const it of x.match(/<item[\s>][\s\S]*?<\/item>/g) || []) { let t = unx((/<title>([\s\S]*?)<\/title>/.exec(it) || [])[1] || ''), f = unx((/<source[^>]*>([\s\S]*?)<\/source>/.exec(it) || [])[1] || ''); const d = Date.parse(unx((/<pubDate>([\s\S]*?)<\/pubDate>/.exec(it) || [])[1] || '')) || 0;
+        if (f && t.endsWith(' - ' + f)) t = t.slice(0, -f.length - 3); if (t.length > 12 && t.length < 220) all.push({ t, f: f || chan.replace(/ - .*$/, '').slice(0, 40), d }); }
+    } catch {} }));
+    const seen = new Set(), items = all.filter(n => Date.now() - n.d < 2 * DAY || !n.d).sort((a, b) => b.d - a.d).filter(n => { const k = n.t.toLowerCase().slice(0, 50); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 24)
+      .map(n => ({ t: n.t, f: n.f, h: n.d ? new Date(n.d).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' }) : '' }));
+    if (items.length) { newsC.items = items; newsC.t = Date.now(); } else newsC.t = Date.now() - 6e5; newsC.p = null; return newsC.items;
+  })();
+}
 const TVWEB = {
+  async '/tv/noticias'(req, res, q) { if (!tvUser(req, q) && !userOf(req)) return send(res, 401, { error: 'Vincula la TV.' }, { 'access-control-allow-origin': '*' }); send(res, 200, { items: await headlines() }, { 'access-control-allow-origin': '*' }); },
   '/tv': (req, res) => file(req, res, 'tv.html', 'text/html; charset=utf-8'),
   '/tv/events'(req, res, q) {
     const u = tvUser(req, q) || userOf(req); if (u) { const ch = chan(u.id); if (ch.clients.size >= 10) throw new Fail(429, 'Hay demasiadas pantallas abiertas.'); return listen(req, res, ch); }
@@ -255,7 +273,7 @@ const PRIVATE = {
       s.drive = { rings: list(j.drive.rings), cogs: list(j.drive.cogs), f: map(j.drive.f), r: map(j.drive.r), loose: !!j.drive.loose };
     }
     if (['techno', 'bacalao', 'edm', 'euro', 'sorpresa'].includes(j.genre)) s.genre = j.genre;
-    for (const k of ['auto', 'music', 'coast', 'tvSound']) if (typeof j[k] === 'boolean') s[k] = j[k];
+    for (const k of ['auto', 'music', 'coast', 'tvSound', 'tvWait', 'tvNews']) if (typeof j[k] === 'boolean') s[k] = j[k];
     if (['suave', 'media', 'fuerte'].includes(j.smooth)) s.smooth = j.smooth;
     if (typeof j.gkey === 'string' && /^[\w-]{0,100}$/.test(j.gkey)) s.gkey = j.gkey;
     save(); send(res, 200, { ok: true });

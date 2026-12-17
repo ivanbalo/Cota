@@ -1,4 +1,10 @@
-# Novedades de Cota, versión 18
+# Novedades de Cota, versión 19
+
+- **Ruta nueva: Gijón - Oviedo** (29 km), con **vista a pie de calle**: una cámara a la altura de los ojos avanza por la carretera, con relieve y edificios en 3D, sin saltos. Es un mapa 3D de OpenStreetMap, no fotos. También se ve en la TV.
+- **TV en espera:** con la TV vinculada y sin ningún entreno compartido, suena música tranquila y salen la hora y titulares de actualidad. Se desactivan en Ajustes.
+- **Manual:** en el menú de tu cuenta, con todas las funciones y ajustes.
+
+# Novedades de la versión 18
 
 - **Música nueva.** Cuatro estilos: Techno, Bacalao 90, EDM al estilo Guetta y Eurodance 90, y «Sorpresa», que elige uno distinto cada vez. Se elige junto al volumen. Bombo marcado, palmas, bajo y acordes en cada estilo. En la recuperación suena suave; antes de cada serie hay subidón con redoble, y la serie empieza con el golpe. Cada entreno suena distinto: cambian la tonalidad, los acordes, los ritmos y las melodías.
 - **Música en la TV.** Con «Música en la TV» en Ajustes, suena en la TV y no en el móvil. También los pitidos de cambio de bloque.

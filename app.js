@@ -12,7 +12,7 @@ let toastT; const toast = m => { $('toast').textContent = m; $('toast').hidden =
 const ask = t => new Promise(ok => { const d = $('dAsk'); $('askT').textContent = t; d.returnValue = ''; d.onclose = () => ok(d.returnValue === 'ok'); d.showModal(); });
 
 /* ---------- Ajustes y almacenamiento ---------- */
-const cfg = { rider: 75, bike: 8, smooth: 'media', maxGrade: 20, difficulty: 100, ftp: 0, gkey: '', auto: false, music: false, vol: 70, genre: 'sorpresa', tvSound: false, coast: false, drive: null };
+const cfg = { rider: 75, bike: 8, smooth: 'media', maxGrade: 20, difficulty: 100, ftp: 0, gkey: '', auto: false, music: false, vol: 70, genre: 'sorpresa', tvSound: false, tvWait: true, tvNews: true, coast: false, drive: null };
 let user = null;
 let saveT, saveK = new Set(); const saveCfg = only => { // los ajustes van con la cuenta. Con «only» se envía solo ese, para no pisar lo cambiado en otro aparato
   for (const k of only ? [only] : Object.keys(cfg)) saveK.add(k);
@@ -296,7 +296,7 @@ let homeN = 0;
 const ico = n => `<svg class="i" aria-hidden="true"><use href="#${n}"/></svg>`;
 const hm = s => { const m = Math.max(1, Math.round(s / 60)); return m < 60 ? m + ' min' : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`; };
 /* Rutas incluidas: no ocupan la cuenta ni se copian al disco */
-const CAT = self.COTA_RUTAS ? COTA_RUTAS.rutas.map(q => ({ id: q.id, name: q.name, credit: COTA_RUTAS.credit, cat: true, created: 0, pts: q.v ? q.p.concat(q.p.slice(0, -1).reverse()) : q.p })) : [];
+const CAT = self.COTA_RUTAS ? COTA_RUTAS.rutas.map(q => ({ id: q.id, name: q.name, credit: COTA_RUTAS.credit, cat: true, calle: !!q.calle, created: 0, pts: q.v ? q.p.concat(q.p.slice(0, -1).reverse()) : q.p })) : [];
 const zonas = new Map(), zona = r => { if (!zonas.has(r.id)) { const q = r.pts.find(p => p); zonas.set(r.id, self.COTA_ZONA && q ? COTA_ZONA(q[0], q[1]) : { pais: '', provincia: '' }); } return zonas.get(r.id); };
 const zonaTx = z => [z.provincia, z.pais].filter(Boolean).join(', ');
 const plain = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -431,8 +431,8 @@ function openRide(r, sim = false, prev = null, from = 0) {
   if (!sim && !bike.ok) return toast('Conecta primero la bicicleta.');
   demo = !!sim; finishing = false;
   ride = new C.Ride(build(r), { rider: cfg.rider, bike: cfg.bike, difficulty: cfg.difficulty, coast: cfg.coast, sim: demo, warp: demo ? +$('warp').value : 1 });
-  if (prev) { rec = prev; ride.samples = prev.samples; ride.pauses = prev.pauses || []; ride.d = last(prev.samples).d; const p = last(ride.pauses); if (!p || p[1] != null) ride.pauses.push([last(prev.samples).t + 1000, null]); }
-  else rec = { id: uid(), routeId: r.id, name: r.name, demo, ftp: cfg.ftp, state: 'live', start: 0, samples: ride.samples, pauses: ride.pauses, smooth: cfg.smooth, maxGrade: cfg.maxGrade };
+  if (prev) { rec = prev; rec.calle = !!r.calle; ride.samples = prev.samples; ride.pauses = prev.pauses || []; ride.d = last(prev.samples).d; const p = last(ride.pauses); if (!p || p[1] != null) ride.pauses.push([last(prev.samples).t + 1000, null]); }
+  else rec = { id: uid(), routeId: r.id, name: r.name, calle: !!r.calle, demo, ftp: cfg.ftp, state: 'live', start: 0, samples: ride.samples, pauses: ride.pauses, smooth: cfg.smooth, maxGrade: cfg.maxGrade };
   $('home').hidden = true; $('ride').hidden = false; if (demo) live.gear = null; gearPlace(); gearPaint(); $('ride').className = ''; $('diff').value = cfg.difficulty; $('diffO').textContent = cfg.difficulty + ' %';
   $('warpL').hidden = !demo; $('fromL').hidden = !!prev; $('from').value = 0; $('from').max = Math.floor(ride.route.total / 1000); if (prev && prev.samples[0].o) ride.o = prev.samples[0].o; $('bGo').textContent = prev ? 'Continuar' : 'Empezar'; lastSent = null; $('rName').textContent = r.name; ghost = null; if (!prev && from) { ride.from(from); $('from').value = nf(ride.d / 1000, 1).replace(',', '.'); } pastRides = null; const me = ride; all('rides').then(q => { if (ride === me) pastRides = q.filter(x => x.state === 'done' && x.routeId === r.id && !!x.demo === demo && x.samples.length > 30); if (prev && ride === me) pickGhost(); }); unzip(); satOpen(ride.route);
 }
@@ -544,7 +544,7 @@ $('bSkip').onclick = () => { if (ride.state === 'ready') return toast('Empieza e
 addEventListener('keydown', e => { if (!ride || /INPUT|SELECT/.test(e.target.tagName) || document.querySelector('dialog[open]')) return; if (e.key.toLowerCase() === 'm' && ride.flat && !e.ctrlKey && !e.metaKey) return $('bMus').click(); if (e.key === ' ' && (e.target.tagName !== 'BUTTON' || document.documentElement.classList.contains('idle'))) { e.preventDefault(); return $('bGo').click(); } const n = { ArrowUp: 1, ArrowDown: -1, PageUp: 5, PageDown: -5 }[e.key]; if (n && ride.flat) { e.preventDefault(); adjust(n); } });
 $('warp').onchange = e => { if (ride && demo) ride.cfg.warp = +e.target.value; };
 $('bFs').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => {});
-function leave() { clearInterval(timer); djOff(); if (!demo && bike.ok) pushCmd({ k: 'g', v: 0 }); lock?.release?.().catch(() => {}); lock = null; ride = null; if (document.fullscreenElement && !tvOn) document.exitFullscreen(); }
+function leave() { clearInterval(timer); djOff(); sat.calle?.remove(); sat.calle = null; if (!demo && bike.ok) pushCmd({ k: 'g', v: 0 }); lock?.release?.().catch(() => {}); lock = null; ride = null; if (document.fullscreenElement && !tvOn) document.exitFullscreen(); }
 async function finish() { if (finishing) return; finishing = true; const now = Date.now(); if (ride.state === 'riding') ride.pause(now); const p = last(ride.pauses); if (p && p[1] == null) ride.pauses.pop(); rec.state = 'done'; const r = rec; await persist(); leave(); await summary(r); if (cfg.auto && !r.demo && strava?.connected && r.samples.length >= 60) $('bUp').click(); }
 addEventListener('beforeunload', e => { if (ride && ride.samples.length) { persist(); e.preventDefault(); } });
 
@@ -558,8 +558,12 @@ function loadGoogle(key) {
 }
 self.gm_authFailure = () => { sat.bad = cfg.gkey; toast('Google ha rechazado la clave. Revisa en Ajustes que tenga activada Maps JavaScript API y la facturación.'); if (ride && !ride.flat) satOpen(ride.route); };
 async function satOpen(rt) {
-  const me = ride; sat.mode = ''; $('leaf').hidden = $('goog').hidden = $('dot').hidden = $('rib').hidden = true; const relief = t => { $('rib').hidden = false; sat.mode = 'rib'; m(t); draw(true); }; const m = t => { $('satMsg').hidden = !t; $('satMsg').textContent = t || ''; };
+  const me = ride; sat.mode = ''; $('leaf').hidden = $('goog').hidden = $('dot').hidden = $('rib').hidden = $('calle').hidden = true; sat.calle?.remove(); sat.calle = null; const relief = t => { $('rib').hidden = false; sat.mode = 'rib'; m(t); draw(true); }; const m = t => { $('satMsg').hidden = !t; $('satMsg').textContent = t || ''; };
   if (PREVIEW) return relief('Vista en relieve. El satélite se ve en la versión para el ordenador.');
+  if (rec?.calle && !PREVIEW) try { // vista a pie de calle, solo en las rutas preparadas para ella
+    m('Cargando la vista de calle'); await Calle.load('/'); if (ride !== me) return; if (!Calle.ok()) throw new Error('Este aparato no puede mostrar la vista de calle. Se ve el satélite.');
+    $('calle').hidden = false; sat.calle = new Calle($('calle'), rt, Array.from(rt.lat, (a, i) => [a, rt.lon[i]])); sat.mode = 'calle'; return m('');
+  } catch (e) { if (ride !== me) return; $('calle').hidden = true; toast(e.message); }
   if (cfg.gkey && cfg.gkey !== sat.bad) try {
     m('Cargando Google Maps'); await loadGoogle(cfg.gkey); if (ride !== me || cfg.gkey === sat.bad) return;
     const q = rt.at(ride.d), c = { lat: q.lat, lng: q.lon }, path = Array.from(rt.lat, (a, i) => ({ lat: a, lng: rt.lon[i] })); $('goog').hidden = false;
@@ -577,6 +581,7 @@ async function satOpen(rt) {
   sat.mode = 'leaf';
 }
 function satMove(q) {
+  if (sat.mode === 'calle') return sat.calle.set(ride.d, ride.v * (ride.cfg.warp || 1), ride.state === 'riding' && !ride.auto);
   if (sat.mode === 'goog') sat.goog.setCenter({ lat: q.lat, lng: q.lon });
   else if (sat.mode === 'leaf' && !sat.leaf._animatingZoom) { const s = sat.leaf.getSize(), e = $('leaf'); if (s.x !== e.clientWidth || s.y !== e.clientHeight) sat.leaf.invalidateSize({ animate: false }); sat.leaf.setView([q.lat, q.lon], sat.leaf.getZoom(), { animate: false }); }
 }
@@ -669,13 +674,13 @@ $('twOff').onclick = async () => { if (await ask('¿Desvincular todas tus TV? Pa
 for (const [b, p] of [['tvOn', '/on'], ['tvOff', '/off']]) $(b).onclick = async () => { $('tvErr').hidden = true; try { await tvAsk(p, true); net.sent = null; } catch (e) { $('tvErr').textContent = e instanceof TypeError || e.message === 'No encontrado.' ? 'Cota está cerrada o sigue abierta la versión anterior. Cierra esta ventana y todas las ventanas negras de Cota, y vuelve a abrir «iniciar».' : e.message; $('tvErr').hidden = false; } };
 function tvState1() {
   if ($('sum').hidden === false) return { mode: 'sum', title: $('sTitle').textContent, tot: [...$('tot').children].slice(0, 12).map(e => [e.children[0].textContent, e.children[1].textContent]) };
-  if (!ride) return { mode: 'home' };
+  if (!ride) return { mode: 'home', espera: cfg.tvWait, news: cfg.tvNews, vol: cfg.vol / 100 };
   const t = {}, gear = gearNow(); for (const i of IDS) t[i] = $(i).textContent; const o = { mode: ride.flat ? 'power' : 'ride', t, gear, msg: $('msg').hidden ? '' : $('msg').textContent, bp: net.bp || 0 }; if (ride.flat) return { ...o, mus: musState() };
   const k = $('climb').children, n = ride.samples.length; return { ...o, route: rec.id, d: ride.d, v: ride.v * (ride.cfg.warp || 1), moving: ride.state === 'riding' && !ride.auto, climb: [...k].filter(e => e.tagName !== 'DIV').map(e => e.textContent).concat(['', '']).slice(0, 3).concat($('climb').querySelector('i') ? parseInt($('climb').querySelector('i').style.width) : null), ghost: ghost && n ? ghost[Math.min(n, ghost.length) - 1].d : null, gTxt: $('ghost').hidden ? '' : $('gD').textContent, gOk: $('gD').style.color.includes('ok') };
 }
 function tvRoute() {
   const rt = ride.route, n = Math.min(3000, rt.n), r = (a, k) => Array.from({ length: n + 1 }, (_, i) => +rt.at(rt.total * i / n)[a].toFixed(k));
-  return { id: rec.id, n, total: rt.total, lat: r('lat', 5), lon: r('lon', 5), ele: r('ele', 1), grade: Array.from({ length: n }, (_, i) => +rt.gradeAt(rt.total * (i + .5) / n).toFixed(1)), spain: inSpain(rt), tiles: IGN };
+  return { id: rec.id, n, total: rt.total, lat: r('lat', 5), lon: r('lon', 5), ele: r('ele', 1), grade: Array.from({ length: n }, (_, i) => +rt.gradeAt(rt.total * (i + .5) / n).toFixed(1)), spain: inSpain(rt), tiles: IGN, calle: !!rec.calle };
 }
 async function tvTick() {
   if (!net.on || net.busy || !user) return; const now = Date.now(); if (!ride && now - net.t < 2000) return; if (SRV.web && !net.clients && now - net.t < 5000) return; // sin pantallas mirando, casi no gasta datos
@@ -739,8 +744,8 @@ $('bStrava').onclick = async () => { if (PREVIEW) return toast('Strava está dis
 $('fStrava').onsubmit = async e => { e.preventDefault(); const r = await fetch('/api/strava/config', { method: 'POST', body: JSON.stringify({ clientId: $('cId').value, clientSecret: $('cSecret').value }) }).catch(() => null), j = r ? await r.json() : { error: noSrv() }; if (r?.ok) location.href = '/strava/login'; else { $('eStrava').textContent = j.error; $('eStrava').hidden = false; } };
 
 /* ---------- Ajustes ---------- */
-$('bSettings').onclick = () => { $('cFtp').value = cfg.ftp || ''; $('cGkey').value = cfg.gkey; $('gBox').hidden = $('autoL').hidden = PREVIEW; $('cAuto').checked = cfg.auto; $('acc').open = false; $('cRider').value = cfg.rider; $('cBike').value = cfg.bike; $('cSmooth').value = cfg.smooth; $('cMax').value = cfg.maxGrade; $('cCoast').checked = cfg.coast; $('cTvSnd').checked = cfg.tvSound; gearDlg.k = ''; gearDlg(); $('dSet').returnValue = ''; $('dSet').showModal(); };
-$('dSet').onclose = async () => { if ($('dSet').returnValue !== 'ok') return; const gk = $('cGkey').value.trim(), dv = gearRead(); if (!dv) toast('No he guardado el desarrollo: platos de 20 a 80 dientes y piñones de 8 a 60, separados por comas.'); else if (!sameT(dv.rings, cfg.drive.rings) || !sameT(dv.cogs, cfg.drive.cogs)) cfg.drive = { ...dv, f: {}, r: {} }; if (gk !== cfg.gkey && self.google) toast('Recarga la página para usar la clave nueva.'); Object.assign(cfg, { ftp: Math.round(C.clamp(+$('cFtp').value || 0, 0, 600)), gkey: gk, auto: $('cAuto').checked, coast: $('cCoast').checked, tvSound: $('cTvSnd').checked, rider: C.clamp(+$('cRider').value || 75, 30, 200), bike: C.clamp(+$('cBike').value || 8, 4, 30), smooth: $('cSmooth').value, maxGrade: +$('cMax').value }); saveCfg(); cache.clear(); if (bike.ok && ctl.mode === 'stages' && !ctl.busy) { ctl.busy = true; try { await request(C.stages.weight(cfg.rider, cfg.bike), 3); } catch {} ctl.busy = false; } home(); };
+$('bSettings').onclick = () => { $('cFtp').value = cfg.ftp || ''; $('cGkey').value = cfg.gkey; $('gBox').hidden = $('autoL').hidden = PREVIEW; $('cAuto').checked = cfg.auto; $('acc').open = false; $('cRider').value = cfg.rider; $('cBike').value = cfg.bike; $('cSmooth').value = cfg.smooth; $('cMax').value = cfg.maxGrade; $('cCoast').checked = cfg.coast; $('cTvSnd').checked = cfg.tvSound; $('cTvWait').checked = cfg.tvWait; $('cTvNews').checked = cfg.tvNews; gearDlg.k = ''; gearDlg(); $('dSet').returnValue = ''; $('dSet').showModal(); };
+$('dSet').onclose = async () => { if ($('dSet').returnValue !== 'ok') return; const gk = $('cGkey').value.trim(), dv = gearRead(); if (!dv) toast('No he guardado el desarrollo: platos de 20 a 80 dientes y piñones de 8 a 60, separados por comas.'); else if (!sameT(dv.rings, cfg.drive.rings) || !sameT(dv.cogs, cfg.drive.cogs)) cfg.drive = { ...dv, f: {}, r: {} }; if (gk !== cfg.gkey && self.google) toast('Recarga la página para usar la clave nueva.'); Object.assign(cfg, { ftp: Math.round(C.clamp(+$('cFtp').value || 0, 0, 600)), gkey: gk, auto: $('cAuto').checked, coast: $('cCoast').checked, tvSound: $('cTvSnd').checked, tvWait: $('cTvWait').checked, tvNews: $('cTvNews').checked, rider: C.clamp(+$('cRider').value || 75, 30, 200), bike: C.clamp(+$('cBike').value || 8, 4, 30), smooth: $('cSmooth').value, maxGrade: +$('cMax').value }); saveCfg(); cache.clear(); if (bike.ok && ctl.mode === 'stages' && !ctl.busy) { ctl.busy = true; try { await request(C.stages.weight(cfg.rider, cfg.bike), 3); } catch {} ctl.busy = false; } home(); };
 $('bLog').onclick = async () => { try { await navigator.clipboard.writeText(btLog.join('\n') || 'Sin actividad Bluetooth.'); toast('Registro copiado.'); } catch { toast('No se ha podido copiar.'); } };
 let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (ride) draw(true); else if (!$('sum').hidden) summary(cur); else if (user) home(); }, 200); });
 document.fonts?.ready.then(() => { if (ride) draw(true); else if (user && !$('home').hidden) home(); });
