@@ -1,0 +1,29 @@
+# Cota con https automático. Uso:  docker compose --env-file cota.env up -d --build
+name: cota
+services:
+  cota:
+    build: .
+    restart: unless-stopped
+    environment:
+      COTA_URL: ${COTA_URL:?Pon COTA_URL en cota.env}
+      COTA_INVITACION: ${COTA_INVITACION:-}
+      COTA_LIMITE_MB: ${COTA_LIMITE_MB:-500}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+    volumes:
+      - datos:/datos
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      COTA_URL: ${COTA_URL}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+volumes:
+  datos:
+  caddy:

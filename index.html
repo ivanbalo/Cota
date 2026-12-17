@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Cota, rutas GPX en la SB20</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6'/%3E%3Cpath d='M4 25 13 9l6 9 3-4 6 11z' fill='%23ffd60a'/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icono-180.png"><meta name="apple-mobile-web-app-title" content="Cota">
+<link rel="stylesheet" href="leaflet.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-bike" viewBox="0 0 24 24"><circle cx="5.5" cy="16.5" r="3.5"/><circle cx="18.5" cy="16.5" r="3.5"/><path d="M5.5 16.5 9 9h6l3.5 7.5M9 9l3.5 7.5L15 9M8 6.500h2.500M15 9l-1-3h2.500"/></symbol>
+<symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20S3.500 14.500 3.500 8.800A4.600 4.600 0 0 1 12 6.500a4.600 4.600 0 0 1 8.500 2.300C20.500 14.500 12 20 12 20z"/></symbol>
+<symbol id="i-up" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.500v15l12-7.500z" fill="currentColor"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-tv" viewBox="0 0 24 24"><rect x="2.500" y="4.500" width="19" height="12.500" rx="1.500"/><path d="M8 20.500h8"/></symbol>
+<symbol id="i-mus" viewBox="0 0 24 24"><circle cx="7" cy="18" r="3"/><circle cx="17.500" cy="15.500" r="3"/><path d="M10 18V5.500L20.500 3v12.500"/></symbol>
+<symbol id="i-l" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol><symbol id="i-r" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+</defs></svg>
+
+<section id="login" hidden>
+  <canvas id="loginArt" aria-hidden="true"></canvas>
+  <div class="box">
+    <h1>Cota</h1>
+    <form id="fLogin" class="stack">
+      <h2 id="lTitle">Inicia sesión</h2>
+      <p id="lMsg" role="status" hidden></p>
+      <label>Correo<input id="lMail" type="email" autocomplete="username" required></label>
+      <label hidden>Código<input id="lCode" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="9" required disabled></label>
+      <label><span id="lPassT">Contraseña</span><input id="lPass" type="password" autocomplete="current-password" minlength="8" required><small id="lHint" hidden>Al menos 8 caracteres.</small></label>
+      <label hidden>Código de invitación<input id="lInv" autocomplete="off" required disabled><small>Te lo da la persona que gestiona este servidor.</small></label>
+      <p id="lErr" class="err" role="alert" hidden></p>
+      <button class="main" id="lGo">Entrar</button>
+      <div class="row" style="justify-content:center"><button type="button" class="quiet" id="lAgain" hidden>Enviar otro código</button><button type="button" class="quiet" id="lForgot">He olvidado la contraseña</button><button type="button" class="quiet" id="lSwap">Crear una cuenta</button></div>
+    </form>
+    <p class="soft" id="lNote">Tu cuenta se guarda solo en este ordenador.</p>
+  </div>
+</section>
+
+<section id="home" hidden>
+  <div id="bar"><b>Cota</b><nav aria-label="Secciones"><a href="#rutas">Rutas</a><a href="#potencia">Potencia</a><a href="#progreso">Progreso</a></nav>
+    <button class="pill" id="bBike"><svg class="i" aria-hidden="true"><use href="#i-bike"/></svg><span id="sBike"></span></button>
+    <button class="pill" id="bHr"><svg class="i" aria-hidden="true"><use href="#i-heart"/></svg><span id="sHr"></span></button>
+    <button class="pill" id="bStrava"><svg class="i" aria-hidden="true"><use href="#i-up"/></svg><span id="sStrava"></span></button>
+    <button class="tvb" id="bTv" aria-label="Ver en la TV" title="Ver en la TV"><svg class="i" aria-hidden="true"><use href="#i-tv"/></svg></button>
+    <details id="acc"><summary id="ini" aria-label="Cuenta">C</summary><div><span id="who"></span><button class="quiet" id="bSettings">Ajustes</button><button class="quiet" id="bOut">Cerrar sesión</button></div></details>
+  </div>
+  <div id="hero"><canvas id="heroCv" aria-hidden="true"></canvas><div id="heroTx"></div></div>
+  <main>
+    <p id="noBt" hidden></p>
+    <section class="shelf" id="rutas"><header><h2>Rutas</h2><button id="bGpx"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Subir GPX</button><button id="bMk"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Crear ruta</button><button class="arrow" data-d="-1" aria-label="Rutas anteriores"><svg class="i" aria-hidden="true"><use href="#i-l"/></svg></button><button class="arrow" data-d="1" aria-label="Más rutas"><svg class="i" aria-hidden="true"><use href="#i-r"/></svg></button></header>
+      <div id="filt" role="search"><label id="fTxL">Buscar<input id="fTx" type="search" placeholder="Angliru, Aller, Llanes" autocomplete="off"></label><label>País<select id="fPais"></select></label><label>Provincia<select id="fProv"></select></label><label>Distancia<select id="fKm"><option value="">Cualquiera</option><option value="0-30">Menos de 30 km</option><option value="0-50">Menos de 50 km</option><option value="0-70">Menos de 70 km</option><option value="70-99999">70 km o más</option></select></label><label>Desnivel<select id="fUp"><option value="">Cualquiera</option><option value="0-200">Menos de 200 m</option><option value="200-500">De 200 a 500 m</option><option value="500-1000">De 500 a 1.000 m</option><option value="1000-99999">1.000 m o más</option></select></label><p><span id="fN" role="status"></span><button id="fClear" class="quiet" hidden>Quitar filtros</button></p></div>
+      <div class="rail" id="routes"></div></section>
+    <section class="shelf" id="potencia"><header><h2>Entrenar por potencia</h2><button id="bPlan"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Crear</button><button class="arrow" data-d="-1" aria-label="Entrenamientos anteriores"><svg class="i" aria-hidden="true"><use href="#i-l"/></svg></button><button class="arrow" data-d="1" aria-label="Más entrenamientos"><svg class="i" aria-hidden="true"><use href="#i-r"/></svg></button><p id="ftpLine" class="soft"></p></header><div class="rail" id="plans"></div></section>
+    <section class="shelf" id="progreso"><header><h2>Progreso</h2></header>
+      <div id="prog8"><div><h3>Esta semana</h3><div class="big" id="wk"></div><canvas id="weeks" role="img" aria-label="Horas de entreno de las últimas 8 semanas"></canvas></div><div><h3>Mejores potencias</h3><div class="recs" id="recs"></div><div id="ftpTip"></div></div></div></section>
+    <section class="shelf" id="logBox" hidden><header><h2>Entrenos</h2></header><ul id="log"></ul></section>
+  </main>
+</section>
+<input type="file" id="file" accept=".gpx,application/gpx+xml,text/xml" multiple hidden>
+
+<section id="mk" hidden aria-label="Crear ruta">
+  <div id="mkMap"></div>
+  <form id="mkGo" role="search"><input id="mkQ" type="search" placeholder="Ir a un pueblo o un puerto" aria-label="Ir a un pueblo o un puerto" autocomplete="off"><button>Ir</button></form>
+  <div id="mkP">
+    <input id="mkName" maxlength="80" placeholder="Nombre de la ruta" aria-label="Nombre de la ruta" autocomplete="off">
+    <div class="facts" id="mkF"></div><canvas id="mkCv" role="img" aria-label="Perfil de la ruta"></canvas><p id="mkSt" role="status"></p>
+    <div class="row" id="mkB"><button type="button" id="mkUndo">Deshacer</button><button type="button" id="mkBack">Ida y vuelta</button><button type="button" id="mkLoop">Volver a la salida</button><button type="button" id="mkRev">Invertir</button><button type="button" id="mkLay">Satélite</button><select id="mkMode" aria-label="Tipo de vía"><option value="road">Por carretera</option><option value="path">Por caminos y carriles bici</option></select></div>
+    <div class="row"><button class="main" id="mkSave" type="button">Guardar ruta</button><button type="button" class="quiet" id="mkX">Salir</button><small>Rutas: Valhalla (FOSSGIS). Datos © colaboradores de OpenStreetMap.</small></div>
+  </div>
+</section>
+
+<section id="ride" hidden>
+  <div id="top"><h2 id="rName"></h2><span class="num" id="vT">0:00</span><button class="tvb" id="bTv2" aria-label="Ver en la TV" title="Ver en la TV"><svg class="i" aria-hidden="true"><use href="#i-tv"/></svg></button><button id="bGo" class="main">Empezar</button><button id="bEnd">Terminar</button></div>
+  <div id="lft">
+    <div class="pw0"><span>Potencia, W</span><b id="vP">0</b><small id="vPa"></small></div>
+    <div><span>Cadencia, rpm</span><b id="vC">0</b><small></small></div>
+    <div><span>Pulso, ppm</span><b id="vH">--</b><small id="vHa"></small></div>
+    <div><span>Velocidad, km/h</span><b id="vV">0</b><small id="vVa"></small></div>
+    <div id="gear" class="gears" role="img" aria-label="Marcha puesta" hidden></div>
+  </div>
+  <div id="mid"><div class="r" id="leaf"></div><div class="r" id="goog"></div><canvas class="r" id="rib" aria-hidden="true"></canvas><i class="r" id="dot" aria-hidden="true"></i><p class="r" id="satMsg" hidden></p><canvas class="r" id="map" role="img" aria-label="Trazado completo de la ruta"></canvas><canvas class="p" id="pv" role="img" aria-label="Bloques del entreno y potencia real"></canvas><div id="msg" role="status" hidden></div></div>
+  <div id="rgt">
+    <div class="g0 r"><span>Pendiente</span><b id="hG">0 %</b><span id="hE"></span></div>
+    <div class="two r"><div><span>Recorrido</span><b id="kDone"></b></div><div><span>Te queda</span><b id="kLeft"></b></div></div>
+    <div class="two r"><div><span>Subido</span><b id="uDone"></b></div><div><span>Por subir</span><b id="uLeft"></b></div></div>
+    <div id="climb" class="r"></div>
+    <div id="ghost" class="r"><span>Tu mejor marca</span><b id="gD"></b></div>
+    <div class="g0 p"><span>Objetivo</span><b id="pW"></b><span id="pPct"></span></div>
+    <div class="p"><span id="pL1">Queda del bloque</span><b id="pLeft"></b></div>
+    <div class="p"><span>Después</span><b id="pNext"></b></div>
+    <div class="p"><span>Queda en total</span><b id="pTot"></b></div>
+    <div class="p"><span>Distancia</span><b id="pD"></b></div>
+  </div>
+  <canvas class="r" id="ahead" role="img" aria-label="Perfil de los próximos 2 kilómetros"></canvas>
+  <canvas class="r" id="full" role="img" aria-label="Perfil completo"></canvas>
+  <div id="ctl">
+    <div class="row p" id="adj"><span id="adjL"></span><button data-n="-5">−5 %</button><button data-n="-1">−1 %</button><output id="adjO"></output><button data-n="1">+1 %</button><button data-n="5">+5 %</button><button id="bSkip">Saltar bloque</button></div>
+    <div class="row p" id="mus"><button id="bMus" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-mus"/></svg>Música</button><input type="range" id="musV" min="0" max="100" step="5" aria-label="Volumen de la música"></div>
+    <label class="r" id="diffL">Dureza <input type="range" id="diff" min="0" max="100" step="5"><output id="diffO"></output><small id="diffB" style="white-space:nowrap"></small></label>
+    <label id="fromL" class="r">Empezar en el km <input id="from" type="number" min="0" step="0.5" value="0" style="width:6em"></label>
+    <label id="warpL">Velocidad <select id="warp" style="width:auto"><option value="1">x1</option><option value="10" selected>x10</option><option value="30">x30</option></select></label>
+    <button id="bFs" class="quiet">Pantalla completa</button>
+  </div>
+</section>
+
+<section id="sum" hidden><main>
+  <div class="row" style="justify-content:space-between"><h1 id="sTitle"></h1><button id="bHome">Volver al inicio</button></div>
+  <div id="tip" class="row" hidden></div>
+  <canvas id="sumProf" role="img" aria-label="Perfil de lo que has hecho"></canvas>
+  <div class="big" id="tot"></div>
+  <div id="send" class="stack">
+    <label>Nombre de la actividad<input id="actName" maxlength="120"></label>
+    <div class="row"><button id="bUp" class="main">Subir a Strava</button><button id="bFit">Descargar archivo FIT</button></div>
+    <p id="upMsg" role="status"></p>
+  </div>
+  <div id="znBox" class="stack"><h2>Tiempo por zona de potencia</h2><div class="zn" id="zn"></div></div>
+  <div class="stack"><h2>Potencia y pulso</h2><canvas id="traces" role="img" aria-label="Potencia y pulso a lo largo del tiempo"></canvas></div>
+</main></section>
+
+<dialog id="dCard"></dialog>
+<dialog id="dSet"><form method="dialog">
+  <h2>Ajustes</h2>
+  <label>FTP, W<small>Potencia que puedes mantener alrededor de una hora. Los entrenos por potencia se calculan con ella.</small><input id="cFtp" type="number" min="50" max="600" step="1"></label>
+  <div class="row" style="flex-wrap:nowrap"><label style="flex:1">Tu peso, kg<input id="cRider" type="number" min="30" max="200" step="0.5"></label><label style="flex:1">Peso de la bici, kg<input id="cBike" type="number" min="4" max="30" step="0.5"></label></div>
+  <div class="row" style="flex-wrap:nowrap;align-items:start"><label style="flex:1">Platos<select id="gRing"></select><input id="gRingX" aria-label="Platos, dientes separados por comas" placeholder="52, 36" hidden></label><label style="flex:1">Casete<select id="gCas"></select><input id="gCasX" aria-label="Piñones, dientes separados por comas" placeholder="10, 11, 12" hidden></label></div>
+  <div id="gNow" class="gears" aria-hidden="true" hidden></div>
+  <small><span id="gSt" role="status"></span> Pon el mismo desarrollo que tengas en la app de Stages: Cota no lo cambia en la bici.</small>
+  <label class="row" style="flex-wrap:nowrap"><input type="checkbox" id="cCoast"><span>Seguir rodando al dejar de pedalear<small>Con la inercia de la carretera. Sin marcar, la velocidad baja a cero en unos segundos.</small></span></label>
+  <label>Suavizado del desnivel<small>Cuanto más fuerte, menos saltos y rampas más redondeadas.</small><select id="cSmooth"><option value="suave">Suave (25 m)</option><option value="media">Medio (50 m)</option><option value="fuerte">Fuerte (100 m)</option></select></label>
+  <label>Pendiente máxima<small>El exceso se reparte a los lados y el desnivel se mantiene.</small><select id="cMax"><option value="10">10 %</option><option value="15">15 %</option><option value="20">20 %, límite de la bici</option></select></label>
+  <label id="gBox">Clave de Google Maps<small>Para ver el satélite de Google. Sin clave se usa la foto aérea del IGN, que solo cubre España. <a href="https://console.cloud.google.com/google/maps-apis/credentials" target="_blank" rel="noopener">Crear una clave</a>: activa «Maps JavaScript API» y la facturación, y limita la clave a <b class="origin">http://localhost:8020/*</b>.</small><input id="cGkey" autocomplete="off" spellcheck="false"></label>
+  <label class="row" id="autoL" style="flex-wrap:nowrap"><input type="checkbox" id="cAuto"><span>Subir a Strava al terminar<small>Sin preguntar, con el nombre de la ruta o del entreno.</small></span></label>
+  <div class="row"><button class="main" value="ok">Guardar ajustes</button><button value="" formnovalidate>Cancelar</button><button type="button" class="quiet" id="bLog">Copiar registro Bluetooth</button></div>
+</form></dialog>
+<dialog id="dHr"><div class="stack">
+  <h2>Conectar el pulsómetro</h2>
+  <div><h3>Fenix 8 y otros relojes Garmin</h3><ol style="margin:8px 0 0;padding-left:22px;display:grid;gap:6px">
+    <li>Abre en el reloj la actividad <b>Carrera virtual</b> y quédate en su pantalla, sin empezarla. Si no está, añádela desde la lista de actividades.</li>
+    <li>Pulsa aquí «Buscar» y elige el reloj. Puede tardar hasta dos minutos en aparecer.</li>
+    <li>Si no aparece, cierra Garmin Connect y apaga el Bluetooth del móvil un momento.</li></ol>
+    <p class="soft" style="margin-top:10px">Algunos Fenix 8 tienen un fallo: con «Transmitir frecuencia cardiaca» emiten solo por ANT+, que el navegador no puede leer. En Carrera virtual sí emiten por Bluetooth.</p></div>
+  <p id="hrMsg" role="status" class="err" hidden></p>
+  <div class="row"><button class="main" id="hrFind">Buscar</button><button id="hrAll">Ver todos los dispositivos</button><button class="quiet" onclick="this.closest('dialog').close()">Cerrar</button></div>
+</div></dialog>
+<dialog id="dPlan"><div class="stack">
+  <h2 id="plTitle">Crear entrenamiento</h2>
+  <label>Nombre<input id="plName" maxlength="80"></label>
+  <canvas id="plCv" role="img" aria-label="Vista previa de los bloques"></canvas>
+  <p id="plSum" class="soft"></p>
+  <div id="plRows"></div>
+  <div class="row"><button id="plAdd">Añadir bloque</button></div>
+  <fieldset><legend>Añadir series</legend>
+    <div class="ser"><label>Veces<input id="sN" type="number" min="1" max="30" value="4"></label><label>Fuerte, min<input id="sA" type="number" min="0.25" max="180" step="0.25" value="4"></label><label>Fuerte, %<input id="sAp" type="number" min="20" max="250" value="105"></label><label>Suave, min<input id="sB" type="number" min="0.25" max="180" step="0.25" value="3"></label><label>Suave, %<input id="sBp" type="number" min="20" max="250" value="55"></label><button id="sAdd">Añadir series</button></div></fieldset>
+  <p id="plErr" class="err" hidden></p>
+  <div class="row"><button class="main" id="plSave">Guardar entrenamiento</button><button onclick="this.closest('dialog').close()">Cancelar</button></div>
+</div></dialog>
+<dialog id="dTv"><div class="stack">
+  <h2>Ver en la TV</h2>
+  <div id="tvWeb" class="stack" hidden>
+    <ol style="margin:0;padding-left:22px;display:grid;gap:9px"><li>En la TV Samsung, abre la aplicación <b>Internet</b> y escribe esta dirección:<div id="tvHost" class="num"></div></li><li>Escribe aquí el código que salga en la TV.</li></ol>
+    <form id="fTw" class="row" style="display:flex"><input id="twCode" class="code" inputmode="numeric" autocomplete="off" maxlength="9" aria-label="Código de la TV" required style="width:9em"><button class="main">Vincular la TV</button></form>
+    <p id="twErr" class="err" role="alert" hidden></p><p id="twSt" role="status" style="color:var(--ok)"></p>
+    <p class="soft">Solo se hace una vez por TV. También sirve para cualquier otra pantalla con navegador.</p>
+    <button class="quiet" id="twOff" style="justify-self:start" hidden>Desvincular mis TV</button>
+  </div>
+  <div id="tvNet" class="stack">
+    <p>La TV abre Cota en su propio navegador y recibe los datos en directo. Así no depende del mirror, y funciona igual con Windows y con Mac.</p>
+    <button class="main" id="tvOn" style="justify-self:start">Activar la TV</button>
+    <div id="tvAddr" class="stack" hidden>
+      <ol style="margin:0;padding-left:22px;display:grid;gap:9px"><li>En la TV Samsung, abre la aplicación <b>Internet</b>. La TV y el ordenador deben estar en la misma red.</li><li>Escribe esta dirección completa:</li></ol>
+      <div id="tvUrl" class="num"></div><p id="tvAlt" class="soft"></p>
+      <p id="tvSt" role="status"></p>
+      <p class="soft">Guárdala en los favoritos de la TV: no suele cambiar.</p>
+      <div id="tvHelp" style="background:var(--s2);border-radius:8px;padding:16px 18px" hidden><p style="font-weight:600;margin-bottom:8px">¿La TV dice que no encuentra el servidor?</p><ol style="margin:0;padding-left:22px;display:grid;gap:8px"><li>Comprueba que has escrito <b>http://</b> al principio, y no https.</li><li>En Windows, abre <b>permitir-tv.bat</b>, en la carpeta de Cota, y acepta el permiso. En Mac, permite las conexiones de «node» en Ajustes del Sistema, Red, Firewall.</li><li>Prueba la dirección en el móvil, con la misma wifi. Si ahí funciona, el problema está en la TV.</li><li>Quita la VPN, si usas una, y no uses la wifi de invitados.</li></ol></div>
+      <button class="quiet" id="tvOff" style="justify-self:start">Desactivar la TV</button>
+    </div>
+    <p id="tvErr" class="err" hidden></p>
+  </div>
+  <details><summary>Duplicar la pantalla del ordenador</summary><div class="stack" style="padding-top:16px">
+    <p class="soft">Depende de Windows y de la TV, y en algunas Samsung la imagen se congela. Úsalo solo si la TV no tiene navegador.</p>
+    <div class="row" id="tvOs" role="group" aria-label="Tu equipo"><button data-os="win">Windows</button><button data-os="mac">Mac</button><button data-os="ios">iPhone o iPad</button><button data-os="and">Android</button></div>
+    <ol id="tvSteps" style="margin:0;padding-left:22px;display:grid;gap:9px"></ol>
+    <a class="btn" id="tvWin" href="ms-settings-connectabledevices:devicediscovery" style="justify-self:start">Abrir el panel de Windows</a>
+    <p id="tvMsg" role="status" class="soft"></p>
+    <button id="tvGo" style="justify-self:start">Pasar a pantalla completa</button></div></details>
+  <button class="quiet" onclick="this.closest('dialog').close()" style="justify-self:start">Cerrar</button>
+</div></dialog>
+<dialog id="dStrava"><form id="fStrava">
+  <h2>Conectar con Strava</h2>
+  <p>Abre <a href="https://www.strava.com/settings/api" target="_blank" rel="noopener">strava.com/settings/api</a>, crea una aplicación y escribe <b class="host">localhost</b> en «Authorization Callback Domain». Copia aquí los dos datos que te da.</p>
+  <p>Necesitas el <b>Client Secret</b>, no el «Access Token». Se guardan en tu cuenta de Cota y no tendrás que volver a escribirlos.</p>
+  <p class="soft">Strava exige una suscripción activa para usar su API. Sin ella puedes descargar el archivo FIT y subirlo a mano.</p>
+  <label>Client ID<input id="cId" inputmode="numeric" autocomplete="off" required></label>
+  <label>Client Secret<input id="cSecret" type="password" autocomplete="off" required><small>Se guarda solo en el servidor de Cota.</small></label>
+  <p id="eStrava" class="err" hidden></p>
+  <div class="row"><button class="main">Guardar y autorizar</button><button type="button" onclick="this.closest('dialog').close()">Cancelar</button></div>
+</form></dialog>
+<dialog id="dAsk"><form method="dialog" class="stack"><p id="askT"></p><div class="row"><button class="main" value="ok" id="askY">Aceptar</button><button value="">Cancelar</button></div></form></dialog>
+<div id="toast" role="status" hidden></div>
+<script>/* Las TV antiguas no pueden con la aplicación entera: ven el entreno en directo */ if(!window.Promise||!Promise.any)location.replace('/tv');if(!Array.prototype.at)Array.prototype.at=function(i){return this[i<0?this.length+i:i]};</script>
+<script src="leaflet.js"></script>
+<script src="core.js"></script>
+<script src="ruta-ejemplo.js"></script>
+<script src="rutas-asturias.js"></script>
+<script src="zonas.js"></script>
+<script src="music.js"></script>
+<script src="app.js"></script>
+<script src="mapa.js"></script>
+</body>
+</html>

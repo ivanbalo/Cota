@@ -1,0 +1,3 @@
+{$COTA_URL} {
+	reverse_proxy cota:8020
+}
