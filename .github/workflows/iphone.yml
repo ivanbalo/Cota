@@ -27,7 +27,7 @@ jobs:
           xcrun simctl launch "$id" es.cota.rodillo -servidor http://localhost:8020
           sleep 25; xcrun simctl io "$id" screenshot pantalla.png
           xcrun simctl spawn "$id" launchctl list | grep cota.rodillo
-          cat servidor.log; grep -q "/prueba?ios=true&conocidos=0&acceso=true" servidor.log
+          cat servidor.log; echo "::notice::$(grep -E 'prueba|Error' servidor.log | tr "\n" " ") $(wc -l < servidor.log) peticiones"; grep -q "/prueba?ios=true&conocidos=0&acceso=true" servidor.log
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: cota-iphone, path: "Cota-iPhone.ipa\npantalla.png\ncompilar.log\nservidor.log", retention-days: 30 }
