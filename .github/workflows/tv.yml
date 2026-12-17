@@ -1,0 +1,16 @@
+# Prepara la app de la TV Samsung. Hay que firmarla con tu certificado de Samsung al instalarla: mira TV-SAMSUNG.md.
+name: App de la TV Samsung
+on:
+  push: { branches: [main], paths: ['tv.html', 'music.js', 'tv-samsung/**', '.github/workflows/tv.yml'] }
+  workflow_dispatch:
+permissions: { contents: write }
+jobs:
+  preparar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node tv-samsung/preparar.js https://cotabarrera.duckdns.org && cd tv-samsung/app && zip -qr ../../Cota-TV-Samsung.zip .
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release view tv >/dev/null 2>&1 || gh release create tv --title "Cota para TV Samsung" --notes "Proyecto de la app para TV Samsung, listo para firmar e instalar. Mira TV-SAMSUNG.md." --latest=false
+          gh release upload tv Cota-TV-Samsung.zip --clobber

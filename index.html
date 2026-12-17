@@ -100,7 +100,7 @@
   <canvas class="r" id="full" role="img" aria-label="Perfil completo"></canvas>
   <div id="ctl">
     <div class="row p" id="adj"><span id="adjL"></span><button data-n="-5">−5 %</button><button data-n="-1">−1 %</button><output id="adjO"></output><button data-n="1">+1 %</button><button data-n="5">+5 %</button><button id="bSkip">Saltar bloque</button></div>
-    <div class="row p" id="mus"><button id="bMus" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-mus"/></svg>Música</button><input type="range" id="musV" min="0" max="100" step="5" aria-label="Volumen de la música"></div>
+    <div class="row p" id="mus"><button id="bMus" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-mus"/></svg>Música</button><input type="range" id="musV" min="0" max="100" step="5" aria-label="Volumen de la música"><select id="musG" aria-label="Estilo de música" style="width:auto"></select></div>
     <label class="r" id="diffL">Dureza <input type="range" id="diff" min="0" max="100" step="5"><output id="diffO"></output><small id="diffB" style="white-space:nowrap"></small></label>
     <label id="fromL" class="r">Empezar en el km <input id="from" type="number" min="0" step="0.5" value="0" style="width:6em"></label>
     <label id="warpL">Velocidad <select id="warp" style="width:auto"><option value="1">x1</option><option value="10" selected>x10</option><option value="30">x30</option></select></label>
@@ -130,6 +130,7 @@
   <div class="row" style="flex-wrap:nowrap;align-items:start"><label style="flex:1">Platos<select id="gRing"></select><input id="gRingX" aria-label="Platos, dientes separados por comas" placeholder="52, 36" hidden></label><label style="flex:1">Casete<select id="gCas"></select><input id="gCasX" aria-label="Piñones, dientes separados por comas" placeholder="10, 11, 12" hidden></label></div>
   <div id="gNow" class="gears" aria-hidden="true" hidden></div>
   <small><span id="gSt" role="status"></span> Pon el mismo desarrollo que tengas en la app de Stages: Cota no lo cambia en la bici.</small>
+  <label class="row" style="flex-wrap:nowrap"><input type="checkbox" id="cTvSnd"><span>Música en la TV<small>Con la TV conectada, la música de los entrenos por potencia suena en ella y no en este aparato.</small></span></label>
   <label class="row" style="flex-wrap:nowrap"><input type="checkbox" id="cCoast"><span>Seguir rodando al dejar de pedalear<small>Con la inercia de la carretera. Sin marcar, la velocidad baja a cero en unos segundos.</small></span></label>
   <label>Suavizado del desnivel<small>Cuanto más fuerte, menos saltos y rampas más redondeadas.</small><select id="cSmooth"><option value="suave">Suave (25 m)</option><option value="media">Medio (50 m)</option><option value="fuerte">Fuerte (100 m)</option></select></label>
   <label>Pendiente máxima<small>El exceso se reparte a los lados y el desnivel se mantiene.</small><select id="cMax"><option value="10">10 %</option><option value="15">15 %</option><option value="20">20 %, límite de la bici</option></select></label>

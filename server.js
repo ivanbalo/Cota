@@ -25,7 +25,7 @@ for (const f of ['icono-180.png', 'icono-192.png', 'icono-512.png']) FILES['/' +
 FILES['/manifest.webmanifest'] = ['manifest.webmanifest', 'application/manifest+json; charset=utf-8'];
 const STORES = ['routes', 'rides', 'plans'];
 const TRAZA = process.env.COTA_TRAZADO || 'https://valhalla1.openstreetmap.de/route?json=', LUGAR = process.env.COTA_LUGARES || 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=es&q=';
-const VERSION = '17';
+const VERSION = '18';
 const states = new Map(), DAY = 864e5;
 class Fail extends Error { constructor(code, msg) { super(msg); this.code = code; } }
 /* Límite de intentos por ventana de tiempo. Detrás de un proxy, la dirección real es la última de X-Forwarded-For. */
@@ -193,23 +193,24 @@ function tvHandler(req, res) {
   if (p !== '/events') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); return res.end(fs.readFileSync(path.join(__dirname, 'tv.html'))); }
   listen(req, res, chan('lan'));
 }
-function stream(req, res) { res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache, no-transform', 'x-accel-buffering': 'no' }); res.write('retry: 1500\n\n'); req.socket.setNoDelay(true); emit(res, 'version', JSON.stringify(VERSION)); } // si cambia, la TV se recarga sola
+function stream(req, res) { res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache, no-transform', 'x-accel-buffering': 'no', 'access-control-allow-origin': '*' }); res.write('retry: 1500\n\n'); req.socket.setNoDelay(true); emit(res, 'version', JSON.stringify(VERSION)); } // si cambia, la TV se recarga sola
 function listen(req, res, ch) { stream(req, res); ch.clients.add(res); res.on('close', () => ch.clients.delete(res)); for (const k of ['route', 'state', 'blocks']) if (ch.last[k]) emit(res, k, ch.last[k]); }
 /* ---------- TV en modo web ----------
    La TV abre /tv y enseña un código. Se escribe en Cota, ya con la sesión iniciada, y la TV queda vinculada a esa cuenta un año. */
 const pairs = new Map(), tickets = new Map(), TVUA = /SMART-TV|SmartTV|Smart-TV|Web0S|NetCast|BRAVIA|HbbTV|GoogleTV|Android TV|AFT[A-Z]/i;
-const tvUser = req => { const c = (/(?:^|;\s*)cotatv=([0-9a-f]{64})/.exec(req.headers.cookie || '') || [])[1], t = c && D.tvs?.[sha(c)]; return t && t.exp > Date.now() ? D.users.find(u => u.id === t.user) : null; };
+const tvUser = (req, q) => { const k = q?.get('k'), c = (/^[0-9a-f]{64}$/.test(k || '') && k) || (/(?:^|;\s*)cotatv=([0-9a-f]{64})/.exec(req.headers.cookie || '') || [])[1], t = c && D.tvs?.[sha(c)]; return t && t.exp > Date.now() ? D.users.find(u => u.id === t.user) : null; };
 function newCode(p) { pairs.delete(p.code); do p.code = String(crypto.randomInt(0, 1e6)).padStart(6, '0'); while (pairs.has(p.code)); p.end = Date.now() + 6e5; pairs.set(p.code, p); emit(p.res, 'code', JSON.stringify({ code: p.code, host: pubHost() })); }
 const TVWEB = {
   '/tv': (req, res) => file(req, res, 'tv.html', 'text/html; charset=utf-8'),
-  '/tv/events'(req, res) {
-    const u = tvUser(req) || userOf(req); if (u) { const ch = chan(u.id); if (ch.clients.size >= 10) throw new Fail(429, 'Hay demasiadas pantallas abiertas.'); return listen(req, res, ch); }
+  '/tv/events'(req, res, q) {
+    const u = tvUser(req, q) || userOf(req); if (u) { const ch = chan(u.id); if (ch.clients.size >= 10) throw new Fail(429, 'Hay demasiadas pantallas abiertas.'); return listen(req, res, ch); }
     const ip = ipOf(req); if (pairs.size > 500 || [...pairs.values()].filter(p => p.ip === ip).length >= 10) throw new Fail(429, 'Demasiadas pantallas sin vincular.');
     stream(req, res); const p = { res, ip }; newCode(p); res.on('close', () => pairs.delete(p.code));
   },
   '/tv/listo'(req, res, q) {
-    const k = q.get('t'), t = tickets.get(k); tickets.delete(k); if (!t || t.end < Date.now()) return redirect(res, '/tv');
+    const k = q.get('t'), t = tickets.get(k); tickets.delete(k); if (!t || t.end < Date.now()) return q.get('k') ? send(res, 410, { error: 'Código caducado.' }, { 'access-control-allow-origin': '*' }) : redirect(res, '/tv');
     const c = crypto.randomBytes(32).toString('hex'); D.tvs ||= {}; for (const x in D.tvs) if (D.tvs[x].exp < Date.now()) delete D.tvs[x]; D.tvs[sha(c)] = { user: t.user, exp: Date.now() + 365 * DAY }; save();
+    if (q.get('k')) return send(res, 200, { k: c }, { 'access-control-allow-origin': '*' }); // app de la TV: guarda la clave ella misma
     res.writeHead(302, { location: '/tv', 'cache-control': 'no-store', 'set-cookie': `cotatv=${c}; Path=/tv; HttpOnly; SameSite=Lax; Max-Age=${365 * 86400}${SEC}` }); res.end();
   }
 };
@@ -253,7 +254,8 @@ const PRIVATE = {
       const ok = t => Number.isInteger(t) && t >= 8 && t <= 80, list = a => (Array.isArray(a) ? a : []).filter(ok).slice(0, 14), map = m => Object.fromEntries(Object.entries(m && typeof m === 'object' ? m : {}).filter(([k, t]) => /^t?\d{1,2}$/.test(k) && ok(t)).slice(0, 14));
       s.drive = { rings: list(j.drive.rings), cogs: list(j.drive.cogs), f: map(j.drive.f), r: map(j.drive.r), loose: !!j.drive.loose };
     }
-    for (const k of ['auto', 'music', 'coast']) if (typeof j[k] === 'boolean') s[k] = j[k];
+    if (['techno', 'bacalao', 'edm', 'euro', 'sorpresa'].includes(j.genre)) s.genre = j.genre;
+    for (const k of ['auto', 'music', 'coast', 'tvSound']) if (typeof j[k] === 'boolean') s[k] = j[k];
     if (['suave', 'media', 'fuerte'].includes(j.smooth)) s.smooth = j.smooth;
     if (typeof j.gkey === 'string' && /^[\w-]{0,100}$/.test(j.gkey)) s.gkey = j.gkey;
     save(); send(res, 200, { ok: true });

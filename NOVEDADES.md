@@ -1,4 +1,10 @@
-# Novedades de Cota, versión 17
+# Novedades de Cota, versión 18
+
+- **Música nueva.** Cuatro estilos: Techno, Bacalao 90, EDM al estilo Guetta y Eurodance 90, y «Sorpresa», que elige uno distinto cada vez. Se elige junto al volumen. Bombo marcado, palmas, bajo y acordes en cada estilo. En la recuperación suena suave; antes de cada serie hay subidón con redoble, y la serie empieza con el golpe. Cada entreno suena distinto: cambian la tonalidad, los acordes, los ritmos y las melodías.
+- **Música en la TV.** Con «Música en la TV» en Ajustes, suena en la TV y no en el móvil. También los pitidos de cambio de bloque.
+- **App para la TV Samsung.** Muestra el entreno sin el navegador de la TV. Está explicada en `TV-SAMSUNG.md`.
+
+# Novedades de la versión 17
 
 - **Bluefy en el iPhone.** La bici y el pulsómetro ya se pueden elegir. En la lista salen todos los aparatos cercanos: busca «Stages Bike».
 - **App para iPhone y iPad.** Conecta la bici sin Bluefy, la recuerda, y enseña el entreno en la TV con AirPlay. Está explicada en `IPHONE.md`.

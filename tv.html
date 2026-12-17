@@ -29,8 +29,10 @@
 #ahead{left:0;width:100vw;top:81vh;height:12vh}#full{left:0;width:100vw;top:94vh;height:5vh}.pw #mid{height:40vh}.pw #L{top:51vh;height:21vh}.pw #R{top:73vh;height:24vh}#dot{width:5vw;height:5vw;margin:-2.5vw}#mini{width:20vw;height:20vw}#cover h1{font-size:15vw}#cover p{font-size:5vw}#tot div{width:42vw}#tot b{font-size:8vw}#lost{bottom:auto;top:0}.leaflet-control-attribution{font-size:2.4vw!important}}
 html.see #top{right:calc(3vw + max(11vw,150px))}html.see #top #vT{padding-right:2vw}
 @media(orientation:portrait){#gear{top:1vh;right:2vw;width:56vw;height:8vh}#gear i,#gear u{width:1vw;margin-left:-.5vw;bottom:1vh}#gear i.on{width:2.6vw;margin-left:-1.3vw}#gear u{bottom:2.6vh;height:2.6vh}.pw.gr #cv{top:13vh;height:calc(100% - 13vh)}}
+#snd{position:absolute;z-index:1002;left:50%;bottom:4vh;transform:translateX(-50%);background:#ffd60a;color:#000;padding:1.6vh 2.4vw;font:700 2.2vw C,sans-serif}
 #code{font:700 16vw/1 C,sans-serif;color:#ffd60a;letter-spacing:.06em;margin:4vh 0}#out{position:absolute;z-index:1001;right:2vw;top:2vh;color:#fff;background:#333;padding:1.4vh 3vw;text-decoration:none;font-size:max(1.6vw,16px)}
 </style></head><body>
+<div id="snd" class="hide">Pulsa OK en el mando para oír la música</div>
 <div id="top"><b id="rName"></b><b id="vT">0:00</b></div>
 <div id="L"><div><span>Potencia, W</span><b id="vP">0</b><span id="vPa"></span></div><div><span>Cadencia, rpm</span><b id="vC">0</b><span></span></div><div><span>Pulso, ppm</span><b id="vH">--</b><span id="vHa"></span></div><div><span>Velocidad, km/h</span><b id="vV">0</b><span id="vVa"></span></div></div>
 <div id="mid"><div id="gear" class="hide"></div><div id="leaf" class="r"></div><div id="dot" class="r"></div><canvas id="mini" class="r"></canvas><canvas id="cv"></canvas><div id="msg" class="hide"><em id="msgT"></em></div></div>
@@ -42,6 +44,7 @@ html.see #top{right:calc(3vw + max(11vw,150px))}html.see #top #vT{padding-right:
 <canvas id="ahead" class="r"></canvas><canvas id="full" class="r"></canvas>
 <div id="cover"><h1 id="cT">Cota</h1><p id="cP">Conectando</p><div id="code" class="hide"></div><p id="cQ" class="hide"></p><div id="tot"></div></div><div id="lost" class="hide">Sin conexión con Cota</div><a id="out" class="hide" href="/">Volver a Cota</a>
 <script src="/leaflet.js"></script>
+<script src="/music.js"></script>
 <script>
 (function(){
 'use strict';
@@ -73,7 +76,7 @@ function blocks(){var k=ctx('cv'),x=k.x,t=0,top=125,i,a=0,s=B.segs;for(i=0;i<s.l
  var q=B.trace,c=[['#000',8],['#fff',4]];for(var j=0;j<2;j++){x.strokeStyle=c[j][0];x.lineWidth=c[j][1];x.beginPath();for(i=0;i<q.length;i++)x.lineTo(i/Math.max(1,q.length-1)*B.pos/t*k.w,Y(q[i]));x.stroke()}
  x.fillStyle='#ffd60a';x.fillRect(B.pos/t*k.w-3,0,6,k.h)}
 function frame(){
- var now=Date.now(),dt=Math.min(1,(now-lastT)/1000);lastT=now;show('lost',now-seen>7000&&seen);if(!S)return;
+ var now=Date.now(),dt=Math.min(1,(now-lastT)/1000);lastT=now;play(now);show('lost',now-seen>7000&&seen);if(!S)return;
  var ride=S.mode==='ride'&&R&&R.id===S.route;show('cover',!(ride||S.mode==='power'));document.body.className=S.mode==='power'?(S.gear&&(S.gear.n||S.gear.rings.length)?'pw gr':'pw'):'';
  if(!ride)return;
  if(S.moving)d+=S.v*dt;d+=(S.d-d)*(Math.abs(S.d-d)>60?1:.25);d=Math.max(0,Math.min(R.total,d)); // movimiento fluido entre un dato y el siguiente
@@ -85,22 +88,35 @@ function frame(){
  function puck(q,c,r){if(q==null||q<a||q>a+2000)return;x.fillStyle=c;x.strokeStyle='#000';x.lineWidth=5;x.beginPath();x.arc((q-a)/2000*k.w,Y(at(R.ele,q))-4,r,0,7);x.fill();x.stroke()}puck(S.ghost,'#b9b9b9',k.h*.06);puck(d,'#ffd60a',k.h*.09);
  if(Math.abs(d-fullAt)>R.total/900||fullAt<0){fullAt=d;k=ctx('full');profile(k,0,R.total,60,d);k.x.fillStyle='#ffd60a';k.x.fillRect(d/R.total*k.w-3,0,6,k.h)}
 }
+/* Música: la TV la toca con el mismo estilo y la misma semilla que el móvil, siguiendo los bloques que este le manda */
+var AC=null,DJ=null,MIX='',M=null,Mt=0,BP=null;
+function music(m,bp){if(m&&window.Techno){try{if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){return}var k=m.g+'/'+m.seed;if(k!==MIX){stopMusic();DJ=new Techno(AC,{genre:m.g,seed:m.seed});MIX=k}DJ.volume(m.vol);if(DJ.q!==m.run){DJ.q=m.run;DJ.muffle(!m.run);DJ.quiet=Date.now()}M=m;Mt=Date.now()}else{M=null;stopMusic()}
+ if(BP!==null&&bp!==BP)beep();BP=bp;if(AC&&AC.state!=='running'&&AC.resume)AC.resume();show('snd',!!(AC&&AC.state!=='running'&&(M||bp)))}
+function stopMusic(){if(DJ){var d=DJ;d.volume(0);setTimeout(function(){try{d.vol.disconnect()}catch(e){}},400)}DJ=null;MIX=''}
+function play(now){if(!DJ||!M)return;if(now-Mt>5000)return stopMusic();if(!M.run&&now-DJ.quiet>20000)return;var n=M.nx?{p:M.nx.p,in:Math.max(0,M.nx.in-(now-Mt)/1000)}:null;DJ.advance(AC.currentTime+.6,{pct:M.pct,key:M.key,next:n})}
+function beep(){try{if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();for(var i=0;i<3;i++){var o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+i*.18;o.frequency.value=i===2?990:660;g.gain.setValueAtTime(.2,t);g.gain.exponentialRampToValueAtTime(.001,t+.15);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+.16)}}catch(e){}}
+function wake(){if(AC&&AC.resume)AC.resume();setTimeout(function(){show('snd',!!(AC&&AC.state!=='running'&&M))},300)}
+window.cotaMusica=function(){return{dj:!!DJ,estilo:DJ&&DJ.S.name,compas:DJ&&DJ.bar,audio:AC&&AC.state,run:!!(M&&M.run),bp:BP,aviso:!document.getElementById('snd').className}};
+document.addEventListener('keydown',wake);document.addEventListener('click',wake);
 function unit(i,v){var e=$(i),s=v.split(' ');if(e._v===v)return;e._v=v;e.textContent=s[0]+' ';if(s[1]){var u=document.createElement('i');u.textContent=s.slice(1).join(' ');e.appendChild(u)}}
 var KV={kDone:1,kLeft:1,uDone:1,uLeft:1,pD:1};
 function gear(v){var a=[],i,m,h='';if(v&&v.n)for(i=1;i<=v.of;i++)a.push([i===v.n,30+70*i/v.of]);else if(v&&v.rings.length){m=v.rings[v.rings.length-1];for(i=0;i<v.rings.length;i++)a.push([v.rings[i]===v.ft,v.rings[i]/m*100]);a.push(null);for(i=0;i<v.cogs.length;i++)a.push([v.cogs[i]===v.rt,v.cogs[i]/v.cogs[0]*100])}
  for(i=0;i<a.length;i++){var X='left:'+(6+88*i/(a.length-1)).toFixed(1)+'%';h+=a[i]?'<i class="'+(a[i][0]?'on':'')+'" style="'+X+';height:'+(a[i][1]*.72).toFixed(1)+'%"></i>':'<u style="'+X+'"></u>'}if(gear.h===h)return;gear.h=h;show('gear',a.length>0);$('gear').innerHTML=h;miniAt=-1}
-function state(q){gear(q.gear);var was=S;S=q;S.since=was&&was.mode===q.mode&&was.route===q.route?was.since:Date.now();for(var i in q.t)if(KV[i])unit(i,q.t[i]);else put(i,q.t[i]);
+function state(q){gear(q.gear);music(q.mus,q.bp);var was=S;S=q;S.since=was&&was.mode===q.mode&&was.route===q.route?was.since:Date.now();for(var i in q.t)if(KV[i])unit(i,q.t[i]);else put(i,q.t[i]);
  show('msg',!!q.msg);put('msgT',q.msg||'');show('gBox',!!q.gTxt);put('gD',q.gTxt||'');$('gD').style.color=q.gOk?'#4cc268':'#ff6b5e';
  if(q.climb){put('c0',q.climb[0]||'');put('c1',q.climb[1]||'');put('c2',q.climb[2]||'');show('bar',q.climb[3]!=null);if(q.climb[3]!=null)$('barI').style.width=q.climb[3]+'%'}
  if(q.mode==='power'&&(!was||was.mode!=='power'))show('cv',true);
  if(q.mode==='sum'){put('cT',q.title);put('cP','Entreno terminado');var h=$('tot');h.textContent='';for(i=0;i<q.tot.length;i++){var e=document.createElement('div'),s=document.createElement('span'),b=document.createElement('b');s.textContent=q.tot[i][0];b.textContent=q.tot[i][1];e.appendChild(s);e.appendChild(b);h.appendChild(e)}}
  else if(q.mode==='home'){put('cT','Cota');put('cP','TV conectada. Elige una ruta o un entreno en Cota.');$('tot').textContent=''}}
-var web=location.pathname==='/tv',es=new EventSource(web?'/tv/events':'/events?c='+encodeURIComponent(location.pathname.slice(1)));
+/* En la app de la TV (COTA_BASE), la vinculación se guarda como clave y no como cookie */
+var BASE=window.COTA_BASE||'',TOK='';try{TOK=BASE&&localStorage.getItem('cota-tok')||''}catch(e){}
+var web=!!BASE||location.pathname==='/tv',es=new EventSource(BASE?BASE+'/tv/events'+(TOK?'?k='+TOK:''):web?'/tv/events':'/events?c='+encodeURIComponent(location.pathname.slice(1)));
 if(/ver=1/.test(location.search)){show('out',true);document.documentElement.className='see';document.body.style.cursor='auto';document.documentElement.style.cursor='auto'}
 function on(n,f){es.addEventListener(n,function(e){seen=Date.now();if(f)f(JSON.parse(e.data))})}
-on('code',function(q){put('cT','Vincula esta pantalla');put('cP','En el móvil, la tableta o el ordenador, entra en '+q.host+' con tu cuenta, pulsa el icono de la TV y escribe este código:');put('code',q.code.slice(0,3)+' '+q.code.slice(3));show('code',true);put('cQ','Solo hace falta la primera vez.');show('cQ',true)});
-on('paired',function(q){es.close();put('cP','Vinculada. Un momento.');show('code',false);show('cQ',false);location.replace('/tv/listo?t='+encodeURIComponent(q.t))});
-var VER='';on('version',function(v){if(VER&&v!==VER)location.reload();VER=v});
+on('code',function(q){if(TOK){TOK='';try{localStorage.removeItem('cota-tok')}catch(e){}}put('cT','Vincula esta pantalla');put('cP','En el móvil, la tableta o el ordenador, entra en '+q.host+' con tu cuenta, pulsa el icono de la TV y escribe este código:');put('code',q.code.slice(0,3)+' '+q.code.slice(3));show('code',true);put('cQ','Solo hace falta la primera vez.');show('cQ',true)});
+on('paired',function(q){es.close();put('cP','Vinculada. Un momento.');show('code',false);show('cQ',false);if(!BASE)return location.replace('/tv/listo?t='+encodeURIComponent(q.t));
+ var x=new XMLHttpRequest();x.open('GET',BASE+'/tv/listo?k=1&t='+encodeURIComponent(q.t));x.onload=function(){try{localStorage.setItem('cota-tok',JSON.parse(x.responseText).k)}catch(e){}location.reload()};x.onerror=function(){location.reload()};x.send()});
+var VER='';on('version',function(v){if(VER&&v!==VER&&!BASE)location.reload();VER=v});
 on('ping');on('route',function(r){R=r;d=0;miniAt=fullAt=-1});on('state',state);on('blocks',function(b){B=b;if(S&&S.mode==='power')blocks()});
 es.onopen=function(){seen=Date.now();if(!S&&!web)put('cP','TV conectada. Abre Cota en el ordenador.');if(!S&&web)put('cP','Pantalla conectada. Elige una ruta o un entreno en Cota.')};
 window.onresize=function(){miniAt=fullAt=-1;if(map)map.invalidateSize();if(B&&S&&S.mode==='power')blocks()};

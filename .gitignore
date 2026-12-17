@@ -5,3 +5,4 @@ cota.env
 node_modules/
 ios/Cota.xcodeproj/
 ios/Cota/Info.plist
+tv-samsung/app/

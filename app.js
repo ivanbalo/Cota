@@ -12,7 +12,7 @@ let toastT; const toast = m => { $('toast').textContent = m; $('toast').hidden =
 const ask = t => new Promise(ok => { const d = $('dAsk'); $('askT').textContent = t; d.returnValue = ''; d.onclose = () => ok(d.returnValue === 'ok'); d.showModal(); });
 
 /* ---------- Ajustes y almacenamiento ---------- */
-const cfg = { rider: 75, bike: 8, smooth: 'media', maxGrade: 20, difficulty: 100, ftp: 0, gkey: '', auto: false, music: false, vol: 70, coast: false, drive: null };
+const cfg = { rider: 75, bike: 8, smooth: 'media', maxGrade: 20, difficulty: 100, ftp: 0, gkey: '', auto: false, music: false, vol: 70, genre: 'sorpresa', tvSound: false, coast: false, drive: null };
 let user = null;
 let saveT, saveK = new Set(); const saveCfg = only => { // los ajustes van con la cuenta. Con «only» se envía solo ese, para no pisar lo cambiado en otro aparato
   for (const k of only ? [only] : Object.keys(cfg)) saveK.add(k);
@@ -406,15 +406,26 @@ function openPower(plan, sim = false, prev = null, pct = 60) {
 let lastBlock = 0, audio = null;
 /* Música: se genera según el bloque actual y el siguiente. Solo en los entrenos por potencia. */
 let dj = null;
-function djOn() { if (dj || !cfg.music || !ride?.flat || ride.state === 'ready') return; try { audio ||= new AudioContext(); audio.resume(); dj = new Techno(audio); dj.volume(cfg.vol / 100); } catch (e) { log('música: ' + e.message); toast('No se ha podido iniciar la música.'); } }
+/* Cada entreno suena distinto: el estilo (si es sorpresa) y la semilla se eligen al empezar. Con «Sonido en la TV», la música la toca la TV con esa misma semilla. */
+let mix = null;
+const mixNow = () => { if (!mix || mix.ride !== ride) { const k = MUSIC_GENRES.map(g => g[0]).filter(g => g !== 'sorpresa'); mix = { ride, g: k.includes(cfg.genre) ? cfg.genre : k[Math.floor(Math.random() * k.length)], seed: Math.floor(Math.random() * 1e9) }; } return mix; };
+const onTv = () => cfg.tvSound && net.on && net.clients > 0;
+function musState() { // lo que necesita la TV para tocar
+  if (!cfg.music || !onTv() || !ride?.flat || ride.state === 'ready') return null; const m = mixNow(), b = ride.block(), w = ride.cfg.warp || 1, nx = b && ride.plan[b.i + 1], run = ride.state === 'riding' && !ride.auto;
+  return { g: m.g, seed: m.seed, vol: cfg.vol / 100, run, pct: ride.pct(), key: b ? b.i : 0, nx: run && nx ? { p: nx.p * ride.adj / 100, in: Math.max(0, b.left / w - (Date.now() - ride.last) / 1000) } : null };
+}
+function djOn() { if (dj || !cfg.music || !ride?.flat || ride.state === 'ready' || onTv()) return; try { audio ||= new AudioContext(); audio.resume(); const m = mixNow(); dj = new Techno(audio, { genre: m.g, seed: m.seed }); dj.volume(cfg.vol / 100); } catch (e) { log('música: ' + e.message); toast('No se ha podido iniciar la música.'); } }
 function djOff() { if (!dj) return; const d = dj; dj = null; d.volume(0); setTimeout(() => d.vol.disconnect(), 400); }
 function djTick() {
+  if (dj && onTv()) djOff(); else if (!dj && cfg.music) djOn();
   if (!dj || !ride?.flat) return; const on = ride.state === 'riding' && !ride.auto, b = ride.block(), w = ride.cfg.warp || 1, nx = b && ride.plan[b.i + 1]; if (dj._q !== on) { dj._q = on; dj.muffle(!on); dj.quietAt = Date.now(); }
   if (!on && Date.now() - dj.quietAt > 20000) return; // en pausa suena apagada y a los 20 segundos calla
   dj.advance(audio.currentTime + .45, { pct: ride.pct(), key: b ? b.i : 0, next: on && nx ? { p: nx.p * ride.adj / 100, in: Math.max(0, b.left / w - (Date.now() - ride.last) / 1000) } : null });
 }
-function musUi() { $('bMus').classList.toggle('lit', cfg.music); $('bMus').setAttribute('aria-pressed', cfg.music); $('musV').value = cfg.vol; }
-function beep() { if (dj) return; try { audio ||= new AudioContext(); for (let i = 0; i < 3; i++) { const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * .18; o.frequency.value = i === 2 ? 990 : 660; g.gain.setValueAtTime(.18, t); g.gain.exponentialRampToValueAtTime(.001, t + .15); o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .16); } } catch {} }
+function musUi() { $('bMus').classList.toggle('lit', cfg.music); $('bMus').setAttribute('aria-pressed', cfg.music); $('musV').value = cfg.vol; $('musG').value = cfg.genre; }
+$('musG').innerHTML = MUSIC_GENRES.map(([k, n]) => `<option value="${k}">${n}</option>`).join('');
+$('musG').onchange = e => { cfg.genre = e.target.value; saveCfg(); mix = null; djOff(); djOn(); };
+function beep() { if (dj) return; if (onTv()) { net.bp = (net.bp || 0) + 1; return; } try { audio ||= new AudioContext(); for (let i = 0; i < 3; i++) { const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * .18; o.frequency.value = i === 2 ? 990 : 660; g.gain.setValueAtTime(.18, t); g.gain.exponentialRampToValueAtTime(.001, t + .15); o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .16); } } catch {} }
 function adjust(n) { if (!ride?.flat || ride.state === 'done') return; ride.adjust(n); draw(true); }
 function openRide(r, sim = false, prev = null, from = 0) {
   if (!sim && !bike.ok) return toast('Conecta primero la bicicleta.');
@@ -659,7 +670,7 @@ for (const [b, p] of [['tvOn', '/on'], ['tvOff', '/off']]) $(b).onclick = async 
 function tvState1() {
   if ($('sum').hidden === false) return { mode: 'sum', title: $('sTitle').textContent, tot: [...$('tot').children].slice(0, 12).map(e => [e.children[0].textContent, e.children[1].textContent]) };
   if (!ride) return { mode: 'home' };
-  const t = {}, gear = gearNow(); for (const i of IDS) t[i] = $(i).textContent; const o = { mode: ride.flat ? 'power' : 'ride', t, gear, msg: $('msg').hidden ? '' : $('msg').textContent }; if (ride.flat) return o;
+  const t = {}, gear = gearNow(); for (const i of IDS) t[i] = $(i).textContent; const o = { mode: ride.flat ? 'power' : 'ride', t, gear, msg: $('msg').hidden ? '' : $('msg').textContent, bp: net.bp || 0 }; if (ride.flat) return { ...o, mus: musState() };
   const k = $('climb').children, n = ride.samples.length; return { ...o, route: rec.id, d: ride.d, v: ride.v * (ride.cfg.warp || 1), moving: ride.state === 'riding' && !ride.auto, climb: [...k].filter(e => e.tagName !== 'DIV').map(e => e.textContent).concat(['', '']).slice(0, 3).concat($('climb').querySelector('i') ? parseInt($('climb').querySelector('i').style.width) : null), ghost: ghost && n ? ghost[Math.min(n, ghost.length) - 1].d : null, gTxt: $('ghost').hidden ? '' : $('gD').textContent, gOk: $('gD').style.color.includes('ok') };
 }
 function tvRoute() {
@@ -728,8 +739,8 @@ $('bStrava').onclick = async () => { if (PREVIEW) return toast('Strava está dis
 $('fStrava').onsubmit = async e => { e.preventDefault(); const r = await fetch('/api/strava/config', { method: 'POST', body: JSON.stringify({ clientId: $('cId').value, clientSecret: $('cSecret').value }) }).catch(() => null), j = r ? await r.json() : { error: noSrv() }; if (r?.ok) location.href = '/strava/login'; else { $('eStrava').textContent = j.error; $('eStrava').hidden = false; } };
 
 /* ---------- Ajustes ---------- */
-$('bSettings').onclick = () => { $('cFtp').value = cfg.ftp || ''; $('cGkey').value = cfg.gkey; $('gBox').hidden = $('autoL').hidden = PREVIEW; $('cAuto').checked = cfg.auto; $('acc').open = false; $('cRider').value = cfg.rider; $('cBike').value = cfg.bike; $('cSmooth').value = cfg.smooth; $('cMax').value = cfg.maxGrade; $('cCoast').checked = cfg.coast; gearDlg.k = ''; gearDlg(); $('dSet').returnValue = ''; $('dSet').showModal(); };
-$('dSet').onclose = async () => { if ($('dSet').returnValue !== 'ok') return; const gk = $('cGkey').value.trim(), dv = gearRead(); if (!dv) toast('No he guardado el desarrollo: platos de 20 a 80 dientes y piñones de 8 a 60, separados por comas.'); else if (!sameT(dv.rings, cfg.drive.rings) || !sameT(dv.cogs, cfg.drive.cogs)) cfg.drive = { ...dv, f: {}, r: {} }; if (gk !== cfg.gkey && self.google) toast('Recarga la página para usar la clave nueva.'); Object.assign(cfg, { ftp: Math.round(C.clamp(+$('cFtp').value || 0, 0, 600)), gkey: gk, auto: $('cAuto').checked, coast: $('cCoast').checked, rider: C.clamp(+$('cRider').value || 75, 30, 200), bike: C.clamp(+$('cBike').value || 8, 4, 30), smooth: $('cSmooth').value, maxGrade: +$('cMax').value }); saveCfg(); cache.clear(); if (bike.ok && ctl.mode === 'stages' && !ctl.busy) { ctl.busy = true; try { await request(C.stages.weight(cfg.rider, cfg.bike), 3); } catch {} ctl.busy = false; } home(); };
+$('bSettings').onclick = () => { $('cFtp').value = cfg.ftp || ''; $('cGkey').value = cfg.gkey; $('gBox').hidden = $('autoL').hidden = PREVIEW; $('cAuto').checked = cfg.auto; $('acc').open = false; $('cRider').value = cfg.rider; $('cBike').value = cfg.bike; $('cSmooth').value = cfg.smooth; $('cMax').value = cfg.maxGrade; $('cCoast').checked = cfg.coast; $('cTvSnd').checked = cfg.tvSound; gearDlg.k = ''; gearDlg(); $('dSet').returnValue = ''; $('dSet').showModal(); };
+$('dSet').onclose = async () => { if ($('dSet').returnValue !== 'ok') return; const gk = $('cGkey').value.trim(), dv = gearRead(); if (!dv) toast('No he guardado el desarrollo: platos de 20 a 80 dientes y piñones de 8 a 60, separados por comas.'); else if (!sameT(dv.rings, cfg.drive.rings) || !sameT(dv.cogs, cfg.drive.cogs)) cfg.drive = { ...dv, f: {}, r: {} }; if (gk !== cfg.gkey && self.google) toast('Recarga la página para usar la clave nueva.'); Object.assign(cfg, { ftp: Math.round(C.clamp(+$('cFtp').value || 0, 0, 600)), gkey: gk, auto: $('cAuto').checked, coast: $('cCoast').checked, tvSound: $('cTvSnd').checked, rider: C.clamp(+$('cRider').value || 75, 30, 200), bike: C.clamp(+$('cBike').value || 8, 4, 30), smooth: $('cSmooth').value, maxGrade: +$('cMax').value }); saveCfg(); cache.clear(); if (bike.ok && ctl.mode === 'stages' && !ctl.busy) { ctl.busy = true; try { await request(C.stages.weight(cfg.rider, cfg.bike), 3); } catch {} ctl.busy = false; } home(); };
 $('bLog').onclick = async () => { try { await navigator.clipboard.writeText(btLog.join('\n') || 'Sin actividad Bluetooth.'); toast('Registro copiado.'); } catch { toast('No se ha podido copiar.'); } };
 let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (ride) draw(true); else if (!$('sum').hidden) summary(cur); else if (user) home(); }, 200); });
 document.fonts?.ready.then(() => { if (ride) draw(true); else if (user && !$('home').hidden) home(); });
@@ -777,7 +788,7 @@ async function adopt() { // pasa a la primera cuenta las rutas y entrenos guarda
   old.close(); localStorage.setItem('cota-mig', '1');
 }
 requestAnimationFrame(spin);
-self.COTA_APP = { C, $, cfg, live, PREVIEW, IGN, ask, toast, home, put, del, uid, facts, profile, ctx2, clearFilters }; // lo que usa mapa.js
+self.COTA_APP = { C, $, cfg, live, PREVIEW, IGN, ask, toast, home, put, del, uid, facts, profile, ctx2, clearFilters, net: () => net, ride: () => ride }; // lo que usa mapa.js
 (async () => {
   await Promise.race([Promise.all(['600 17px "Barlow Condensed"', '700 22px "Barlow Condensed"', '500 15px Barlow'].map(f => document.fonts.load(f))), wait(1500)]).catch(() => {});
   if (PREVIEW) return enter({ id: 'prueba', first: false, email: '', settings: { }, strava: null }).then(() => { if (!cfg.ftp) { cfg.ftp = 200; home(); } });
