@@ -8,6 +8,8 @@ sudo git clone https://github.com/ivanbalo/Cota.git /opt/cota
 sudo bash /opt/cota/servidor/instalar.sh
 ```
 
+Si la máquina ya tiene nginx con otras webs, el instalador lo detecta: añade Cota con su propio dominio en `cota.conf` y no toca las demás.
+
 El servidor mira cada minuto la rama `main`. Si hay cambios, los pone en marcha, y si la versión nueva no arranca, vuelve a la anterior.
 
 - Ver qué ha pasado: `journalctl -u cota-actualizar -n 50 --no-pager`

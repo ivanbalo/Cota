@@ -1,0 +1,6 @@
+# Se añade a docker-compose.yml cuando el servidor ya tiene nginx: Cota solo escucha dentro de la máquina y nginx pone el https.
+services:
+  cota:
+    ports: ["127.0.0.1:8020:8020"]
+  caddy:
+    profiles: ["sin-usar"]

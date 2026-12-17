@@ -3,3 +3,4 @@ cota.env
 
 servidor
 .gitignore
+docker-compose*.yml

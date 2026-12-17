@@ -4,7 +4,8 @@
 set -euo pipefail
 APP=${COTA_APP:-/opt/cota}; CONF=${COTA_CONF:-/etc/cota}; RAMA=${COTA_RAMA:-main}; ESPERA=${COTA_ESPERA:-120}
 
-dc() { docker compose --project-directory "$APP" -f "$APP/docker-compose.yml" --env-file "$CONF/cota.env" "$@"; }
+F=(-f "$APP/docker-compose.yml"); if [[ "$(cat "$CONF/modo" 2>/dev/null || true)" == nginx ]]; then F+=(-f "$APP/docker-compose.nginx.yml"); fi
+dc() { docker compose --project-directory "$APP" "${F[@]}" --env-file "$CONF/cota.env" "$@"; }
 sana() { # espera a que Cota conteste dentro de su contenedor
   local fin=$((SECONDS + ESPERA))
   while ((SECONDS < fin)); do dc exec -T cota wget -qO- http://127.0.0.1:8020/api/version >/dev/null 2>&1 && return 0; sleep 3; done
