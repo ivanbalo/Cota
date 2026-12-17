@@ -14,7 +14,8 @@ El servidor mira cada minuto la rama `main`. Si hay cambios, los pone en marcha,
 
 - Ver qué ha pasado: `journalctl -u cota-actualizar -n 50 --no-pager`
 - Desplegar ya: `sudo bash /opt/cota/servidor/actualizar.sh --forzar`
-- Cambiar el correo, el dominio o la invitación: edita `/etc/cota/cota.env` y fuerza el despliegue.
+- Cambiar el Gmail que envía los códigos: `sudo bash /opt/cota/servidor/correo.sh`
+- Cambiar el dominio o la invitación: edita `/etc/cota/cota.env` y fuerza el despliegue.
 - Copias diarias: en `/var/backups/cota`, las 14 últimas. Descárgalas de vez en cuando: si pierdes el servidor, se pierden con él.
 
 No edites archivos en `/opt/cota`: cada despliegue los sustituye. Quien pueda escribir en el repositorio controla el servidor, así que protege tu cuenta de GitHub con verificación en dos pasos.
