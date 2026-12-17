@@ -20,13 +20,14 @@ jobs:
       - name: Probar en el simulador con un servidor de prueba
         run: |
           xcodebuild -project ios/Cota.xcodeproj -scheme Cota -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath sim CODE_SIGNING_ALLOWED=NO build | grep -E "error:|BUILD"
-          COTA_DATA=$RUNNER_TEMP/datos node server.js > servidor.log 2>&1 &
+          COTA_DATA=$RUNNER_TEMP/datos node ios/prueba.js > servidor.log 2>&1 &
           id=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in d if 'iOS' in k for x in d[k] if 'iPhone' in x['name']][-1])")
           xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b
           xcrun simctl install "$id" sim/Build/Products/Debug-iphonesimulator/Cota.app
           xcrun simctl launch "$id" es.cota.rodillo -servidor http://localhost:8020
           sleep 25; xcrun simctl io "$id" screenshot pantalla.png
           xcrun simctl spawn "$id" launchctl list | grep cota.rodillo
+          cat servidor.log; grep -q "/prueba?ios=true&conocidos=0&acceso=true" servidor.log
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: cota-iphone, path: "Cota-iPhone.ipa\npantalla.png\ncompilar.log\nservidor.log", retention-days: 30 }
