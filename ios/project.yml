@@ -1,0 +1,36 @@
+name: Cota
+options: { bundleIdPrefix: es.cota, deploymentTarget: { iOS: "16.0" } }
+targets:
+  Cota:
+    type: application
+    platform: iOS
+    sources: [Cota]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: es.cota.rodillo
+        SWIFT_VERSION: "5.0"
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: Cota/Info.plist
+      properties:
+        CFBundleDisplayName: Cota
+        CFBundleDevelopmentRegion: es
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UIUserInterfaceStyle: Dark
+        NSBluetoothAlwaysUsageDescription: Cota usa el Bluetooth para conectar con tu bici y tu pulsómetro.
+        NSLocalNetworkUsageDescription: Cota puede abrir un servidor instalado en tu red de casa.
+        NSAppTransportSecurity: { NSAllowsLocalNetworking: true }
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        "UISupportedInterfaceOrientations~ipad": [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: true
+          UISceneConfigurations:
+            UIWindowSceneSessionRoleApplication:
+              - { UISceneConfigurationName: Movil, UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).EscenaMovil }
+            UIWindowSceneSessionRoleExternalDisplayNonInteractive:
+              - { UISceneConfigurationName: Tele, UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).EscenaTele }

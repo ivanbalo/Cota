@@ -52,18 +52,25 @@ function onPower(p, now = Date.now()) { live.p = Math.max(0, p); live.hist.push(
 
 /* Dispositivos recordados por cuenta. Chrome solo deja recuperarlos si Cota se abre con su lanzador (ver openBrowser en server.js). */
 const btKey = () => 'cota-bt-' + user.id, btSaved = () => { try { return JSON.parse(localStorage.getItem(btKey())) || {}; } catch { return {}; } };
+/* Bluefy (iPhone) rechaza los identificadores cortos y los filtros por nombre: los UUID van siempre completos y allí se enseñan todos los aparatos. */
+const UU = n => `0000${n.toString(16).padStart(4, '0')}-0000-1000-8000-00805f9b34fb`, FTMS = UU(0x1826), HRS = UU(0x180d);
+const IOS = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), BLUEFY = () => IOS && !window.COTA_IOS;
+const why = e => e instanceof Object ? `${e.name || ''} ${e.message || ''}`.trim() || JSON.stringify(e) : String(e); // Bluefy a veces falla con un simple número
 const canRemember = () => !!navigator.bluetooth?.getDevices;
 let hinted = false;
 class Device { // conexión con reintento automático
   constructor(opts, setup, changed, key) { Object.assign(this, { key, opts, setup, changed, dev: null, ok: false, want: false, text: 'Sin conectar' }); }
   set(text, ok) { this.text = text; this.ok = ok; this.changed(); }
   async pick() {
-    const dev = await navigator.bluetooth.requestDevice(this.opts);
+    const all = { acceptAllDevices: true, optionalServices: this.opts.optionalServices }, t0 = Date.now(); let dev;
+    try { dev = await navigator.bluetooth.requestDevice(BLUEFY() ? all : this.opts); }
+    catch (e) { log('elegir: ' + why(e)); if (!IOS || e?.name === 'CotaError' || Date.now() - t0 > 1000) throw e; dev = await navigator.bluetooth.requestDevice(all); } // rechazada sin llegar a enseñar la lista
+    if (!dev) throw new DOMException('', 'NotFoundError');
     if (this.dev && this.dev !== dev) { this.want = false; this.dev.gatt.disconnect(); }
     this.seek?.abort(); this.attach(dev);
     this.set('Conectando con ' + (dev.name || 'el dispositivo'), false);
-    try { for (let i = 1; ; i++) try { await this.link(); break; } catch (e) { log('intento ' + i + ': ' + e.name + ' ' + e.message); if (e.why === 'noHr' || i >= (this.tries || 1)) throw e; await wait(900); } } catch (e) { this.want = false; try { dev.gatt.disconnect(); } catch {} this.set('Sin conectar', false); throw e; }
-    try { localStorage.setItem(btKey(), JSON.stringify({ ...btSaved(), [this.key]: { id: dev.id, name: dev.name || '' } })); } catch {}
+    try { for (let i = 1; ; i++) try { await Promise.race([this.link(), wait(30000).then(() => { throw new Error('La bici o el reloj no han respondido a tiempo. Acércate y prueba de nuevo.'); })]); break; } catch (e) { log('intento ' + i + ': ' + why(e)); if (e?.why === 'noHr' || i >= (this.tries || 1)) throw e; await wait(900); } } catch (e) { this.want = false; try { dev.gatt.disconnect(); } catch {} this.set('Sin conectar', false); throw e; }
+    try { localStorage.setItem(btKey(), JSON.stringify({ ...btSaved(), [this.key]: { id: dev.id || '', name: dev.name || '' } })); } catch {}
     if (!canRemember() && !hinted) { hinted = true; setTimeout(() => toast(SRV.web ? 'Conectado. Este navegador te pedirá elegir el aparato cada vez.' : 'Para que se conecte sola la próxima vez, abre Cota con «iniciar».'), 1500); }
   }
   attach(dev) {
@@ -88,7 +95,7 @@ class Device { // conexión con reintento automático
     try { await dev.watchAdvertisements({ signal: ac.signal }); await Promise.race([seen, wait(ms)]); } catch (e) { if (!stop.aborted) { log('escucha: ' + e.message); await wait(4000); hit = true; } }
     ac.abort(); stop.removeEventListener('abort', end); return hit;
   }
-  async link() { const s = await this.dev.gatt.connect(); await this.setup(s, this.dev); if (!this.dev.gatt.connected) throw new Error('La conexión se ha cortado.'); this.set(this.dev.name || 'Conectado', true); }
+  async link() { const s = await this.dev.gatt.connect(); await this.setup(s, this.dev); if (this.dev.gatt.connected === false) throw new Error('La conexión se ha cortado.'); this.set(this.dev.name || 'Conectado', true); }
   async retry() { // solo tras una conexión que ya funcionaba
     if (this.retrying) return; this.retrying = true;
     for (let i = 0; this.want && !this.ok; i++) { this.set('Conexión perdida, reconectando', false); await wait(Math.min(1000 * (i + 1), 8000)); if (!this.want) break; try { await this.link(); } catch (e) { log('reintento: ' + e.message); try { this.dev.gatt.disconnect(); } catch {} } }
@@ -99,7 +106,7 @@ class Device { // conexión con reintento automático
 
 /* Control de la SB20: servicio propio de Stages; si no está, FTMS estándar. */
 const ctl = { mode: '', busy: false, next: null, confirmed: null, waiter: null, scaling: null, fails: 0 };
-const write = (ch, b) => ch.properties.write || !ch.writeValueWithoutResponse ? (ch.writeValueWithResponse ? ch.writeValueWithResponse(b) : ch.writeValue(b)) : ch.writeValueWithoutResponse(b);
+const write = (ch, b) => ch.properties?.write !== false || !ch.writeValueWithoutResponse ? (ch.writeValueWithResponse ? ch.writeValueWithResponse(b) : ch.writeValue(b)) : ch.writeValueWithoutResponse(b);
 async function request(b, op, ms = 2000) { // una petición cada vez, como exige la bici
   const ch = ctl.ch; let timer;
   const p = new Promise((ok, ko) => { ctl.waiter = { op, ok, ko }; timer = setTimeout(() => ko(new Error('La bici no ha respondido.')), ms); });
@@ -161,9 +168,9 @@ function gearRead() {
 async function setupBike(server) {
   lastSent = null;
   ctl.mode = ''; ctl.ch = null; ctl.busy = false; ctl.next = null; ctl.confirmed = null; ctl.fails = 0; live.gearAt = 0; live.tP = live.tC = live.tChg = live.tC0 = 0; live.raw = {}; gearPaint();
-  const listen = async (svc, id, fn) => { const ch = await svc.getCharacteristic(id); ch.addEventListener('characteristicvaluechanged', e => fn(e.target.value)); await ch.startNotifications(); return ch; };
-  const ftms = await server.getPrimaryService(0x1826);
-  await listen(ftms, 0x2ad2, v => { const m = C.parseBikeData(v), now = live.tBike = Date.now(); if (v.byteLength > 1) live.raw[v.getUint16(0, true).toString(16)] = v;
+  const listen = async (svc, id, fn) => { const ch = await svc.getCharacteristic(id); ch.addEventListener('characteristicvaluechanged', e => { const v = e.target?.value || ch.value; if (v) fn(v); }); await ch.startNotifications(); return ch; };
+  const ftms = await server.getPrimaryService(FTMS);
+  await listen(ftms, UU(0x2ad2), v => { const m = C.parseBikeData(v), now = live.tBike = Date.now(); if (v.byteLength > 1) live.raw[v.getUint16(0, true).toString(16)] = v;
     if (m.cadence != null) { live.c = m.cadence; live.tC = now; if (m.cadence) live.tC0 = now; } if (m.power != null) { onPower(m.power); live.tP = now; }
     if (m.power != null || m.cadence != null) { const k = live.p + '/' + live.c; if (k !== live.key) { live.key = k; live.tChg = now; } } pump(); });
   let st = null; try { st = await server.getPrimaryService(C.stages.SERVICE); } catch { log('sin servicio Stages, uso FTMS'); }
@@ -176,7 +183,7 @@ async function setupBike(server) {
   } catch (e) { ctl.fails++; log('servicio Stages: ' + e.message); }
   if (!st || ctl.fails) try {
     log('control por FTMS'); ctl.mode = ''; ctl.fails = 0;
-    ctl.ch = await listen(ftms, 0x2ad9, v => { log('<', v); const w = ctl.waiter; if (w && v.byteLength >= 3 && v.getUint8(0) === 0x80 && v.getUint8(1) === w.op) v.getUint8(2) === 1 ? w.ok({}) : w.ko(new Error('La bici ha rechazado la orden.')); });
+    ctl.ch = await listen(ftms, UU(0x2ad9), v => { log('<', v); const w = ctl.waiter; if (w && v.byteLength >= 3 && v.getUint8(0) === 0x80 && v.getUint8(1) === w.op) v.getUint8(2) === 1 ? w.ok({}) : w.ko(new Error('La bici ha rechazado la orden.')); });
     await request(Uint8Array.of(0), 0); ctl.mode = 'ftms';
     try { await request(Uint8Array.of(7), 7); } catch (e) { log('aviso: ' + e.message); }
     await pushCmd({ k: 'g', v: 0 });
@@ -197,14 +204,14 @@ async function pushCmd(x) { // {k:'g', v: pendiente %} o {k:'w', v: vatios}. Si 
     }
   } finally { ctl.busy = false; }
 }
-const bike = new Device({ filters: [{ namePrefix: 'Stages' }, { services: [0x1826] }], optionalServices: [0x1826, C.stages.SERVICE, C.stages.BUTTONS] }, setupBike, devices, 'bike');
-const HR_FILTERS = { filters: [{ services: ['heart_rate'] }, ...['fenix', 'fēnix', 'Fenix', 'Garmin', 'Forerunner', 'epix', 'Instinct', 'Venu', 'Enduro', 'HRM'].map(namePrefix => ({ namePrefix }))], optionalServices: ['heart_rate'] };
-const HR_ALL = { acceptAllDevices: true, optionalServices: ['heart_rate'] };
+const bike = new Device({ filters: [{ namePrefix: 'Stages' }, { services: [FTMS] }], optionalServices: [FTMS, C.stages.SERVICE, C.stages.BUTTONS] }, setupBike, devices, 'bike');
+const HR_FILTERS = { filters: [{ services: [HRS] }, ...['fenix', 'fēnix', 'Fenix', 'Garmin', 'Forerunner', 'epix', 'Instinct', 'Venu', 'Enduro', 'HRM'].map(namePrefix => ({ namePrefix }))], optionalServices: [HRS] };
+const HR_ALL = { acceptAllDevices: true, optionalServices: [HRS] };
 const hrm = new Device(HR_FILTERS, async (s, dev) => {
   live.h = null; let svc;
-  for (let i = 0; !svc; i++) try { svc = await s.getPrimaryService('heart_rate'); } catch (e) { log('pulso, servicio: ' + e.name + ' ' + e.message); if (i === 2 || !dev.gatt.connected) throw Object.assign(new Error(), { why: dev.gatt.connected ? 'noHr' : 'cut' }); await wait(700); }
-  const ch = await svc.getCharacteristic('heart_rate_measurement');
-  ch.addEventListener('characteristicvaluechanged', e => { const v = C.parseHr(e.target.value); if (!live.tHr) log('primer pulso', e.target.value); live.tHr = Date.now(); if (v) { live.h = v; if (!ride) devices(); } pump(); });
+  for (let i = 0; !svc; i++) try { svc = await s.getPrimaryService(HRS); } catch (e) { log('pulso, servicio: ' + e.name + ' ' + e.message); if (i === 2 || !dev.gatt.connected) throw Object.assign(new Error(), { why: dev.gatt.connected ? 'noHr' : 'cut' }); await wait(700); }
+  const ch = await svc.getCharacteristic(UU(0x2a37));
+  ch.addEventListener('characteristicvaluechanged', e => { const v = C.parseHr(e.target?.value || ch.value); if (!live.tHr) log('primer pulso', e.target?.value || ch.value); live.tHr = Date.now(); if (v) { live.h = v; if (!ride) devices(); } pump(); });
   try { await ch.startNotifications(); } catch (e) { log('pulso, avisos: ' + e.name + ' ' + e.message); throw Object.assign(new Error(), { why: 'pair' }); }
 }, devices, 'hr');
 hrm.tries = 3; // los relojes suelen cortar el primer intento
@@ -220,14 +227,14 @@ async function toggle(d) {
   if (PREVIEW) return toast('Aquí no se puede usar Bluetooth. Pulsa «Simular» en cualquier ruta o entreno.');
   if (d.want) return d.stop();
   if (!navigator.bluetooth) return toast(IOS ? 'Safari no puede usar Bluetooth. Abre Cota en la app Bluefy.' : 'Este navegador no puede usar Bluetooth. Abre Cota en Chrome o Edge.');
-  try { await d.pick(); } catch (e) { log('error: ' + e.name + ' ' + e.message); if (e.name !== 'NotFoundError') toast('No se ha podido conectar. ' + (/^La /.test(e.message) ? e.message : 'Acércate, comprueba que no esté conectado a otra app y prueba de nuevo.')); }
+  try { await d.pick(); } catch (e) { log('error: ' + why(e)); if (e?.name === 'CotaError') toast(e.message); else if (e?.name === 'NotFoundError') { if (BLUEFY()) toast('No se ha elegido la bici. Si no salía, cierra Stages y otras apps, y en Ajustes del iPhone, Bluefy, permite el Bluetooth.'); } else toast('No se ha podido conectar. ' + (/^La /.test(e?.message) ? e.message : 'Acércate, comprueba que no esté conectado a otra app y prueba de nuevo.')); }
 }
 $('bBike').onclick = () => toggle(bike); $('bHr').onclick = () => { if (PREVIEW) return toggle(hrm); if (hrm.want) return hrm.stop(); if (!navigator.bluetooth) return toggle(hrm); $('hrMsg').hidden = true; $('dHr').showModal(); };
 async function findHr(opts) {
   const m = $('hrMsg'), say = (t, bad) => { m.hidden = false; m.className = bad ? 'err' : ''; m.textContent = t; }; hrm.opts = opts; live.tHr = 0;
   $('hrFind').disabled = $('hrAll').disabled = true; say('Elige tu reloj en la ventana del navegador.');
   try { const p = hrm.pick(); const iv = setInterval(() => { if (/^Conectando/.test(hrm.text)) say(hrm.text + '. Puede tardar unos segundos.'); }, 300); try { await p; } finally { clearInterval(iv); } $('dHr').close(); toast('Pulsómetro conectado.'); }
-  catch (e) { log('pulso: ' + e.name + ' ' + e.message + ' ' + (e.why || ''));
+  catch (e) { log('pulso: ' + why(e) + ' ' + (e?.why || '')); e = Object(e);
     say(e.name === 'NotFoundError' ? 'No se ha elegido ningún dispositivo. Si el reloj no salía, abre Carrera virtual y vuelve a buscar.'
       : e.why === 'noHr' ? 'Ese dispositivo conecta, pero no está emitiendo el pulso. En el reloj, abre Carrera virtual y repite la búsqueda.'
       : e.why === 'pair' ? 'El reloj no deja leer el pulso. Bórralo de los dispositivos Bluetooth del ordenador, reinícialo y repite la búsqueda.'
@@ -236,11 +243,11 @@ async function findHr(opts) {
 }
 $('hrFind').onclick = () => findHr(HR_FILTERS); $('hrAll').onclick = () => findHr(HR_ALL);
 if (PREVIEW) { $('noBt').hidden = false; $('noBt').textContent = 'Versión de prueba: aquí no se puede usar Bluetooth ni Strava. Pulsa «Simular» para probar cualquier ruta o entreno con un ciclista inventado.'; }
-const IOS = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const TVBOX = /SMART-TV|SmartTV|Web0S|NetCast|BRAVIA|HbbTV|GoogleTV|Android TV|AFT[A-Z]/i.test(navigator.userAgent);
+if (window.COTA_IOS) $('tvAir').hidden = false;
 function noBt() {
   if (PREVIEW || navigator.bluetooth) return; $('noBt').hidden = false;
-  $('noBt').innerHTML = (IOS ? 'Safari no puede conectar con la bici. Para entrenar en este aparato, abre Cota en la app <a href="https://apps.apple.com/app/bluefy-web-ble-browser/id1492822055" target="_blank" rel="noopener">Bluefy</a>.' : TVBOX ? 'Esta pantalla no tiene Bluetooth para la bici. Elige la ruta en el ordenador que está junto a la bici.' : !isSecureContext ? `Para conectar la bici desde este ordenador, abre Cota con <b>abrir-en-otro-pc.bat</b>, o activa en Chrome <b>chrome://flags/#unsafely-treat-insecure-origin-as-secure</b> con la dirección <b>${esc(location.origin)}</b> y reinícialo.` : 'Este navegador no puede conectar con la bici. Abre Cota en Chrome o Edge.') + (SRV.web ? ' También puedes seguir aquí el entreno de otro aparato. <a class="btn" href="/tv?ver=1">Ver el entreno en directo</a>' : '');
+  $('noBt').innerHTML = (IOS ? 'Safari no puede conectar con la bici. Para entrenar en este aparato, abre Cota con su app para iPhone o con <a href="https://apps.apple.com/app/bluefy-web-ble-browser/id1492822055" target="_blank" rel="noopener">Bluefy</a>.' : TVBOX ? 'Esta pantalla no tiene Bluetooth para la bici. Elige la ruta en el ordenador que está junto a la bici.' : !isSecureContext ? `Para conectar la bici desde este ordenador, abre Cota con <b>abrir-en-otro-pc.bat</b>, o activa en Chrome <b>chrome://flags/#unsafely-treat-insecure-origin-as-secure</b> con la dirección <b>${esc(location.origin)}</b> y reinícialo.` : 'Este navegador no puede conectar con la bici. Abre Cota en Chrome o Edge.') + (SRV.web ? ' También puedes seguir aquí el entreno de otro aparato. <a class="btn" href="/tv?ver=1">Ver el entreno en directo</a>' : '');
 }
 
 /* ---------- Dibujo ---------- */

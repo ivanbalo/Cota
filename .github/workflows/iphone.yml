@@ -1,0 +1,37 @@
+# Construye la app de iPhone sin firmar. La firma se pone al instalarla, con tu Apple ID.
+name: App de iPhone
+on:
+  push: { branches: [main], paths: ['ios/**', '.github/workflows/iphone.yml'] }
+  workflow_dispatch:
+permissions: { contents: write }
+concurrency: { group: iphone, cancel-in-progress: true }
+jobs:
+  construir:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen && cd ios && xcodegen generate
+      - name: Compilar para iPhone
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/Cota.xcodeproj -scheme Cota -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath out CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tee compilar.log | grep -E "error:|warning:|BUILD" 
+          mkdir -p Payload && cp -R out/Build/Products/Release-iphoneos/Cota.app Payload/ && zip -qry Cota-iPhone.ipa Payload
+      - name: Probar en el simulador con un servidor de prueba
+        run: |
+          xcodebuild -project ios/Cota.xcodeproj -scheme Cota -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath sim CODE_SIGNING_ALLOWED=NO build | grep -E "error:|BUILD"
+          COTA_DATA=$RUNNER_TEMP/datos node server.js > servidor.log 2>&1 &
+          id=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in d if 'iOS' in k for x in d[k] if 'iPhone' in x['name']][-1])")
+          xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b
+          xcrun simctl install "$id" sim/Build/Products/Debug-iphonesimulator/Cota.app
+          xcrun simctl launch "$id" es.cota.rodillo -servidor http://localhost:8020
+          sleep 25; xcrun simctl io "$id" screenshot pantalla.png
+          xcrun simctl spawn "$id" launchctl list | grep cota.rodillo
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: cota-iphone, path: "Cota-iPhone.ipa\npantalla.png\ncompilar.log\nservidor.log", retention-days: 30 }
+      - name: Dejarla para descargar
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release view iphone >/dev/null 2>&1 || gh release create iphone --title "Cota para iPhone" --notes "App sin firmar. Instálala con Sideloadly y tu Apple ID: mira IPHONE.md." --latest=false
+          gh release upload iphone Cota-iPhone.ipa --clobber

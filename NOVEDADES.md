@@ -1,4 +1,9 @@
-# Novedades de Cota, versión 16
+# Novedades de Cota, versión 17
+
+- **Bluefy en el iPhone.** La bici y el pulsómetro ya se pueden elegir. En la lista salen todos los aparatos cercanos: busca «Stages Bike».
+- **App para iPhone y iPad.** Conecta la bici sin Bluefy, la recuerda, y enseña el entreno en la TV con AirPlay. Está explicada en `IPHONE.md`.
+
+# Novedades de la versión 16
 
 - **Vuelven las marchas.** Las versiones 14 y 15 no le preguntaban bien a la bici qué marcha llevaba y podían no aparecer. Ahora las líneas se ven siempre, en gris hasta que la bici dice la marcha.
 

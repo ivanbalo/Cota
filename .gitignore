@@ -3,3 +3,5 @@ copia/
 cota.env
 *.log
 node_modules/
+ios/Cota.xcodeproj/
+ios/Cota/Info.plist
