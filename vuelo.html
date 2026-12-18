@@ -35,7 +35,7 @@ html,body{margin:0;background:#000;color:#fff;font:500 17px/1.45 Barlow,system-u
   if (!Vuelo.ok()) return no('Este navegador no puede mostrar mapas en 3D. Prueba con Chrome, Edge o Safari actualizados.');
   var pts = r.v ? r.p.concat(r.p.slice(0, -1).reverse()) : r.p, rt = Core.buildRoute(pts, { smooth: 'media', maxGrade: 20 }), z = self.COTA_ZONA ? COTA_ZONA(pts[0][0], pts[0][1]) : null;
   document.title = r.name + ', sobrevuelo en Cota';
-  var v = new Vuelo(document.body, { rt: rt, name: r.name, sub: [Math.round(rt.total / 100) / 10 + ' km', Math.round(rt.gain) + ' m de subida', z && z.provincia].filter(Boolean).join(' · ').replace(/\./g, ','), climbs: Core.climbs(rt), noClose: true, file: 'sobrevuelo-' + r.id,
+  var v = new Vuelo(document.body, { rt: rt, name: r.name, sub: [(rt.total / 1000).toLocaleString('es-ES', { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + ' km', rt.gain.toLocaleString('es-ES', { maximumFractionDigits: 0, useGrouping: 'always' }) + ' m de subida', z && z.provincia].filter(Boolean).join(' · '), climbs: Core.climbs(rt), noClose: true, file: 'sobrevuelo-' + r.id,
     share: function () { navigator.clipboard.writeText(location.href).then(function () { v.say('Enlace copiado.', 2000); }, function () { v.say(location.href, 5000); }); } });
   var a = document.createElement('a'); a.id = 'cota'; a.href = '/'; a.textContent = 'Hacer esta ruta en Cota'; document.body.append(a);
   self.cotaVuelo = v;

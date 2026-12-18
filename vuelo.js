@@ -9,7 +9,7 @@ const DEM = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}
 const RAD = Math.PI / 180, wrap = a => ((a % 360) + 540) % 360 - 180, lerp = (a, b, f) => a + (b - a) * f, clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const ease = f => f < .5 ? 4 * f * f * f : 1 - (-2 * f + 2) ** 3 / 2, smooth = f => f * f * (3 - 2 * f);
 const slope = g => g < -1 ? '#3b82b8' : g < 3 ? '#4fa362' : g < 6 ? '#f5c518' : g < 9 ? '#f0802b' : g < 12 ? '#e23b2e' : '#c0267a';
-const nf = (x, d = 0) => x.toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d });
+const nf = (x, d = 0) => x.toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: 'always' });
 const hms = s => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const inSpain = (a, o) => (a > 35.1 && a < 43.9 && o > -9.5 && o < 4.6) || (a > 27.5 && a < 29.6 && o > -18.3 && o < -13.3);
@@ -57,14 +57,16 @@ class Vuelo {
     const spain = [0, .25, .5, .75, 1].every(f => { const p = rt.at(rt.total * f); return inSpain(p.lat, p.lon); });
     this.map = new maplibregl.Map({
       container: this.q('.vm'), center: [mid.lon, mid.lat], zoom: 11, pitch: 45, bearing: 0, maxPitch: 80, interactive: false, fadeDuration: 0, attributionControl: { compact: true },
-      canvasContextAttributes: { antialias: true, preserveDrawingBuffer: true },
+      antialias: true, preserveDrawingBuffer: true, canvasContextAttributes: { antialias: true, preserveDrawingBuffer: true },
       style: { version: 8, sources: {
         sat: { type: 'raster', tiles: [spain ? IGN : ESRI], tileSize: 256, maxzoom: spain ? 19 : 18, attribution: spain ? 'PNOA © Instituto Geográfico Nacional de España' : 'Imágenes © Esri, Maxar, Earthstar Geographics' },
         dem: { type: 'raster-dem', tiles: [o.dem || DEM], encoding: 'terrarium', tileSize: 256, maxzoom: 15, attribution: 'Relieve: Mapzen, AWS' } },
         layers: [{ id: 'fondo', type: 'background', paint: { 'background-color': '#1b2a1b' } }, { id: 'sat', type: 'raster', source: 'sat', paint: { 'raster-fade-duration': 0, 'raster-saturation': .08, 'raster-contrast': .06 } }],
         sky: { 'sky-color': '#5d8fc4', 'horizon-color': '#cfdbe6', 'fog-color': '#cfdbe6', 'sky-horizon-blend': .5, 'horizon-fog-blend': .6, 'fog-ground-blend': .55 } }
     });
-    this.map.on('error', e => { this.err = e.error?.message || 'error'; });
+    this.spain = spain; this.satErr = 0;
+    /* Si la foto del IGN no carga (por ejemplo, porque el navegador la bloquea), se cambia a la de Esri */
+    this.map.on('error', e => { this.err = e.error?.message || 'error'; if (e.sourceId === 'sat' && this.spain && !this.alt && ++this.satErr >= 3 && this.map.getLayer('sat')) { this.alt = true; const m = this.map; m.removeLayer('sat'); m.removeSource('sat'); m.addSource('sat', { type: 'raster', tiles: [ESRI], tileSize: 256, maxzoom: 18, attribution: 'Imágenes © Esri, Maxar, Earthstar Geographics' }); m.addLayer({ id: 'sat', type: 'raster', source: 'sat', paint: { 'raster-fade-duration': 0, 'raster-saturation': .08, 'raster-contrast': .06 } }, m.getLayer('r-sombra') ? 'r-sombra' : undefined); } });
     this.map.on('load', () => this.layers());
     const loop = t => { if (!this.alive) return; try { this.frame(t); } catch (e) { this.err = e.message; } requestAnimationFrame(loop); }; requestAnimationFrame(loop);
     this.profile(); this.readouts(0);
@@ -187,7 +189,7 @@ class Vuelo {
   }
   stopRec() { if (!this.rec) return; this.rec = false; this.mr?.stop(); const b = this.el.querySelector('[data-a=rec]'); b.classList.remove('on'); b.innerHTML = '<span>Vídeo</span>⏺'; }
   async preload() {
-    const m = this.map, n = 24; for (let i = 0; i <= n && this.alive; i++) { this.say(`Preparando el vídeo, ${Math.round(i / n * 100)} %`); this.cb = null; m.jumpTo(this.chase(this.N * i / n, 1)); await new Promise(ok => { const t = setTimeout(ok, 2500); m.once('idle', () => { clearTimeout(t); ok(); }); }); }
+    const m = this.map, n = 16; for (let i = 0; i <= n && this.alive; i++) { this.say(`Preparando el vídeo, ${Math.round(i / n * 100)} %`); this.cb = null; m.jumpTo(this.chase(this.N * i / n, 1)); await new Promise(ok => { const t = setTimeout(ok, 2000); m.once('idle', () => { clearTimeout(t); ok(); }); }); }
     m.jumpTo(this.ov); await new Promise(ok => { const t = setTimeout(ok, 2500); m.once('idle', () => { clearTimeout(t); ok(); }); }); this.say(''); this.paused = false;
   }
   paint() { // fotograma del vídeo: mapa, título, datos y perfil
