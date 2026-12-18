@@ -34,7 +34,7 @@ module.exports = [
 ['ar-portalet', 'Puerto del Portalet desde Biescas', [[42.6260, -0.3230], [42.8030, -0.4170]], 37, 900],
 ['ar-somport', 'Puerto de Somport desde Jaca', [[42.5700, -0.5490], [42.7980, -0.5250]], 33, 900],
 ['ar-cerler', 'Cerler desde Benasque', [[42.6040, 0.5230], [42.5900, 0.5350]], 6, 400],
-['ar-moncayo', 'Santuario del Moncayo desde San Martín de la Virgen del Moncayo', [[41.8710, -1.7740], [41.7880, -1.8340]], 18, 900],
+['ar-albarracin', 'Teruel - Albarracín', [[40.3440, -1.1060], [40.4080, -1.4430]], 38, 500],
 ['ar-canfranc', 'Jaca - Canfranc Estación', [[42.5700, -0.5490], [42.7520, -0.5150]], 25, 600],
 ['ar-javalambre', 'Javalambre desde Camarena de la Sierra', [[40.1460, -1.0310], [40.1010, -1.0160]], 15, 650],
 ['ar-monrepos', 'Puerto de Monrepós desde Huesca', [[42.1360, -0.4080], [42.3080, -0.4080]], 25, 800],
@@ -118,7 +118,7 @@ module.exports = [
 // Islas Canarias
 ['ic-teide-norte', 'El Teide desde Puerto de la Cruz', [[28.4140, -16.5490], [28.3900, -16.5230], [28.3040, -16.5650], [28.2550, -16.6170]], 45, 2400],
 ['ic-teide-sur', 'El Teide desde Los Cristianos por Vilaflor', [[28.0510, -16.7160], [28.1570, -16.6370], [28.2160, -16.6750]], 40, 2100],
-['ic-masca', 'Masca - Santiago del Teide', [[28.3060, -16.8420], [28.2960, -16.8160]], 8, 500],
+['ic-masca', 'Masca - Santiago del Teide', [[28.3060, -16.8420], [28.2960, -16.8160]], 5, 450],
 ['ic-anaga', 'Anaga: La Laguna - Cruz del Carmen - Pico del Inglés', [[28.4880, -16.3150], [28.5310, -16.2800], [28.5310, -16.2660]], 12, 550],
 ['ic-pico-nieves', 'Pico de las Nieves desde Maspalomas', [[27.7600, -15.5860], [27.8890, -15.5600], [27.9250, -15.5720], [27.9610, -15.5720]], 50, 1950],
 ['ic-teror', 'Las Palmas de Gran Canaria - Teror', [[28.1000, -15.4150], [28.0600, -15.5480]], 22, 600],

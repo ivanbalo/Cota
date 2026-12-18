@@ -1,4 +1,4 @@
-# Novedades de Cota, versión 22
+# Novedades de Cota, versión 23
 
 - **111 rutas nuevas por toda España**, Baleares y Canarias incluidas: grandes puertos (Portalet, Navacerrada, Teide, Roque de los Muchachos, Sa Calobra, Pico de las Nieves…), clásicas como la Quebrantahuesos, vueltas por la costa y rutas llanas para rodar. Van de 3 a 200 km y de casi llano a más de 3.000 m de subida.
 - El servidor traza cada ruta por carretera para bici con OpenStreetMap y le pone las altitudes. Lo hace una sola vez, al arrancar, y tarda unos minutos: las rutas van apareciendo a medida que están listas. Si una no cuadra con su distancia y desnivel reales, no se muestra hasta corregirla.
