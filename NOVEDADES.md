@@ -1,4 +1,10 @@
-# Novedades de Cota, versión 20
+# Novedades de Cota, versión 21
+
+- **111 rutas nuevas por toda España**, Baleares y Canarias incluidas: grandes puertos (Portalet, Navacerrada, Teide, Roque de los Muchachos, Sa Calobra, Pico de las Nieves…), clásicas como la Quebrantahuesos, vueltas por la costa y rutas llanas para rodar. Van de 3 a 200 km y de casi llano a más de 3.000 m de subida.
+- El servidor traza cada ruta por carretera para bici con OpenStreetMap y le pone las altitudes. Lo hace una sola vez, al arrancar, y tarda unos minutos: las rutas van apareciendo a medida que están listas. Si una no cuadra con su distancia y desnivel reales, no se muestra hasta corregirla.
+- **Manual:** ahora es solo de uso de la app; lo técnico queda fuera.
+
+# Novedades de la versión 20
 
 - **Música rehecha.** Suena como un tema de verdad: un estribillo pegadizo que se repite, partes que cambian cada 8 compases, batería en estéreo (bombo con pegada, palmas, charles metálicos, shaker y platos) y tempo fijo de cada estilo (Techno 132, Bacalao 140, EDM 128, Eurodance 136). La intensidad sigue al bloque: en la recuperación hay acordes y piano; en las series entran el estribillo, los arpegios y los sintes. El subidón y el golpe siguen cayendo justo en el cambio de bloque.
 - **Música de espera de la TV:** ahora es un tema continuo y con energía, con su subidón cada minuto, y ya no se corta en TV lentas (prepara el sonido con más antelación).

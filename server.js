@@ -25,8 +25,9 @@ for (const f of ['barlow-latin-400-normal', 'barlow-latin-500-normal', 'barlow-l
 for (const f of ['icono-180.png', 'icono-192.png', 'icono-512.png']) FILES['/' + f] = ['iconos/' + f, 'image/png'];
 FILES['/manifest.webmanifest'] = ['manifest.webmanifest', 'application/manifest+json; charset=utf-8'];
 const STORES = ['routes', 'rides', 'plans'];
+let CATALOGO = null; // se crea al arrancar, más abajo
 const TRAZA = process.env.COTA_TRAZADO || 'https://valhalla1.openstreetmap.de/route?json=', LUGAR = process.env.COTA_LUGARES || 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=es&q=';
-const VERSION = '20';
+const VERSION = '21';
 const states = new Map(), DAY = 864e5;
 class Fail extends Error { constructor(code, msg) { super(msg); this.code = code; } }
 /* Límite de intentos por ventana de tiempo. Detrás de un proxy, la dirección real es la última de X-Forwarded-For. */
@@ -106,6 +107,7 @@ async function upload(u, req) {
 
 /* ---------- Rutas sin sesión ---------- */
 const PUBLIC = {
+  'GET /api/catalogo': (req, res) => send(res, 200, CATALOGO ? CATALOGO.status() : []),
   'GET /api/version': (req, res) => send(res, 200, { version: VERSION, web: MULTI, casa: CASA, mail: mail.ready(), invite: !!INVITE }),
   async 'POST /api/register'(req, res) {
     const j = await json(req), email = normMail(j.email), pw = checkPw(j.password), ip = ipOf(req); hit('reg ' + ip, 10, 36e5);
@@ -307,11 +309,13 @@ const PRIVATE = {
 /* Archivos de la aplicación, comprimidos y con ETag para que el móvil no los descargue cada vez. */
 const kept = new Map();
 function file(req, res, f, type) {
-  const p = path.join(__dirname, f), mt = fs.statSync(p).mtimeMs; let k = kept.get(f); if (!k || k.mt !== mt) { const raw = fs.readFileSync(p); k = { mt, raw, tag: `"${sha(raw).slice(0, 20)}"`, gz: /text|json|javascript/.test(type) ? zlib.gzipSync(raw) : null }; kept.set(f, k); }
+  const p = path.isAbsolute(f) ? f : path.join(__dirname, f), mt = fs.statSync(p).mtimeMs; let k = kept.get(f); if (!k || k.mt !== mt) { const raw = fs.readFileSync(p); k = { mt, raw, tag: `"${sha(raw).slice(0, 20)}"`, gz: /text|json|javascript/.test(type) ? zlib.gzipSync(raw) : null }; kept.set(f, k); }
   const h = { 'content-type': type, 'cache-control': 'no-cache', etag: k.tag, vary: 'accept-encoding', 'x-frame-options': 'DENY', 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin' }; if (SEC) h['strict-transport-security'] = 'max-age=31536000';
   if (String(req.headers['if-none-match'] || '').replace(/W\//g, '').includes(k.tag)) { res.writeHead(304, h); return res.end(); }
   const gz = k.gz && /\bgzip\b/.test(req.headers['accept-encoding'] || ''); if (gz) h['content-encoding'] = 'gzip'; res.writeHead(200, h); res.end(gz ? k.gz : k.raw);
 }
+CATALOGO = require('./catalogo.js')({ dir: DIR, traza: TRAZA, version: VERSION, log: m => console.log(m) });
+FILES['/rutas-espana.js'] = [CATALOGO.file, 'text/javascript; charset=utf-8'];
 const server = http.createServer(async (req, res) => {
   try {
     const host = req.headers.host || '', url = new URL(req.url, 'http://cota'), key = req.method + ' ' + url.pathname;

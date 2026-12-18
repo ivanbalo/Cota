@@ -16,10 +16,10 @@ a{color:var(--cap)}
 @media print{nav,.back{display:none}.wrap{display:block}body{background:#fff;color:#000}b,h3{color:#000}}
 </style></head><body><div class="wrap">
 <nav aria-label="Índice">
-<a href="#que">Qué es Cota</a><a href="#cuenta">Cuenta</a><a href="#aparatos">Dónde se usa</a><a href="#bici">La bici</a><a href="#pulso">El pulsómetro</a><a href="#strava">Strava</a><a href="#rutas">Rutas</a><a href="#crear">Crear rutas</a><a href="#pedalear">Durante la ruta</a><a href="#vistas">Mapa y satélite</a><a href="#potencia">Entrenar por potencia</a><a href="#musica">Música</a><a href="#marchas">Marchas</a><a href="#tv">La TV</a><a href="#progreso">Progreso y entrenos</a><a href="#ajustes">Todos los ajustes</a><a href="#teclas">Teclas</a><a href="#servidor">El servidor</a><a href="#problemas">Si algo falla</a>
+<a href="#que">Qué es Cota</a><a href="#cuenta">Cuenta</a><a href="#aparatos">Dónde se usa</a><a href="#bici">La bici</a><a href="#pulso">El pulsómetro</a><a href="#strava">Strava</a><a href="#rutas">Rutas</a><a href="#crear">Crear rutas</a><a href="#pedalear">Durante la ruta</a><a href="#vistas">Mapa y satélite</a><a href="#potencia">Entrenar por potencia</a><a href="#musica">Música</a><a href="#marchas">Marchas</a><a href="#tv">La TV</a><a href="#progreso">Progreso y entrenos</a><a href="#ajustes">Todos los ajustes</a><a href="#teclas">Teclas</a><a href="#problemas">Si algo falla</a>
 </nav>
 <main>
-<header><h1>Manual de Cota</h1><p>Todo lo que hace Cota y cómo se configura. Para empezar a pedalear basta con las tres primeras secciones; el resto se consulta cuando haga falta.</p><a class="back" href="/">Volver a Cota</a></header>
+<header><h1>Manual de Cota</h1><p>Cómo se usa Cota, paso a paso. Para empezar a pedalear basta con las tres primeras secciones; el resto se consulta cuando haga falta.</p><a class="back" href="/">Volver a Cota</a></header>
 
 <h2 id="que">Qué es Cota</h2>
 <p>Cota convierte la <b>Stages SB20</b> en una carretera: sigues una ruta GPX y la bici endurece o suaviza la resistencia según la pendiente de cada tramo. También hace entrenos por potencia (en % de tu FTP), lee el pulso de un reloj Garmin, muestra el recorrido en la TV con música y sube la actividad a Strava con el mapa real.</p>
@@ -39,7 +39,6 @@ a{color:var(--cap)}
 <tr><td>Móvil o tableta Android</td><td>Todo con Chrome.</td></tr>
 <tr><td>TV Samsung</td><td>Ver el entreno en directo, con música. La TV no conecta con la bici: el entreno se empieza en el aparato que está junto a ella.</td></tr>
 </table>
-<p>Cota puede funcionar de tres formas: en un solo ordenador (<code>iniciar.bat</code>), para toda la casa (<code>iniciar-casa.bat</code>, ver <code>CASA.md</code>) o en un servidor de internet con su propio dominio y https (ver <code>DESPLEGAR.md</code>). Con el servidor de internet, cualquier aparato entra con la dirección web.</p>
 
 <h2 id="bici">La bici</h2>
 <ol><li>Cierra la app de Stages, Zwift y cualquier otra que use la bici: si están conectadas a la vez, también cambian la resistencia.</li>
@@ -60,7 +59,7 @@ a{color:var(--cap)}
 
 <h2 id="rutas">Rutas</h2>
 <ul>
-<li><b>Catálogo:</b> Cota trae rutas de Asturias (puertos, costa y valles) y la de prueba Gijón - Noreña - Gijón.</li>
+<li><b>Catálogo:</b> Cota trae más de 120 rutas por toda España, Baleares y Canarias incluidas: grandes puertos, vueltas por la costa, clásicas de un día y rutas cortas para rodar, con todo tipo de distancias y desniveles. Si una ruta todavía no aparece, se está preparando y estará en unos minutos.</li>
 <li><b>Filtros:</b> busca por nombre y filtra por país, provincia, distancia y desnivel.</li>
 <li><b>Subir GPX:</b> con el botón o arrastrando el archivo a la página. Sirve cualquier GPX con altitud.</li>
 <li><b>Ficha:</b> perfil, kilómetros, desnivel y puertos. Desde ella, <b>Hacer la ruta</b> o <b>Simular</b> (sin bici, con un ciclista inventado y velocidad x1, x10 o x30).</li>
@@ -104,8 +103,8 @@ a{color:var(--cap)}
 <h2 id="musica">Música</h2>
 <p>En los entrenos por potencia, <b>Música</b> activa una música electrónica que se genera en el momento y sigue los bloques:</p>
 <ul><li><b>Estilos:</b> Techno, Bacalao 90, EDM (al estilo Guetta), Eurodance 90 y Sorpresa (uno distinto cada vez). Se elige junto al volumen.</li>
-<li><b>Intensidad:</b> en la recuperación suena suave y con acordes; cuanto más dura es la serie, más instrumentos y más tempo.</li>
-<li><b>Subidón:</b> unos segundos antes de una serie más dura hay redoble, barrido y un silencio, y la serie empieza con el golpe.</li>
+<li><b>Suena como un tema:</b> estribillo que se repite, partes que cambian cada pocos compases y tempo fijo de cada estilo.</li><li><b>Intensidad:</b> en la recuperación suenan acordes y piano; en las series entran el estribillo, los arpegios y los sintes.</li>
+<li><b>Subidón:</b> unos segundos antes de una serie más dura hay redoble y barrido, y la serie empieza con el golpe.</li>
 <li><b>Cada vez distinta:</b> cambian la tonalidad, los acordes, los ritmos y las melodías.</li>
 <li><b>En pausa</b> suena apagada y a los 20 segundos calla.</li>
 <li><b>Música en la TV:</b> con esta opción en Ajustes, la música y los pitidos suenan en la TV vinculada y no en el aparato.</li></ul>
@@ -126,7 +125,7 @@ a{color:var(--cap)}
 <h3>Consejos</h3>
 <ul><li>Si la TV pide «Pulsa OK en el mando para oír la música», pulsa OK: algunos navegadores no dejan sonar nada hasta que se toca el mando.</li>
 <li>Para ocultar la barra del navegador Internet: menú (arriba a la derecha) → Ajustes → «Ocultar pestañas y barra de menú».</li>
-<li>Con la <b>app de Cota para TV Samsung</b> no hay barra ni navegador. El botón rojo cambia la dirección del servidor. Ver <code>TV-SAMSUNG.md</code>.</li>
+<li>Con la <b>app de Cota para TV Samsung</b> no hay barra ni navegador. El botón rojo del mando cambia la dirección de Cota.</li>
 <li>Con un iPhone puedes usar <b>AirPlay</b> («Duplicar pantalla»): la TV muestra el entreno a pantalla completa y el móvil sigue de mando.</li>
 <li>Un móvil o tableta también sirve de segunda pantalla: «Ver el entreno en directo».</li>
 <li>Cuando cambias de versión de Cota, la TV se recarga sola.</li></ul>
@@ -163,28 +162,13 @@ a{color:var(--cap)}
 <tr><td><kbd>M</kbd></td><td>Activar o quitar la música.</td></tr>
 </table>
 
-<h2 id="servidor">El servidor</h2>
-<p>Esto lo usa quien instala Cota.</p>
-<table><tr><th>Archivo o variable</th><th>Qué hace</th></tr>
-<tr><td><code>COTA_URL</code></td><td>Dirección pública con https. Activa el modo internet.</td></tr>
-<tr><td><code>COTA_INVITACION</code></td><td>Código necesario para registrarse.</td></tr>
-<tr><td><code>COTA_LIMITE_MB</code></td><td>Espacio por cuenta (500 MB de serie).</td></tr>
-<tr><td><code>SMTP_*</code></td><td>Correo que envía los códigos. Con Gmail, una contraseña de aplicación de esa misma cuenta.</td></tr>
-<tr><td><code>COTA_NOTICIAS</code></td><td>Fuentes RSS de los titulares de la TV, separadas por comas.</td></tr>
-<tr><td><code>--casa</code></td><td>Modo para la red de casa, sin https y sin acceso desde internet.</td></tr>
-</table>
-<ul><li><b>Actualizaciones:</b> en el servidor de Oracle, cada cambio en la rama <code>main</code> de GitHub se instala solo en un par de minutos. Si la versión nueva no arranca, vuelve a la anterior.</li>
-<li><b>Copias:</b> una diaria en <code>/var/backups/cota</code>; se guardan las 14 últimas.</li>
-<li><b>Cambiar el correo:</b> <code>sudo bash /opt/cota/servidor/correo.sh</code>.</li>
-<li><b>Ver qué ha pasado:</b> <code>journalctl -u cota-actualizar -n 50</code>.</li></ul>
-
 <h2 id="problemas">Si algo falla</h2>
 <table><tr><th>Problema</th><th>Qué hacer</th></tr>
 <tr><td>La bici no aparece</td><td>Pedalea para despertarla, cierra la app de Stages y otras, y acércate. En el iPhone, permite el Bluetooth a la app o a Bluefy.</td></tr>
 <tr><td>La resistencia no cambia</td><td>Cierra la app de Stages. Mira si «La bici está al…» coincide con la pendiente; si no, copia el registro Bluetooth.</td></tr>
 <tr><td>La velocidad no baja al parar</td><td>Comprueba que «Seguir rodando al dejar de pedalear» está desmarcado.</td></tr>
 <tr><td>El reloj no da pulso</td><td>Activa la emisión del pulso en el reloj (Carrera virtual) y busca otra vez.</td></tr>
-<tr><td>No llega el correo del código</td><td>Mira en spam. Si nunca llega, el servidor tiene mal la contraseña del correo.</td></tr>
+<tr><td>No llega el correo del código</td><td>Mira en spam. Si nunca llega, avisa a quien gestiona tu Cota.</td></tr>
 <tr><td>La TV no se actualiza</td><td>Recarga la página en la TV una vez; a partir de ahí lo hace sola.</td></tr>
 <tr><td>La TV no suena</td><td>Pulsa OK en el mando y comprueba «Música en la TV» o «Música de espera».</td></tr>
 </table>

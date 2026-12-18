@@ -296,7 +296,7 @@ let homeN = 0;
 const ico = n => `<svg class="i" aria-hidden="true"><use href="#${n}"/></svg>`;
 const hm = s => { const m = Math.max(1, Math.round(s / 60)); return m < 60 ? m + ' min' : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`; };
 /* Rutas incluidas: no ocupan la cuenta ni se copian al disco */
-const CAT = self.COTA_RUTAS ? COTA_RUTAS.rutas.map(q => ({ id: q.id, name: q.name, credit: COTA_RUTAS.credit, cat: true, created: 0, pts: q.v ? q.p.concat(q.p.slice(0, -1).reverse()) : q.p })) : [];
+const CAT = [self.COTA_RUTAS, self.COTA_RUTAS_ES].filter(Boolean).flatMap(C => C.rutas.map(q => ({ id: q.id, name: q.name, credit: C.credit, cat: true, created: 0, pts: q.v ? q.p.concat(q.p.slice(0, -1).reverse()) : q.p })));
 const zonas = new Map(), zona = r => { if (!zonas.has(r.id)) { const q = r.pts.find(p => p); zonas.set(r.id, self.COTA_ZONA && q ? COTA_ZONA(q[0], q[1]) : { pais: '', provincia: '' }); } return zonas.get(r.id); };
 const zonaTx = z => [z.provincia, z.pais].filter(Boolean).join(', ');
 const plain = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
