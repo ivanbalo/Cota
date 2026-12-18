@@ -16,7 +16,7 @@ a{color:var(--cap)}
 @media print{nav,.back{display:none}.wrap{display:block}body{background:#fff;color:#000}b,h3{color:#000}}
 </style></head><body><div class="wrap">
 <nav aria-label="Índice">
-<a href="#que">Qué es Cota</a><a href="#cuenta">Cuenta</a><a href="#aparatos">Dónde se usa</a><a href="#bici">La bici</a><a href="#pulso">El pulsómetro</a><a href="#strava">Strava</a><a href="#rutas">Rutas</a><a href="#crear">Crear rutas</a><a href="#pedalear">Durante la ruta</a><a href="#vistas">Mapa, satélite y calle</a><a href="#potencia">Entrenar por potencia</a><a href="#musica">Música</a><a href="#marchas">Marchas</a><a href="#tv">La TV</a><a href="#progreso">Progreso y entrenos</a><a href="#ajustes">Todos los ajustes</a><a href="#teclas">Teclas</a><a href="#servidor">El servidor</a><a href="#problemas">Si algo falla</a>
+<a href="#que">Qué es Cota</a><a href="#cuenta">Cuenta</a><a href="#aparatos">Dónde se usa</a><a href="#bici">La bici</a><a href="#pulso">El pulsómetro</a><a href="#strava">Strava</a><a href="#rutas">Rutas</a><a href="#crear">Crear rutas</a><a href="#pedalear">Durante la ruta</a><a href="#vistas">Mapa y satélite</a><a href="#potencia">Entrenar por potencia</a><a href="#musica">Música</a><a href="#marchas">Marchas</a><a href="#tv">La TV</a><a href="#progreso">Progreso y entrenos</a><a href="#ajustes">Todos los ajustes</a><a href="#teclas">Teclas</a><a href="#servidor">El servidor</a><a href="#problemas">Si algo falla</a>
 </nav>
 <main>
 <header><h1>Manual de Cota</h1><p>Todo lo que hace Cota y cómo se configura. Para empezar a pedalear basta con las tres primeras secciones; el resto se consulta cuando haga falta.</p><a class="back" href="/">Volver a Cota</a></header>
@@ -84,12 +84,11 @@ a{color:var(--cap)}
 <li><b>Terminar</b> guarda la actividad y muestra el resumen.</li>
 </ul>
 
-<h2 id="vistas">Mapa, satélite y calle</h2>
+<h2 id="vistas">Mapa y satélite</h2>
 <ul>
 <li><b>Satélite del IGN:</b> foto aérea de España, sin configurar nada.</li>
 <li><b>Google Maps:</b> con una clave de Google en Ajustes, el satélite de Google en cualquier país.</li>
 <li><b>Relieve:</b> fuera de España y sin clave, un dibujo en relieve de la ruta.</li>
-<li><b>Vista a pie de calle:</b> en las rutas preparadas para ello (ahora, <b>Gijón - Oviedo</b>), una cámara a la altura de los ojos avanza por la carretera con el relieve y los edificios en 3D, con movimiento continuo. No son fotos: es un mapa 3D de OpenStreetMap, y por eso no da saltos. Necesita un aparato con WebGL; si no lo tiene, se ve el satélite. También se ve en la TV, si su navegador lo permite.</li>
 </ul>
 
 <h2 id="potencia">Entrenar por potencia</h2>
@@ -120,10 +119,10 @@ a{color:var(--cap)}
 <li>En el móvil o el ordenador, con tu cuenta, pulsa el icono de la TV y escribe el código. La TV queda vinculada un año, aunque cierres sesión en los demás aparatos.</li>
 <li>Para vincularla a otra cuenta: <b>Desvincular mis TV</b> en esa misma ventana.</li></ol>
 <h3>Qué se ve</h3>
-<ul><li><b>Durante una ruta:</b> mapa (o vista de calle), datos grandes, perfil y marchas.</li>
+<ul><li><b>Durante una ruta:</b> mapa, datos grandes, perfil y marchas.</li>
 <li><b>Durante un entreno por potencia:</b> los bloques con tu potencia real encima.</li>
 <li><b>Al terminar:</b> el resumen.</li>
-<li><b>En espera:</b> música tranquila, hora y titulares de actualidad. Ambos se desactivan en Ajustes.</li></ul>
+<li><b>En espera:</b> un tema de música continuo, la hora con la fecha y titulares de actualidad. Ambos se desactivan en Ajustes.</li></ul>
 <h3>Consejos</h3>
 <ul><li>Si la TV pide «Pulsa OK en el mando para oír la música», pulsa OK: algunos navegadores no dejan sonar nada hasta que se toca el mando.</li>
 <li>Para ocultar la barra del navegador Internet: menú (arriba a la derecha) → Ajustes → «Ocultar pestañas y barra de menú».</li>
@@ -188,7 +187,6 @@ a{color:var(--cap)}
 <tr><td>No llega el correo del código</td><td>Mira en spam. Si nunca llega, el servidor tiene mal la contraseña del correo.</td></tr>
 <tr><td>La TV no se actualiza</td><td>Recarga la página en la TV una vez; a partir de ahí lo hace sola.</td></tr>
 <tr><td>La TV no suena</td><td>Pulsa OK en el mando y comprueba «Música en la TV» o «Música de espera».</td></tr>
-<tr><td>No se ve la vista de calle</td><td>El aparato no tiene WebGL o no hay conexión con los mapas; Cota pasa al satélite.</td></tr>
 </table>
-<p style="color:var(--soft);margin-top:48px">Mapas © colaboradores de OpenStreetMap, OpenFreeMap y OpenMapTiles. Foto aérea PNOA © Instituto Geográfico Nacional de España. Relieve: Mapzen y AWS.</p>
+<p style="color:var(--soft);margin-top:48px">Mapas © colaboradores de OpenStreetMap,. Foto aérea PNOA © Instituto Geográfico Nacional de España.</p>
 </main></div></body></html>

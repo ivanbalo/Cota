@@ -6,8 +6,7 @@ const base = (process.argv[2] || process.env.COTA_TV_BASE || '').replace(/\/+$/,
 if (base && !/^https?:\/\/[\w.-]+(:\d+)?$/.test(base)) { console.error('La dirección tiene que ser como https://cota.midominio.com'); process.exit(1); }
 fs.rmSync(A, { recursive: true, force: true }); fs.mkdirSync(path.join(A, 'fuentes'), { recursive: true });
 const copy = (f, to = f) => fs.copyFileSync(path.join(R, f), path.join(A, to));
-fs.mkdirSync(path.join(A, 'maplibre')); for (const f of ['maplibre-gl.js', 'maplibre-gl.css', 'LICENSE.txt']) copy('maplibre/' + f);
-for (const f of ['music.js', 'calle.js', 'leaflet/leaflet.js', 'leaflet/leaflet.css', 'leaflet/LICENSE']) copy(f, path.basename(f) === 'LICENSE' ? 'LICENSE-leaflet' : path.basename(f));
+for (const f of ['music.js', 'leaflet/leaflet.js', 'leaflet/leaflet.css', 'leaflet/LICENSE']) copy(f, path.basename(f) === 'LICENSE' ? 'LICENSE-leaflet' : path.basename(f));
 for (const f of fs.readdirSync(path.join(R, 'fuentes'))) copy('fuentes/' + f);
 copy('iconos/icono-512.png', 'icon.png'); fs.copyFileSync(path.join(__dirname, 'config.xml'), path.join(A, 'config.xml'));
 // La misma pantalla que ven los navegadores, con los archivos dentro del paquete y la dirección del servidor aparte

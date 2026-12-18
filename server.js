@@ -19,14 +19,14 @@ const DIR = process.env.COTA_DATA || path.join(__dirname, 'datos'), DATA = path.
 const OLD = path.join(process.env.COTA_DATA || __dirname, 'strava.json'); // versión anterior, sin cuentas
 const FILES = { '/': ['index.html', 'text/html; charset=utf-8'], '/core.js': ['core.js', 'text/javascript; charset=utf-8'], '/ruta-ejemplo.js': ['ruta-ejemplo.js', 'text/javascript; charset=utf-8'],
   '/leaflet.js': ['leaflet/leaflet.js', 'text/javascript; charset=utf-8'], '/leaflet.css': ['leaflet/leaflet.css', 'text/css; charset=utf-8'] };
-FILES['/maplibre/maplibre-gl.js'] = ['maplibre/maplibre-gl.js', 'text/javascript; charset=utf-8']; FILES['/maplibre/maplibre-gl.css'] = ['maplibre/maplibre-gl.css', 'text/css; charset=utf-8']; FILES['/manual'] = ['manual.html', 'text/html; charset=utf-8'];
-for (const f of ['calle.js', 'app.js', 'music.js', 'app.css', 'rutas-asturias.js', 'zonas.js', 'mapa.js']) FILES['/' + f] = [f, (f.endsWith('js') ? 'text/javascript' : 'text/css') + '; charset=utf-8'];
+FILES['/manual'] = ['manual.html', 'text/html; charset=utf-8'];
+for (const f of ['app.js', 'music.js', 'app.css', 'rutas-asturias.js', 'zonas.js', 'mapa.js']) FILES['/' + f] = [f, (f.endsWith('js') ? 'text/javascript' : 'text/css') + '; charset=utf-8'];
 for (const f of ['barlow-latin-400-normal', 'barlow-latin-500-normal', 'barlow-latin-600-normal', 'barlow-condensed-latin-600-normal', 'barlow-condensed-latin-700-normal']) FILES[`/fuentes/${f}.woff2`] = [`fuentes/${f}.woff2`, 'font/woff2'];
 for (const f of ['icono-180.png', 'icono-192.png', 'icono-512.png']) FILES['/' + f] = ['iconos/' + f, 'image/png'];
 FILES['/manifest.webmanifest'] = ['manifest.webmanifest', 'application/manifest+json; charset=utf-8'];
 const STORES = ['routes', 'rides', 'plans'];
 const TRAZA = process.env.COTA_TRAZADO || 'https://valhalla1.openstreetmap.de/route?json=', LUGAR = process.env.COTA_LUGARES || 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=es&q=';
-const VERSION = '19';
+const VERSION = '20';
 const states = new Map(), DAY = 864e5;
 class Fail extends Error { constructor(code, msg) { super(msg); this.code = code; } }
 /* Límite de intentos por ventana de tiempo. Detrás de un proxy, la dirección real es la última de X-Forwarded-For. */

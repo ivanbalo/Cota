@@ -8,11 +8,11 @@
 .hide{display:none!important}b{font-family:C,sans-serif;font-weight:700;line-height:1}span{color:#b5b5b5;display:block}i{font:500 1.4vw B,sans-serif;color:#b5b5b5}
 #top{position:absolute;left:2.5vw;right:2.5vw;top:2.5vh;height:8vh;display:flex;align-items:center;justify-content:space-between}#top b{font-size:3vw;white-space:nowrap;overflow:hidden}#rName{flex:0 1 auto;min-width:0;text-overflow:ellipsis;padding-right:2vw}#vT{flex:none}#vT{font-size:4.6vw!important}
 #L,#R{position:absolute;top:12vh;display:flex;flex-direction:column;justify-content:space-between}#L{left:2.5vw;width:19vw;height:75vh}#R{right:2.5vw;width:19vw;height:54vh}
-#L b{font-size:5.8vw;display:block}#vP{font-size:10vw!important;color:#ffd60a}#R b{font-size:3.4vw;white-space:nowrap}#hG,#pW{font-size:6vw!important}.two{display:flex}.two div{width:50%}.two b{font-size:2.8vw!important}
-#mid{position:absolute;left:23vw;right:23vw;top:12vh;height:54vh;background:#111;overflow:hidden}#leaf,#cv,#calleTv{position:absolute;left:0;top:0;width:100%;height:100%}#leaf{background:#111}
+#L b{font-size:5.8vw;display:block;margin:.3vh 0}#L>div,#R>div{padding-bottom:1.2vh}#vPa,#vHa,#vVa{font-size:1.25vw;color:#8d8d8d}#vP{font-size:10vw!important;color:#ffd60a}#R b{font-size:3.4vw;white-space:nowrap}#hG,#pW{font-size:6vw!important}.two{display:flex}.two div{width:50%}.two b{font-size:2.8vw!important}
+#mid{position:absolute;left:23vw;right:23vw;top:12vh;height:54vh;background:#111;overflow:hidden}#leaf,#cv{position:absolute;left:0;top:0;width:100%;height:100%}#leaf{background:#111}
 #dot{position:absolute;z-index:900;left:50%;top:50%;width:2vw;height:2vw;margin:-1vw;border-radius:50%;background:#ffd60a;border:.35vw solid #000;box-shadow:0 0 0 .25vw #fff}
 #mini{position:absolute;z-index:901;left:.8vw;top:.8vw;width:10vw;height:10vw;background:rgba(0,0,0,.72)}
-#msg{position:absolute;z-index:950;left:10%;right:10%;top:2vh;text-align:center}#msg em{font-style:normal;background:#fff;color:#000;padding:1.2vh 1.6vw;display:inline-block}
+#msg{position:absolute;z-index:950;left:10%;right:10%;bottom:2.2vh;text-align:center}#msg em{font-style:normal;background:#fff;color:#000;padding:1.2vh 1.6vw;display:inline-block;border-radius:.4vw;box-shadow:0 .6vh 2vh rgba(0,0,0,.5)}
 #climb{background:#222;padding:1vw}#climb b{font-size:1.75vw;display:block;white-space:normal}#bar{height:.8vh;background:#000;margin-top:1vh}#bar div{height:100%;background:#ffd60a}
 #ahead{position:absolute;left:23vw;width:74.5vw;top:68vh;height:19vh}#full{position:absolute;left:2.5vw;width:95vw;top:89vh;height:8vh}
 .pw #mid{height:84vh}.pw #R{height:84vh}.pw #L{height:84vh}.pw .r{display:none!important}body:not(.pw) .p{display:none!important}
@@ -30,13 +30,13 @@
 html.see #top{right:calc(3vw + max(11vw,150px))}html.see #top #vT{padding-right:2vw}
 @media(orientation:portrait){#gear{top:1vh;right:2vw;width:56vw;height:8vh}#gear i,#gear u{width:1vw;margin-left:-.5vw;bottom:1vh}#gear i.on{width:2.6vw;margin-left:-1.3vw}#gear u{bottom:2.6vh;height:2.6vh}.pw.gr #cv{top:13vh;height:calc(100% - 13vh)}}
 #snd{position:absolute;z-index:1002;left:50%;bottom:4vh;transform:translateX(-50%);background:#ffd60a;color:#000;padding:1.6vh 2.4vw;font:700 2.2vw C,sans-serif}
-#news{position:absolute;left:6vw;right:6vw;bottom:7vh;text-align:left;border-left:.5vw solid #ffd60a;padding:1vh 2vw}#news b{display:block;font-size:3.2vw;line-height:1.15;margin:1vh 0;color:#fff}#nK{font-size:1.4vw;color:#ffd60a}#nS{font-size:1.5vw}#clock{position:absolute;right:4vw;top:4vh;font:700 4vw C,sans-serif}
+#news{position:absolute;left:6vw;right:6vw;bottom:7vh;text-align:left;border-left:.5vw solid #ffd60a;padding:1vh 2vw}#news b{display:block;font-size:3.2vw;line-height:1.15;margin:1vh 0;color:#fff}#nK{font-size:1.4vw;color:#ffd60a}#nS{font-size:1.5vw}#clock{position:absolute;left:5vw;top:5vh;text-align:left;font:700 7vw/1 C,sans-serif;color:#fff}#clock span{display:block;font:500 1.6vw B,sans-serif;color:#b5b5b5;margin-top:1vh}
 #code{font:700 16vw/1 C,sans-serif;color:#ffd60a;letter-spacing:.06em;margin:4vh 0}#out{position:absolute;z-index:1001;right:2vw;top:2vh;color:#fff;background:#333;padding:1.4vh 3vw;text-decoration:none;font-size:max(1.6vw,16px)}
 </style></head><body>
 <div id="snd" class="hide">Pulsa OK en el mando para oír la música</div>
 <div id="top"><b id="rName"></b><b id="vT">0:00</b></div>
 <div id="L"><div><span>Potencia, W</span><b id="vP">0</b><span id="vPa"></span></div><div><span>Cadencia, rpm</span><b id="vC">0</b><span></span></div><div><span>Pulso, ppm</span><b id="vH">--</b><span id="vHa"></span></div><div><span>Velocidad, km/h</span><b id="vV">0</b><span id="vVa"></span></div></div>
-<div id="mid"><div id="gear" class="hide"></div><div id="leaf" class="r"></div><div id="calleTv" class="r hide"></div><div id="dot" class="r"></div><canvas id="mini" class="r"></canvas><canvas id="cv"></canvas><div id="msg" class="hide"><em id="msgT"></em></div></div>
+<div id="mid"><div id="gear" class="hide"></div><div id="leaf" class="r"></div><div id="dot" class="r"></div><canvas id="mini" class="r"></canvas><canvas id="cv"></canvas><div id="msg" class="hide"><em id="msgT"></em></div></div>
 <div id="R">
  <div class="r"><span>Pendiente</span><b id="hG"></b><span id="hE"></span></div><div class="two r"><div><span>Recorrido</span><b id="kDone"></b></div><div><span>Te queda</span><b id="kLeft"></b></div></div><div class="two r"><div><span>Subido</span><b id="uDone"></b></div><div><span>Por subir</span><b id="uLeft"></b></div></div>
  <div id="climb" class="r"><span id="c0"></span><b id="c1"></b><span id="c2"></span><div id="bar"><div id="barI"></div></div></div><div id="gBox" class="r hide"><span>Tu mejor marca</span><b id="gD"></b></div>
@@ -66,11 +66,7 @@ function trail(id,m,big){var k=ctx(id),x=k.x,c=Math.cos(R.lat[0]*Math.PI/180),a=
  var s=Math.min(k.w*.86/((b-a)*c||1e-9),k.h*.86/((f-e)||1e-9));function X(v){return k.w/2+(v-(a+b)/2)*c*s}function Y(v){return k.h/2-(v-(e+f)/2)*s}
  function line(to,st,w){x.strokeStyle=st;x.lineWidth=w;x.lineJoin='round';x.beginPath();for(var j=0;j<=to;j+=3)x.lineTo(X(R.lon[j]),Y(R.lat[j]));x.stroke()}
  line(R.n,'#fff',big?6:3);line(m/R.total*R.n,'#ffd60a',big?8:4);x.fillStyle='#ffd60a';x.strokeStyle='#000';x.lineWidth=4;x.beginPath();x.arc(X(at(R.lon,m)),Y(at(R.lat,m)),big?14:8,0,7);x.fill();x.stroke()}
-/* Vista a pie de calle (solo rutas preparadas): necesita una TV con WebGL; si no, se ve el satélite */
-var CAL=null;function asset(){return BASE?'':'/'}
-function openCalle(id){function go(){Calle.load(asset()).then(function(){if(mapFor!==id||!R||!window.Calle.ok())return;var p=[];for(var i=0;i<=R.n;i++)p.push([R.lat[i],R.lon[i]]);window.cotaCalleOk=1;CAL=new Calle($('calleTv'),{total:R.total,at:function(m){return{lat:at(R.lat,m),lon:at(R.lon,m),ele:at(R.ele,m)}}},p)})['catch'](function(e){window.cotaCalleErr=String(e&&e.message||e)})}
- if(window.Calle)return go();var s=document.createElement('script');s.src=asset()+'calle.js';s.onload=go;document.head.appendChild(s)}
-function openMap(){if(CAL){CAL.remove();CAL=null}show('calleTv',false);if(map){map.remove();map=null}mapFor=R.id;tiles=0;if(R.calle)openCalle(R.id);if(!R.spain||!window.L)return;
+function openMap(){if(map){map.remove();map=null}mapFor=R.id;tiles=0;if(!R.spain||!window.L)return;
  map=L.map('leaf',{zoomControl:false,dragging:false,keyboard:false,fadeAnimation:false,zoomAnimation:false}).setView([at(R.lat,d),at(R.lon,d)],17);
  L.tileLayer(R.tiles,{maxNativeZoom:19,maxZoom:19,keepBuffer:3,attribution:'PNOA, © Instituto Geográfico Nacional de España'}).on('tileload',function(){tiles++}).addTo(map);
  var p=[];for(var i=0;i<=R.n;i++)p.push([R.lat[i],R.lon[i]]);L.polyline(p,{color:'#000',weight:12,opacity:.6}).addTo(map);L.polyline(p,{color:'#ffd60a',weight:7}).addTo(map)}
@@ -86,10 +82,9 @@ function frame(){
  if(!ride)return;
  if(S.moving)d+=S.v*dt;d+=(S.d-d)*(Math.abs(S.d-d)>60?1:.25);d=Math.max(0,Math.min(R.total,d)); // movimiento fluido entre un dato y el siguiente
  if(mapFor!==R.id)openMap();
- if(CAL){CAL.set(S.d,S.v,S.moving);show('calleTv',true);show('leaf',false);show('cv',false);show('dot',false);show('mini',true);if(Math.abs(d-miniAt)>20||miniAt<0){miniAt=d;trail('mini',d)}}else{
  if(map)map.setView([at(R.lat,d),at(R.lon,d)],17,{animate:false});
  var flat=!map||(!tiles&&now-S.since>9000);if(!flat&&map.getSize().x!==$('mid').clientWidth)map.invalidateSize();show('cv',flat);show('leaf',!flat||!!map&&now-S.since<9000);show('mini',!flat);show('dot',!flat);
- if(flat)trail('cv',d,true);else if(Math.abs(d-miniAt)>20||miniAt<0){miniAt=d;trail('mini',d)}}
+ if(flat)trail('cv',d,true);else if(Math.abs(d-miniAt)>20||miniAt<0){miniAt=d;trail('mini',d)}
  var k=ctx('ahead'),a=d-2000*.22,Y=profile(k,a,a+2000,110,-1e9),x=k.x;x.font='700 '+Math.round(k.h*.13)+'px C,sans-serif';x.textAlign='center';x.fillStyle='#000';for(var m=Math.ceil(a/500)*500;m<a+2000;m+=500)if(m>=0&&m<=R.total)x.fillText((Math.abs(m)/1000).toFixed(1).replace('.',',')+' km',(m-a)/2000*k.w,k.h-10);
  function puck(q,c,r){if(q==null||q<a||q>a+2000)return;x.fillStyle=c;x.strokeStyle='#000';x.lineWidth=5;x.beginPath();x.arc((q-a)/2000*k.w,Y(at(R.ele,q))-4,r,0,7);x.fill();x.stroke()}puck(S.ghost,'#b9b9b9',k.h*.06);puck(d,'#ffd60a',k.h*.09);
  if(Math.abs(d-fullAt)>R.total/900||fullAt<0){fullAt=d;k=ctx('full');profile(k,0,R.total,60,d);k.x.fillStyle='#ffd60a';k.x.fillRect(d/R.total*k.w-3,0,6,k.h)}
@@ -98,16 +93,17 @@ function frame(){
 var AC=null,DJ=null,MIX='',M=null,Mt=0,BP=null,coding=false,WAIT={g:['edm','euro','techno','bacalao'][Math.floor(Math.random()*4)],seed:Math.floor(Math.random()*1e9)};
 /* En espera: la TV está vinculada y nadie comparte un entreno */
 function idle(){return web&&!coding&&!!seen&&Date.now()-seen<15000&&(!S||S.mode==='home'||S.mode==='sum')}
-function music(m,bp){if(m&&window.Techno){try{if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){return}var k=m.g+'/'+m.seed;if(k!==MIX){stopMusic();DJ=new Techno(AC,{genre:m.g,seed:m.seed});MIX=k}DJ.volume(m.vol);if(DJ.q!==m.run){DJ.q=m.run;DJ.muffle(!m.run);DJ.quiet=Date.now()}M=m;Mt=Date.now()}else if(!idle()){M=null;stopMusic()}
+function music(m,bp){if(m&&window.Techno){try{if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){return}var k=m.g+'/'+m.seed+(m.lobby?'/l':'');if(k!==MIX){stopMusic();DJ=new Techno(AC,{genre:m.g,seed:m.seed,lobby:!!m.lobby,lite:!!window.tizen});MIX=k}DJ.volume(m.vol);if(DJ.q!==m.run){DJ.q=m.run;DJ.muffle(!m.run);DJ.quiet=Date.now()}M=m;Mt=Date.now()}else if(!idle()){M=null;stopMusic()}
  if(BP!==null&&bp!==BP)beep();BP=bp;if(AC&&AC.state!=='running'&&AC.resume)AC.resume();show('snd',!!(AC&&AC.state!=='running'&&(M||bp)))}
 function stopMusic(){if(DJ){var d=DJ;d.volume(0);setTimeout(function(){try{d.vol.disconnect()}catch(e){}},400)}DJ=null;MIX=''}
-function play(now){news(now);if(idle()&&window.Techno&&(!S||S.espera!==false)){music({g:WAIT.g,seed:WAIT.seed,vol:.6*(S&&S.vol!=null?S.vol:.7),run:true,pct:68,key:0,nx:null},BP);M.wait=1}else if(M&&M.wait&&!idle()){M=null;stopMusic()}else if(M&&M.wait&&S&&S.espera===false){M=null;stopMusic()}
- if(!DJ||!M)return;if(now-Mt>5000)return stopMusic();if(!M.run&&now-DJ.quiet>20000)return;var n=M.nx?{p:M.nx.p,in:Math.max(0,M.nx.in-(now-Mt)/1000)}:null;DJ.advance(AC.currentTime+.6,{pct:M.pct,key:M.key,next:n})}
+function play(now){news(now);if(idle()&&window.Techno&&(!S||S.espera!==false)){music({g:WAIT.g,seed:WAIT.seed,vol:.6*(S&&S.vol!=null?S.vol:.7),run:true,pct:100,key:0,nx:null,lobby:1},BP);M.wait=1}else if(M&&M.wait&&!idle()){M=null;stopMusic()}else if(M&&M.wait&&S&&S.espera===false){M=null;stopMusic()}
+ if(!DJ||!M)return;if(now-Mt>5000)return stopMusic();if(!M.run&&now-DJ.quiet>20000)return;var n=M.nx?{p:M.nx.p,in:Math.max(0,M.nx.in-(now-Mt)/1000)}:null;DJ.advance(AC.currentTime+(M.wait?2:1.2),{pct:M.pct,key:M.key,next:n})}
 function beep(){try{if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();for(var i=0;i<3;i++){var o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+i*.18;o.frequency.value=i===2?990:660;g.gain.setValueAtTime(.2,t);g.gain.exponentialRampToValueAtTime(.001,t+.15);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+.16)}}catch(e){}}
 /* Titulares de actualidad mientras se espera. Solo el titular, el medio y la hora. */
 var NEWS=[],Nt=0,Ni=0,Nshow=0;
+var DIAS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'],MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 function news(now){var on=idle()&&!(S&&S.mode==='sum')&&(!S||S.news!==false);show('news',on&&NEWS.length>0);show('clock',on);if(!on)return;
- var t=new Date();put('clock',t.getHours()+':'+('0'+t.getMinutes()).slice(-2));
+ var t=new Date(),h=('0'+t.getHours()).slice(-2)+':'+('0'+t.getMinutes()).slice(-2)+'|'+t.getDate();if(news.h!==h){news.h=h;$('clock').innerHTML=h.split('|')[0]+'<span>'+DIAS[t.getDay()]+', '+t.getDate()+' de '+MESES[t.getMonth()]+'</span>'}
  if(now-Nt>9e5||(!Nt)){Nt=now;var x=new XMLHttpRequest();x.open('GET',(BASE||'')+'/tv/noticias'+(TOK?'?k='+TOK:''));x.onload=function(){try{NEWS=JSON.parse(x.responseText).items||[]}catch(e){}};x.send()}
  if(NEWS.length&&now-Nshow>12000){Nshow=now;var n=NEWS[Ni++%NEWS.length];put('nT',n.t);put('nS',n.f+(n.h?' · '+n.h:''))}}
 function wake(){if(AC&&AC.resume)AC.resume();setTimeout(function(){show('snd',!!(AC&&AC.state!=='running'&&M))},300)}

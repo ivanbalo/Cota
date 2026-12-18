@@ -1,4 +1,12 @@
-# Novedades de Cota, versión 19
+# Novedades de Cota, versión 20
+
+- **Música rehecha.** Suena como un tema de verdad: un estribillo pegadizo que se repite, partes que cambian cada 8 compases, batería en estéreo (bombo con pegada, palmas, charles metálicos, shaker y platos) y tempo fijo de cada estilo (Techno 132, Bacalao 140, EDM 128, Eurodance 136). La intensidad sigue al bloque: en la recuperación hay acordes y piano; en las series entran el estribillo, los arpegios y los sintes. El subidón y el golpe siguen cayendo justo en el cambio de bloque.
+- **Música de espera de la TV:** ahora es un tema continuo y con energía, con su subidón cada minuto, y ya no se corta en TV lentas (prepara el sonido con más antelación).
+- **Gijón - Oviedo** es ahora una ruta normal, con el mapa de satélite. Se ha quitado la vista a pie de calle.
+- **Interfaz más cuidada:** menú de la cuenta alineado, avisos abajo para que no tapen las marchas, en la TV la hora con la fecha y los datos sin solaparse.
+- Si usas la app de la TV Samsung, reinstálala para tener estos cambios.
+
+# Novedades de la versión 19
 
 - **Ruta nueva: Gijón - Oviedo** (29 km), con **vista a pie de calle**: una cámara a la altura de los ojos avanza por la carretera, con relieve y edificios en 3D, sin saltos. Es un mapa 3D de OpenStreetMap, no fotos. También se ve en la TV.
 - **TV en espera:** con la TV vinculada y sin ningún entreno compartido, suena música tranquila y salen la hora y titulares de actualidad. Se desactivan en Ajustes.

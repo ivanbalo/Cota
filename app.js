@@ -296,7 +296,7 @@ let homeN = 0;
 const ico = n => `<svg class="i" aria-hidden="true"><use href="#${n}"/></svg>`;
 const hm = s => { const m = Math.max(1, Math.round(s / 60)); return m < 60 ? m + ' min' : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`; };
 /* Rutas incluidas: no ocupan la cuenta ni se copian al disco */
-const CAT = self.COTA_RUTAS ? COTA_RUTAS.rutas.map(q => ({ id: q.id, name: q.name, credit: COTA_RUTAS.credit, cat: true, calle: !!q.calle, created: 0, pts: q.v ? q.p.concat(q.p.slice(0, -1).reverse()) : q.p })) : [];
+const CAT = self.COTA_RUTAS ? COTA_RUTAS.rutas.map(q => ({ id: q.id, name: q.name, credit: COTA_RUTAS.credit, cat: true, created: 0, pts: q.v ? q.p.concat(q.p.slice(0, -1).reverse()) : q.p })) : [];
 const zonas = new Map(), zona = r => { if (!zonas.has(r.id)) { const q = r.pts.find(p => p); zonas.set(r.id, self.COTA_ZONA && q ? COTA_ZONA(q[0], q[1]) : { pais: '', provincia: '' }); } return zonas.get(r.id); };
 const zonaTx = z => [z.provincia, z.pais].filter(Boolean).join(', ');
 const plain = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -420,7 +420,7 @@ function djTick() {
   if (dj && onTv()) djOff(); else if (!dj && cfg.music) djOn();
   if (!dj || !ride?.flat) return; const on = ride.state === 'riding' && !ride.auto, b = ride.block(), w = ride.cfg.warp || 1, nx = b && ride.plan[b.i + 1]; if (dj._q !== on) { dj._q = on; dj.muffle(!on); dj.quietAt = Date.now(); }
   if (!on && Date.now() - dj.quietAt > 20000) return; // en pausa suena apagada y a los 20 segundos calla
-  dj.advance(audio.currentTime + .45, { pct: ride.pct(), key: b ? b.i : 0, next: on && nx ? { p: nx.p * ride.adj / 100, in: Math.max(0, b.left / w - (Date.now() - ride.last) / 1000) } : null });
+  dj.advance(audio.currentTime + .8, { pct: ride.pct(), key: b ? b.i : 0, next: on && nx ? { p: nx.p * ride.adj / 100, in: Math.max(0, b.left / w - (Date.now() - ride.last) / 1000) } : null });
 }
 function musUi() { $('bMus').classList.toggle('lit', cfg.music); $('bMus').setAttribute('aria-pressed', cfg.music); $('musV').value = cfg.vol; $('musG').value = cfg.genre; }
 $('musG').innerHTML = MUSIC_GENRES.map(([k, n]) => `<option value="${k}">${n}</option>`).join('');
@@ -431,8 +431,8 @@ function openRide(r, sim = false, prev = null, from = 0) {
   if (!sim && !bike.ok) return toast('Conecta primero la bicicleta.');
   demo = !!sim; finishing = false;
   ride = new C.Ride(build(r), { rider: cfg.rider, bike: cfg.bike, difficulty: cfg.difficulty, coast: cfg.coast, sim: demo, warp: demo ? +$('warp').value : 1 });
-  if (prev) { rec = prev; rec.calle = !!r.calle; ride.samples = prev.samples; ride.pauses = prev.pauses || []; ride.d = last(prev.samples).d; const p = last(ride.pauses); if (!p || p[1] != null) ride.pauses.push([last(prev.samples).t + 1000, null]); }
-  else rec = { id: uid(), routeId: r.id, name: r.name, calle: !!r.calle, demo, ftp: cfg.ftp, state: 'live', start: 0, samples: ride.samples, pauses: ride.pauses, smooth: cfg.smooth, maxGrade: cfg.maxGrade };
+  if (prev) { rec = prev; ride.samples = prev.samples; ride.pauses = prev.pauses || []; ride.d = last(prev.samples).d; const p = last(ride.pauses); if (!p || p[1] != null) ride.pauses.push([last(prev.samples).t + 1000, null]); }
+  else rec = { id: uid(), routeId: r.id, name: r.name, demo, ftp: cfg.ftp, state: 'live', start: 0, samples: ride.samples, pauses: ride.pauses, smooth: cfg.smooth, maxGrade: cfg.maxGrade };
   $('home').hidden = true; $('ride').hidden = false; if (demo) live.gear = null; gearPlace(); gearPaint(); $('ride').className = ''; $('diff').value = cfg.difficulty; $('diffO').textContent = cfg.difficulty + ' %';
   $('warpL').hidden = !demo; $('fromL').hidden = !!prev; $('from').value = 0; $('from').max = Math.floor(ride.route.total / 1000); if (prev && prev.samples[0].o) ride.o = prev.samples[0].o; $('bGo').textContent = prev ? 'Continuar' : 'Empezar'; lastSent = null; $('rName').textContent = r.name; ghost = null; if (!prev && from) { ride.from(from); $('from').value = nf(ride.d / 1000, 1).replace(',', '.'); } pastRides = null; const me = ride; all('rides').then(q => { if (ride === me) pastRides = q.filter(x => x.state === 'done' && x.routeId === r.id && !!x.demo === demo && x.samples.length > 30); if (prev && ride === me) pickGhost(); }); unzip(); satOpen(ride.route);
 }
@@ -544,7 +544,7 @@ $('bSkip').onclick = () => { if (ride.state === 'ready') return toast('Empieza e
 addEventListener('keydown', e => { if (!ride || /INPUT|SELECT/.test(e.target.tagName) || document.querySelector('dialog[open]')) return; if (e.key.toLowerCase() === 'm' && ride.flat && !e.ctrlKey && !e.metaKey) return $('bMus').click(); if (e.key === ' ' && (e.target.tagName !== 'BUTTON' || document.documentElement.classList.contains('idle'))) { e.preventDefault(); return $('bGo').click(); } const n = { ArrowUp: 1, ArrowDown: -1, PageUp: 5, PageDown: -5 }[e.key]; if (n && ride.flat) { e.preventDefault(); adjust(n); } });
 $('warp').onchange = e => { if (ride && demo) ride.cfg.warp = +e.target.value; };
 $('bFs').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => {});
-function leave() { clearInterval(timer); djOff(); sat.calle?.remove(); sat.calle = null; if (!demo && bike.ok) pushCmd({ k: 'g', v: 0 }); lock?.release?.().catch(() => {}); lock = null; ride = null; if (document.fullscreenElement && !tvOn) document.exitFullscreen(); }
+function leave() { clearInterval(timer); djOff(); if (!demo && bike.ok) pushCmd({ k: 'g', v: 0 }); lock?.release?.().catch(() => {}); lock = null; ride = null; if (document.fullscreenElement && !tvOn) document.exitFullscreen(); }
 async function finish() { if (finishing) return; finishing = true; const now = Date.now(); if (ride.state === 'riding') ride.pause(now); const p = last(ride.pauses); if (p && p[1] == null) ride.pauses.pop(); rec.state = 'done'; const r = rec; await persist(); leave(); await summary(r); if (cfg.auto && !r.demo && strava?.connected && r.samples.length >= 60) $('bUp').click(); }
 addEventListener('beforeunload', e => { if (ride && ride.samples.length) { persist(); e.preventDefault(); } });
 
@@ -558,12 +558,8 @@ function loadGoogle(key) {
 }
 self.gm_authFailure = () => { sat.bad = cfg.gkey; toast('Google ha rechazado la clave. Revisa en Ajustes que tenga activada Maps JavaScript API y la facturación.'); if (ride && !ride.flat) satOpen(ride.route); };
 async function satOpen(rt) {
-  const me = ride; sat.mode = ''; $('leaf').hidden = $('goog').hidden = $('dot').hidden = $('rib').hidden = $('calle').hidden = true; sat.calle?.remove(); sat.calle = null; const relief = t => { $('rib').hidden = false; sat.mode = 'rib'; m(t); draw(true); }; const m = t => { $('satMsg').hidden = !t; $('satMsg').textContent = t || ''; };
+  const me = ride; sat.mode = ''; $('leaf').hidden = $('goog').hidden = $('dot').hidden = $('rib').hidden = true; const relief = t => { $('rib').hidden = false; sat.mode = 'rib'; m(t); draw(true); }; const m = t => { $('satMsg').hidden = !t; $('satMsg').textContent = t || ''; };
   if (PREVIEW) return relief('Vista en relieve. El satélite se ve en la versión para el ordenador.');
-  if (rec?.calle && !PREVIEW) try { // vista a pie de calle, solo en las rutas preparadas para ella
-    m('Cargando la vista de calle'); await Calle.load('/'); if (ride !== me) return; if (!Calle.ok()) throw new Error('Este aparato no puede mostrar la vista de calle. Se ve el satélite.');
-    $('calle').hidden = false; sat.calle = new Calle($('calle'), rt, Array.from(rt.lat, (a, i) => [a, rt.lon[i]])); sat.mode = 'calle'; return m('');
-  } catch (e) { if (ride !== me) return; $('calle').hidden = true; toast(e.message); }
   if (cfg.gkey && cfg.gkey !== sat.bad) try {
     m('Cargando Google Maps'); await loadGoogle(cfg.gkey); if (ride !== me || cfg.gkey === sat.bad) return;
     const q = rt.at(ride.d), c = { lat: q.lat, lng: q.lon }, path = Array.from(rt.lat, (a, i) => ({ lat: a, lng: rt.lon[i] })); $('goog').hidden = false;
@@ -581,7 +577,6 @@ async function satOpen(rt) {
   sat.mode = 'leaf';
 }
 function satMove(q) {
-  if (sat.mode === 'calle') return sat.calle.set(ride.d, ride.v * (ride.cfg.warp || 1), ride.state === 'riding' && !ride.auto);
   if (sat.mode === 'goog') sat.goog.setCenter({ lat: q.lat, lng: q.lon });
   else if (sat.mode === 'leaf' && !sat.leaf._animatingZoom) { const s = sat.leaf.getSize(), e = $('leaf'); if (s.x !== e.clientWidth || s.y !== e.clientHeight) sat.leaf.invalidateSize({ animate: false }); sat.leaf.setView([q.lat, q.lon], sat.leaf.getZoom(), { animate: false }); }
 }
@@ -680,7 +675,7 @@ function tvState1() {
 }
 function tvRoute() {
   const rt = ride.route, n = Math.min(3000, rt.n), r = (a, k) => Array.from({ length: n + 1 }, (_, i) => +rt.at(rt.total * i / n)[a].toFixed(k));
-  return { id: rec.id, n, total: rt.total, lat: r('lat', 5), lon: r('lon', 5), ele: r('ele', 1), grade: Array.from({ length: n }, (_, i) => +rt.gradeAt(rt.total * (i + .5) / n).toFixed(1)), spain: inSpain(rt), tiles: IGN, calle: !!rec.calle };
+  return { id: rec.id, n, total: rt.total, lat: r('lat', 5), lon: r('lon', 5), ele: r('ele', 1), grade: Array.from({ length: n }, (_, i) => +rt.gradeAt(rt.total * (i + .5) / n).toFixed(1)), spain: inSpain(rt), tiles: IGN };
 }
 async function tvTick() {
   if (!net.on || net.busy || !user) return; const now = Date.now(); if (!ride && now - net.t < 2000) return; if (SRV.web && !net.clients && now - net.t < 5000) return; // sin pantallas mirando, casi no gasta datos
