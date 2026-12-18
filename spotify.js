@@ -6,7 +6,8 @@
   const $ = id => document.getElementById(id);
   const API = self.COTA_SPOTIFY_API || 'https://api.spotify.com/v1', SDK = self.COTA_SPOTIFY_SDK || 'https://sdk.scdn.co/spotify-player.js';
   const MOBILE = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  const S = { st: null, uid: '', tok: '', exp: 0, mode: '', starting: null, player: null, own: '', dev: '', devs: [], pls: null, open: false, playing: false, track: null, pos: 0, vol: 60, shuf: false, pl: '', poll: 0, err: '', note: '' };
+  const TVNAME = 'Cota TV';
+  const S = { tvWant: false, tvSince: 0, tvDone: false, tvDev: '', st: null, uid: '', tok: '', exp: 0, mode: '', starting: null, player: null, own: '', dev: '', devs: [], pls: null, open: false, playing: false, track: null, pos: 0, vol: 60, shuf: false, pl: '', poll: 0, err: '', note: '' };
   const app = () => self.COTA_APP || {}, toast = m => (app().toast || alert)(m);
   const key = () => 'cota-spot-' + S.uid;
   const prefs = () => { try { return JSON.parse(localStorage.getItem(key()) || '{}'); } catch { return {}; } };
@@ -51,11 +52,11 @@
     $('spGo').hidden = st.connected && !S.err.startsWith('!');
     $('spGo').textContent = st.connected ? 'Volver a iniciar sesión' : st.clientId ? 'Iniciar sesión con Spotify' : 'Conectar Spotify';
     $('spOpt').hidden = !(st.clientId && (!st.connected || S.err));
-    $('spCtl').hidden = $('spPl').hidden = !ready; $('spDev').hidden = !(ready && S.mode === 'connect');
+    $('spCtl').hidden = $('spPl').hidden = !ready; $('spDev').hidden = !(ready && (S.mode === 'connect' || S.devs.length > 1));
     const art = t?.album?.images?.slice().sort((a, b) => a.width - b.width).find(i => i.width >= 60) || t?.album?.images?.[0];
     $('spArt').hidden = !art; if (art && $('spArt').src !== art.url) $('spArt').src = art.url;
     $('spT').textContent = !st.connected ? 'Spotify' : t ? t.name : S.starting ? 'Preparando Spotify' : ready ? (S.pl ? 'Pulsa reproducir' : 'Elige una lista') : 'Spotify';
-    $('spA').textContent = S.err ? S.err.replace(/^!/, '') : !st.connected ? 'Escucha tus listas mientras ruedas.' : t ? (t.artists || []).map(a => a.name).join(', ') : S.note || (S.mode === 'sdk' ? 'Suena en este aparato.' : S.mode === 'connect' ? 'Suena en el Spotify que elijas.' : '');
+    $('spA').textContent = S.err ? S.err.replace(/^!/, '') : !st.connected ? 'Escucha tus listas mientras ruedas.' : t ? (t.artists || []).map(a => a.name).join(', ') + (S.mode === 'sdk' && !local() && S.dev ? ', en ' + devName(S.devs.find(d => d.id === S.dev)) : '') : S.note || (S.mode === 'sdk' ? 'Suena en este aparato.' : S.mode === 'connect' ? 'Suena en el Spotify que elijas.' : '');
     $('spA').className = S.err ? 'err' : '';
     $('spPlay').innerHTML = `<svg class="i" aria-hidden="true"><use href="#${S.playing ? ICON.pause : ICON.play}"/></svg>`; $('spPlay').setAttribute('aria-label', S.playing ? 'Pausar Spotify' : 'Reproducir Spotify');
     $('spShuf').setAttribute('aria-pressed', S.shuf); $('spShuf').classList.toggle('lit', S.shuf);
@@ -67,10 +68,11 @@
     for (const p of S.pls || []) { const n = (p.items || p.tracks || {}).total; s.append(new Option(p.name + (n != null ? ` (${n})` : ''), p.id)); }
     s.value = S.pls?.some(p => p.id === S.pl) ? S.pl : '';
   }
+  const devName = d => !d ? 'otro aparato' : d.id === S.own ? 'Este aparato' : d.name === TVNAME ? 'La TV (Cota)' : d.name + (d.type && d.type !== 'Computer' ? ' (' + ({ Smartphone: 'móvil', Speaker: 'altavoz', TV: 'TV', Tablet: 'tableta' }[d.type] || d.type.toLowerCase()) + ')' : '');
   function fillDevs() {
     const s = $('spDev'); s.innerHTML = '';
     const o0 = new Option(S.devs.length ? 'Elige dónde suena' : 'Ningún Spotify abierto', ''); o0.disabled = true; s.append(o0);
-    for (const d of S.devs) s.append(new Option(d.name + (d.type && d.type !== 'Computer' ? ' (' + ({ Smartphone: 'móvil', Speaker: 'altavoz', TV: 'TV', Tablet: 'tableta' }[d.type] || d.type.toLowerCase()) + ')' : ''), d.id));
+    for (const d of S.devs) s.append(new Option(devName(d), d.id));
     s.append(new Option('Buscar otra vez', '?'));
     s.value = S.devs.some(d => d.id === S.dev) ? S.dev : '';
   }
@@ -97,6 +99,7 @@
       p.addListener('playback_error', ({ message }) => { console.warn('Spotify:', message); toast('Spotify no ha podido poner esa canción.'); });
       p.addListener('autoplay_failed', () => { S.playing = false; S.note = 'Pulsa reproducir para que empiece.'; setUi(); });
       p.addListener('player_state_changed', s => {
+        if (S.dev !== S.own) return; // la música está en otro aparato: manda lo que diga Spotify
         if (!s) { S.track = null; S.playing = false; setUi(); return; }
         S.track = s.track_window?.current_track || null; S.playing = !s.paused; S.shuf = !!s.shuffle; S.err = ''; S.note = '';
         const ctx = /spotify:playlist:(\w+)/.exec(s.context?.uri || ''); if (ctx && ctx[1] !== S.pl) { S.pl = ctx[1]; $('spPl').value = S.pls?.some(p => p.id === S.pl) ? S.pl : ''; }
@@ -105,19 +108,52 @@
       p.connect().then(r => { if (!r) fail(new Error('init')); });
     });
   }
-  async function connectMode() { S.mode = 'connect'; await devices(); await readState(); clearInterval(S.poll); S.poll = setInterval(() => { if (S.open && !document.hidden) readState().catch(() => {}); }, 4000); }
+  async function connectMode() { S.mode = 'connect'; await devices(); await readState(); }
+  function ticking() { clearInterval(S.poll); S.poll = setInterval(tick, 3000); }
+  let ticks = 0;
+  async function tick() {
+    if (!S.open || !S.mode || document.hidden) return;
+    try { await tvTick(); if (!local()) await readState(); else if (++ticks % 5 === 0) await devices(); } catch {}
+  }
+  /* La TV: mientras compartes la ruta, la música va al altavoz «Cota TV» que abre la propia pantalla de la TV
+     o, si su navegador no puede, a la app de Spotify de la TV. Al dejar de compartir vuelve aquí. */
+  const tvWanted = () => { const a = app(), n = a.net?.(); return !!(a.cfg && a.cfg.spTv !== false && n?.on && n.clients > 0 && a.ride?.() && !a.ride().flat); };
+  async function tvTick() {
+    const want = tvWanted();
+    if (want !== S.tvWant) {
+      S.tvWant = want; S.tvSince = Date.now(); S.tvDone = false;
+      if (!want) { if (S.tvDev && S.dev === S.tvDev) await moveTo(S.preTv || (S.mode === 'sdk' ? S.own : '')).catch(() => {}); S.tvDev = ''; S.note = ''; }
+    }
+    if (!want || S.tvDone) return;
+    await devices();
+    const d = S.devs.find(x => x.name === TVNAME) || (Date.now() - S.tvSince > 12000 ? S.devs.find(x => x.type === 'TV') : null);
+    if (d) { S.tvDev = d.id; S.tvDone = true; S.note = ''; if (S.dev !== d.id) { S.preTv = S.dev; await moveTo(d.id); if (S.track) toast('Spotify suena ahora en la TV.'); } }
+    else if (Date.now() - S.tvSince > 25000) { S.tvDone = true; S.note = 'No encuentro Spotify en la TV, así que suena aquí. Abre la app de Spotify en la TV o actualiza la app de Cota de la TV.'; }
+    setUi();
+  }
+  async function moveTo(id) {
+    if (!id || id === S.dev) return;
+    const was = S.dev; S.dev = id; fillDevs(); setUi();
+    if (S.track || S.playing) {
+      if (was === S.own && S.player) S.player.pause?.().catch(() => {});
+      await api('/me/player', { method: 'PUT', body: { device_ids: [id], play: S.playing } });
+      if (id === S.own && S.player) { S.player.activateElement?.(); setTimeout(() => S.player?.getCurrentState?.().then(st => { if (st) { S.track = st.track_window?.current_track || S.track; S.playing = !st.paused; setUi(); } }).catch(() => {}), 800); }
+      else setTimeout(() => readState().catch(() => {}), 900);
+    }
+  }
   async function devices() {
     const j = await api('/me/player/devices'); S.devs = (j?.devices || []).filter(d => !d.is_restricted && d.id);
     const act = S.devs.find(d => d.is_active), saved = prefs().dev;
-    if (!S.devs.some(d => d.id === S.dev)) S.dev = act?.id || (S.devs.some(d => d.id === saved) ? saved : '');
+    if (S.own && !S.devs.some(d => d.id === S.own)) S.devs.unshift({ id: S.own, name: 'Cota', type: 'Computer' });
+    if (!S.devs.some(d => d.id === S.dev)) S.dev = S.mode === 'sdk' ? S.own : act?.id || (S.devs.some(d => d.id === saved) ? saved : '');
     if (S.mode === 'connect') S.note = S.devs.length ? '' : 'Abre Spotify en el móvil o en el ordenador y elige dónde suena.';
     fillDevs(); setUi();
   }
   async function readState() {
     const s = await api('/me/player'); if (!s) { S.playing = false; setUi(); return; }
     S.playing = !!s.is_playing; S.track = s.item?.type === 'track' ? s.item : s.item || S.track; S.shuf = !!s.shuffle_state;
-    if (s.device?.id && s.device.id !== S.dev && S.mode === 'connect') { S.dev = s.device.id; if (!S.devs.some(d => d.id === S.dev)) S.devs.push(s.device); fillDevs(); }
-    if (s.device?.volume_percent != null && S.mode === 'connect' && Date.now() - volT > 3000) S.vol = s.device.volume_percent;
+    if (s.device?.id && s.device.id !== S.dev && !local()) { S.dev = s.device.id; if (!S.devs.some(d => d.id === S.dev)) S.devs.push(s.device); fillDevs(); }
+    if (s.device?.volume_percent != null && !local() && Date.now() - volT > 3000) S.vol = s.device.volume_percent;
     S.err = ''; setUi();
   }
   async function loadPls() {
@@ -132,8 +168,8 @@
       setUi();
       try {
         if (MOBILE) await connectMode();
-        else try { await sdk(); } catch (e) { if (e.auth || e.fatal) throw e; await connectMode(); }
-        await loadPls();
+        else try { await sdk(); devices().catch(() => {}); } catch (e) { if (e.auth || e.fatal) throw e; await connectMode(); }
+        ticking(); tick(); await loadPls();
       } catch (e) { S.mode = ''; S.err = e.auth ? e.message : e.message; }
       finally { S.starting = null; setUi(); }
     })();
@@ -141,7 +177,8 @@
   }
 
   /* ---------- Mandos ---------- */
-  const target = () => S.mode === 'sdk' ? S.own : S.dev;
+  const target = () => S.dev || (S.mode === 'sdk' ? S.own : '');
+  const local = () => S.mode === 'sdk' && !!S.player && S.dev === S.own;
   async function guard(fn) { try { S.err = ''; await fn(); } catch (e) { S.err = e.message; } setUi(); }
   async function play(id) {
     const dev = target(); if (!dev) { S.err = 'Elige primero dónde suena Spotify.'; return setUi(); }
@@ -152,25 +189,25 @@
       await api(`/me/player/play?device_id=${dev}`, { method: 'PUT', body: { context_uri: 'spotify:playlist:' + id, ...(S.shuf && n > 1 ? { offset: { position: Math.floor(Math.random() * Math.min(n, 500)) } } : {}) } });
       S.pl = id; S.playing = true; keep();
       if (S.shuf) await api(`/me/player/shuffle?state=true&device_id=${dev}`, { method: 'PUT' }).catch(() => {});
-      if (S.mode === 'connect') setTimeout(() => readState().catch(() => {}), 900);
+      if (!local()) setTimeout(() => readState().catch(() => {}), 900);
     });
   }
   async function toggle() {
     S.player?.activateElement?.();
     if (!S.track && S.pl) return play(S.pl);
     if (!S.track) { S.err = 'Elige una lista de Spotify.'; return setUi(); }
-    if (S.mode === 'sdk' && S.player) { await guard(() => S.player.togglePlay()); return; }
+    if (local()) { await guard(() => S.player.togglePlay()); return; }
     const dev = target();
     await guard(async () => { await api(`/me/player/${S.playing ? 'pause' : 'play'}${dev ? '?device_id=' + dev : ''}`, { method: 'PUT' }); S.playing = !S.playing; });
   }
   async function skip(d) {
-    if (S.mode === 'sdk' && S.player) return guard(() => d > 0 ? S.player.nextTrack() : S.player.previousTrack());
+    if (local()) return guard(() => d > 0 ? S.player.nextTrack() : S.player.previousTrack());
     await guard(() => api(`/me/player/${d > 0 ? 'next' : 'previous'}${S.dev ? '?device_id=' + S.dev : ''}`, { method: 'POST' })); setTimeout(() => readState().catch(() => {}), 700);
   }
   let volT = 0, volQ = 0;
   function volume(v) {
     S.vol = v; keep(); volT = Date.now();
-    if (S.mode === 'sdk' && S.player) return S.player.setVolume(v / 100).catch(() => {});
+    if (local()) return S.player.setVolume(v / 100).catch(() => {});
     clearTimeout(volQ); volQ = setTimeout(() => api(`/me/player/volume?volume_percent=${v}${S.dev ? '&device_id=' + S.dev : ''}`, { method: 'PUT' }).catch(e => { S.err = e.message; setUi(); }), 350);
   }
   async function shuffle() { S.shuf = !S.shuf; keep(); setUi(); if (S.track) await guard(() => api(`/me/player/shuffle?state=${S.shuf}${target() ? '&device_id=' + target() : ''}`, { method: 'PUT' })); }
@@ -230,12 +267,13 @@
   /* ---------- Lo que usa la aplicación ---------- */
   async function open() { S.open = true; if (!S.st) await status(); else setUi(); if (S.st?.connected) { start(); if (S.mode === 'connect') { devices().catch(() => {}); readState().catch(() => {}); } } }
   async function close() {
-    S.open = false; if (!S.playing) return;
-    if (S.mode === 'sdk' && S.player) { const p = S.player, v = S.vol / 100; for (let i = 1; i <= 10; i++) { await p.setVolume(v * (1 - i / 10)).catch(() => {}); await wait(90); } await p.pause().catch(() => {}); await p.setVolume(v).catch(() => {}); }
+    S.open = false; S.tvWant = false; S.tvDev = ''; if (!S.playing) return;
+    if (local()) { const p = S.player, v = S.vol / 100; for (let i = 1; i <= 10; i++) { await p.setVolume(v * (1 - i / 10)).catch(() => {}); await wait(90); } await p.pause().catch(() => {}); await p.setVolume(v).catch(() => {}); }
     else await api(`/me/player/pause${S.dev ? '?device_id=' + S.dev : ''}`, { method: 'PUT' }).catch(() => {});
     S.playing = false; setUi();
   }
-  self.CotaSpot = { open, close, status, S, start, api, _test: { play, toggle, skip, volume, shuffle, afterLogin } };
+  const tvFlag = () => !!(S.st?.connected && S.mode && tvWanted());
+  self.CotaSpot = { open, close, status, S, start, api, tvFlag, _test: { play, toggle, skip, volume, shuffle, afterLogin } };
 
   function wire() {
     if (!$('spot')) return;
@@ -246,7 +284,7 @@
     $('spDev').onfocus = () => { if (S.mode === 'connect') devices().catch(() => {}); };
     $('spDev').onchange = async e => {
       const v = e.target.value; if (v === '?') { e.target.value = S.dev; return guard(devices); }
-      S.dev = v; keep(); if (S.playing || S.track) await guard(() => api('/me/player', { method: 'PUT', body: { device_ids: [v], play: S.playing } })); setUi();
+      S.tvDone = true; await guard(() => moveTo(v)); keep();
     };
     $('spSetB').onclick = () => { if (S.st) dialog(); };
     $('spOpt').onclick = () => dialog(!!S.err);

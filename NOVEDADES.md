@@ -1,4 +1,9 @@
-# Novedades de Cota, versión 28
+# Novedades de Cota, versión 29
+
+- **Spotify suena en la TV mientras compartes.** Al compartir una ruta en la TV, la música pasa sola a ella y los mandos de Cota la manejan allí. La pantalla de Cota en la TV se apunta como altavoz de Spotify («Cota TV»); si esa TV no puede, Cota usa la app de Spotify de la TV; si tampoco, sigue en el ordenador y lo avisa. Al dejar de compartir vuelve al ordenador, y en el desplegable puedes elegir a mano dónde suena. Se quita en Ajustes, «Spotify en la TV».
+- **App de la TV Samsung 1.1.0:** hay que reinstalarla para que la TV pueda hacer de altavoz de Spotify (TV-SAMSUNG.md, pasos 1 y 6).
+
+# Novedades de la versión 28
 
 - **Spotify con un clic.** La aplicación de Spotify se pone una vez para todo el servidor; después cada persona solo pulsa «Iniciar sesión con Spotify».
 - **Si Spotify falla, se arregla desde Cota.** Si la aplicación de Spotify se borra o el Client ID no vale, Cota se desconecta solo, explica qué ha pasado y deja poner otro Client ID. Antes de guardar comprueba con Spotify que el Client ID existe. Nuevo botón «Cuenta» junto al reproductor, y en Ajustes se puede cambiar de cuenta de Spotify o desconectar.

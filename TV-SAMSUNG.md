@@ -22,4 +22,6 @@ La pantalla y la música viven dentro de la app, así que si cambian hay que rep
 Para publicarla hace falta una cuenta de vendedor en Samsung Apps TV Seller Office, una política de privacidad, una cuenta de prueba para quien la revisa y pasar su revisión, que suele tardar semanas. La app está hecha como Samsung pide: todo va dentro del paquete y solo recibe datos de tu servidor. Pero solo sirve a quien tenga un servidor de Cota, y eso puede ser motivo de rechazo.
 
 ## El sonido
+**Spotify:** mientras compartes una ruta, tu música de Spotify pasa sola a la TV (Ajustes, «Spotify en la TV», viene marcado). La app de Cota de la TV se apunta como altavoz de Spotify con el nombre «Cota TV». Si la TV no puede, Cota usa la app de Spotify de la TV si está abierta; si tampoco, sigue sonando en el ordenador y lo avisa.
+
 En el móvil o el ordenador, abre Ajustes y marca «Música en la TV». Con la TV conectada, la música de los entrenos por potencia suena en ella y no en el móvil. Si la TV enseña «Pulsa OK en el mando para oír la música», pulsa OK: algunos navegadores no dejan sonar nada hasta que se toca el mando.

@@ -29,7 +29,7 @@ FILES['/manifest.webmanifest'] = ['manifest.webmanifest', 'application/manifest+
 const STORES = ['routes', 'rides', 'plans'];
 let CATALOGO = null; // se crea al arrancar, más abajo
 const TRAZA = process.env.COTA_TRAZADO || 'https://valhalla1.openstreetmap.de/route?json=', LUGAR = process.env.COTA_LUGARES || 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=es&q=';
-const VERSION = '28';
+const VERSION = '29';
 const states = new Map(), DAY = 864e5;
 class Fail extends Error { constructor(code, msg) { super(msg); this.code = code; } }
 /* Límite de intentos por ventana de tiempo. Detrás de un proxy, la dirección real es la última de X-Forwarded-For. */
@@ -224,6 +224,11 @@ async function headlines() {
 const TVWEB = {
   async '/tv/noticias'(req, res, q) { if (!tvUser(req, q) && !userOf(req)) return send(res, 401, { error: 'Vincula la TV.' }, { 'access-control-allow-origin': '*' }); send(res, 200, { items: await headlines() }, { 'access-control-allow-origin': '*' }); },
   '/tv': (req, res) => file(req, res, 'tv.html', 'text/html; charset=utf-8'),
+  async '/tv/spotify'(req, res, q) { // token corto para el altavoz de Spotify de la TV vinculada
+    const cors = { 'access-control-allow-origin': '*' }, u = tvUser(req, q) || userOf(req); if (!u) return send(res, 401, { error: 'Vincula la TV.' }, cors);
+    if (u.settings?.spTv === false) return send(res, 403, { error: 'Spotify en la TV está desactivado.' }, cors);
+    try { hit('spottv ' + u.id, 60, 6e4); const s = await spotFresh(u); send(res, 200, { access: s.access, expires: s.expires }, cors); } catch (e) { send(res, e instanceof Fail ? e.code : 502, { error: e.message }, cors); }
+  },
   '/tv/events'(req, res, q) {
     const u = tvUser(req, q) || userOf(req); if (u) { const ch = chan(u.id); if (ch.clients.size >= 10) throw new Fail(429, 'Hay demasiadas pantallas abiertas.'); return listen(req, res, ch); }
     const ip = ipOf(req); if (pairs.size > 500 || [...pairs.values()].filter(p => p.ip === ip).length >= 10) throw new Fail(429, 'Demasiadas pantallas sin vincular.');
@@ -277,7 +282,7 @@ const PRIVATE = {
       s.drive = { rings: list(j.drive.rings), cogs: list(j.drive.cogs), f: map(j.drive.f), r: map(j.drive.r), loose: !!j.drive.loose };
     }
     if (['techno', 'bacalao', 'edm', 'euro', 'sorpresa'].includes(j.genre)) s.genre = j.genre;
-    for (const k of ['auto', 'music', 'coast', 'tvSound', 'tvWait', 'tvNews', 'rankOn', 'mailWeek']) if (typeof j[k] === 'boolean') s[k] = j[k];
+    for (const k of ['auto', 'music', 'coast', 'tvSound', 'tvWait', 'tvNews', 'rankOn', 'mailWeek', 'spTv']) if (typeof j[k] === 'boolean') s[k] = j[k];
     for (const [k, a, b] of [['fcMax', 100, 230], ['fcRep', 30, 110]]) if (Number.isFinite(j[k])) s[k] = Math.round(Math.min(b, Math.max(a, j[k]))); else if (j[k] === 0 || j[k] === null) delete s[k];
     if (typeof j.alias === 'string') { const a = j.alias.replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 30); if (a) s.alias = a; else delete s.alias; }
     if (typeof j.color === 'string' && /^#[0-9a-f]{6}$/i.test(j.color)) s.color = j.color;

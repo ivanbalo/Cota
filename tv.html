@@ -129,14 +129,22 @@ function news(now){var on=idle()&&!(S&&S.mode==='sum')&&(!S||S.news!==false);sho
  var t=new Date(),h=('0'+t.getHours()).slice(-2)+':'+('0'+t.getMinutes()).slice(-2)+'|'+t.getDate();if(news.h!==h){news.h=h;$('clock').innerHTML=h.split('|')[0]+'<span>'+DIAS[t.getDay()]+', '+t.getDate()+' de '+MESES[t.getMonth()]+'</span>'}
  if(now-Nt>9e5||(!Nt)){Nt=now;var x=new XMLHttpRequest();x.open('GET',(BASE||'')+'/tv/noticias'+(TOK?'?k='+TOK:''));x.onload=function(){try{NEWS=JSON.parse(x.responseText).items||[]}catch(e){}};x.send()}
  if(NEWS.length&&now-Nshow>12000){Nshow=now;var n=NEWS[Ni++%NEWS.length];put('nT',n.t);put('nS',n.f+(n.h?' · '+n.h:''))}}
-function wake(){if(AC&&AC.resume)AC.resume();setTimeout(function(){show('snd',!!(AC&&AC.state!=='running'&&M))},300)}
+/* Spotify en la TV: con «sp» en el estado, esta pantalla se apunta como altavoz de Spotify («Cota TV») y Cota manda la música aquí.
+   Si el navegador de la TV no puede (Spotify solo lo permite en navegadores modernos), Cota usa la app de Spotify de la TV o sigue en el ordenador. */
+var SP={on:false,p:null,tok:'',exp:0,fail:false,t:0};
+function spTok(cb){if(SP.tok&&SP.exp-60000>Date.now())return cb(SP.tok);var x=new XMLHttpRequest();x.open('GET',(BASE||'')+'/tv/spotify'+(TOK?'?k='+TOK:''));x.onload=function(){try{var j=JSON.parse(x.responseText);if(x.status===200&&j.access){SP.tok=j.access;SP.exp=j.expires;cb(SP.tok)}}catch(e){}};x.send()}
+function spMake(){try{SP.p=new window.Spotify.Player({name:'Cota TV',volume:.9,getOAuthToken:spTok});var f=function(){SP.fail=true;spOff()};SP.p.addListener('initialization_error',f);SP.p.addListener('account_error',f);SP.p.addListener('authentication_error',function(){SP.tok='';SP.exp=0});SP.p.connect()}catch(e){SP.fail=true;SP.p=null}}
+function spOff(){if(SP.p){try{SP.p.disconnect()}catch(e){}SP.p=null}}
+function spWant(on){if(!web||SP.fail)return;if(on){SP.t=Date.now();if(SP.on)return;SP.on=true;if(window.Spotify&&window.Spotify.Player)return spMake();window.onSpotifyWebPlaybackSDKReady=spMake;var s=document.createElement('script');s.src=window.COTA_SPOTIFY_SDK||'https://sdk.scdn.co/spotify-player.js';s.onerror=function(){SP.fail=true};document.head.appendChild(s)}
+ else if(SP.on&&Date.now()-SP.t>20000){SP.on=false;spOff()}}
+function wake(){if(SP.p&&SP.p.activateElement)try{SP.p.activateElement()}catch(e){}if(AC&&AC.resume)AC.resume();setTimeout(function(){show('snd',!!(AC&&AC.state!=='running'&&M))},300)}
 window.cotaLobby={build:lobbyBuild,LB:LB,now:function(){return AC&&AC.currentTime}};window.cotaMusica=function(){return{dj:!!(DJ||LB.src),espera:!!LB.src,lobbyLen:LB.len,lobbyBusy:LB.busy,lobbyBad:LB.bad,want:LB.want,estilo:DJ&&DJ.S.name,compas:DJ&&DJ.bar,audio:AC&&AC.state,run:!!(M&&M.run),bp:BP,aviso:!document.getElementById('snd').className}};
 document.addEventListener('keydown',wake);document.addEventListener('click',wake);
 function unit(i,v){var e=$(i),s=v.split(' ');if(e._v===v)return;e._v=v;e.textContent=s[0]+' ';if(s[1]){var u=document.createElement('i');u.textContent=s.slice(1).join(' ');e.appendChild(u)}}
 var KV={kDone:1,kLeft:1,uDone:1,uLeft:1,pD:1};
 function gear(v){var a=[],i,m,h='';if(v&&v.n)for(i=1;i<=v.of;i++)a.push([i===v.n,30+70*i/v.of]);else if(v&&v.rings.length){m=v.rings[v.rings.length-1];for(i=0;i<v.rings.length;i++)a.push([v.rings[i]===v.ft,v.rings[i]/m*100]);a.push(null);for(i=0;i<v.cogs.length;i++)a.push([v.cogs[i]===v.rt,v.cogs[i]/v.cogs[0]*100])}
  for(i=0;i<a.length;i++){var X='left:'+(6+88*i/(a.length-1)).toFixed(1)+'%';h+=a[i]?'<i class="'+(a[i][0]?'on':'')+'" style="'+X+';height:'+(a[i][1]*.72).toFixed(1)+'%"></i>':'<u style="'+X+'"></u>'}if(gear.h===h)return;gear.h=h;show('gear',a.length>0);$('gear').innerHTML=h;miniAt=-1}
-function state(q){coding=false;gear(q.gear);music(q.mus,q.bp);var was=S;S=q;S.since=was&&was.mode===q.mode&&was.route===q.route?was.since:Date.now();for(var i in q.t)if(KV[i])unit(i,q.t[i]);else put(i,q.t[i]);
+function state(q){coding=false;gear(q.gear);music(q.mus,q.bp);spWant(!!q.sp);var was=S;S=q;S.since=was&&was.mode===q.mode&&was.route===q.route?was.since:Date.now();for(var i in q.t)if(KV[i])unit(i,q.t[i]);else put(i,q.t[i]);
  show('msg',!!q.msg);put('msgT',q.msg||'');show('gBox',!!q.gTxt);put('gD',q.gTxt||'');put('gL',q.gName?'Contra '+q.gName:'Tu mejor marca');oth(q);$('gD').style.color=q.gOk?'#4cc268':'#ff6b5e';
  if(q.climb){put('c0',q.climb[0]||'');put('c1',q.climb[1]||'');put('c2',q.climb[2]||'');show('bar',q.climb[3]!=null);if(q.climb[3]!=null)$('barI').style.width=q.climb[3]+'%'}
  if(q.mode==='power'&&(!was||was.mode!=='power'))show('cv',true);
