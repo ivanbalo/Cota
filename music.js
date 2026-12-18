@@ -20,7 +20,7 @@ const HATS = [205.3, 304.4, 369.6, 522.7, 540, 800]; // frecuencias metálicas d
 class Techno {
   constructor(ctx, opts = {}) {
     if (typeof opts === 'number') opts = { seed: opts };
-    this.ctx = ctx; this.r = ((opts.seed ?? Math.random() * 1e9) >>> 0) || 1; this.lite = !!opts.lite; this.lobby = !!opts.lobby;
+    this.ctx = ctx; this.r = ((opts.seed ?? Math.random() * 1e9) >>> 0) || 1; this.lite = !!opts.lite; this.lobby = !!opts.lobby; this.fixed = !!opts.fixed;
     const g = opts.genre in STYLES ? opts.genre : Object.keys(STYLES)[Math.floor(this.rnd() * 4)]; this.genre = g; this.S = STYLES[g];
     this.bpm = this.S.bpm + Math.floor(this.rnd() * 3) - 1; this.step = 0; this.bar = 0; this.next = 0; this.L = this.lobby ? 2 : 0; this.key = null; this.ahead = null; this.rise = null;
     this.root = 33 + Math.floor(this.rnd() * 9); // tonalidad distinta cada vez
@@ -180,7 +180,7 @@ class Techno {
       this.tick();
     }
   }
-  tick() { this.play(this.step, this.next); this.next += 60 / this.bpm / 4; if (++this.step === 16) { this.step = 0; if (++this.bar % 32 === 0) this.compose(); } }
+  tick() { this.play(this.step, this.next); this.next += 60 / this.bpm / 4; if (++this.step === 16) { this.step = 0; if (++this.bar % 32 === 0 && !this.fixed) this.compose(); } }
   sync() { const b = 60 / this.bpm; this.dl.delayTime.value = b * .75; this.dr.delayTime.value = b * .5; }
   muffle(on) { this.tone.frequency.setTargetAtTime(on ? 260 : 19000, this.ctx.currentTime, .25); }
   volume(v) { this.vol.gain.setTargetAtTime(v * v, this.ctx.currentTime, .05); }

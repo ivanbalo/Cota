@@ -97,8 +97,29 @@ var AC=null,DJ=null,MIX='',M=null,Mt=0,BP=null,coding=false,WAIT={g:['edm','euro
 function idle(){return web&&!coding&&!!seen&&Date.now()-seen<15000&&(!S||S.mode==='home'||S.mode==='sum')}
 function music(m,bp){if(m&&window.Techno){try{if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){return}var k=m.g+'/'+m.seed+(m.lobby?'/l':'');if(k!==MIX){stopMusic();DJ=new Techno(AC,{genre:m.g,seed:m.seed,lobby:!!m.lobby,lite:!!window.tizen});MIX=k}DJ.volume(m.vol);if(DJ.q!==m.run){DJ.q=m.run;DJ.muffle(!m.run);DJ.quiet=Date.now()}M=m;Mt=Date.now()}else if(!idle()){M=null;stopMusic()}
  if(BP!==null&&bp!==BP)beep();BP=bp;if(AC&&AC.state!=='running'&&AC.resume)AC.resume();show('snd',!!(AC&&AC.state!=='running'&&(M||bp)))}
+/* Música de espera: se genera una vez (unos segundos) en un bucle de 32 compases y se reproduce desde la memoria.
+   Así no depende del procesador de la TV y no se corta. Cada pocas vueltas se prepara otro tema y entra al acabar el bucle. */
+var LB={want:false,busy:false,src:null,g:null,t0:0,len:0,v:.4,n:0};
+function lobbyBuild(g,seed,from,bars){var sr=44100,O=window.OfflineAudioContext||window.webkitOfflineAudioContext,oc,end=from+bars+1;try{oc=new O(2,Math.ceil(sr*(.5+end*240/125)),sr)}catch(e){return Promise.reject(e)}
+ var dj=new Techno(oc,{genre:g,seed:seed,lobby:true,lite:true,fixed:true,out:oc.destination}),bar=240/dj.bpm,a=Math.round((.06+from*bar)*sr),n=Math.round(bars*bar*sr);dj.volume(1);dj.advance(.06+bar+.3,{});
+ /* Se programa compás a compás mientras se genera: así solo existen los sonidos de cada momento y va mucho más rápido */
+ if(oc.suspend)for(var k=1;k<end;k++)(function(k){oc.suspend(k*bar).then(function(){dj.advance(.06+(k+1)*bar+.3,{});oc.resume()})})(k);else dj.advance(.06+end*bar,{});
+ var p=oc.startRendering();if(!p||!p.then)p=new Promise(function(ok){oc.oncomplete=function(e){ok(e.renderedBuffer)}});
+ return p.then(function(b){var o=oc.createBuffer(2,n,sr),pk=0,c,i,d;for(c=0;c<2;c++){d=b.getChannelData(c).subarray(a,a+n);for(i=0;i<n;i++)pk=Math.max(pk,Math.abs(d[i]))}var k=pk>0?.9/pk:1;
+  for(c=0;c<2;c++){d=b.getChannelData(c).subarray(a,a+n);var od=o.getChannelData(c);for(i=0;i<n;i++)od[i]=d[i]*k}return o})}
+function lobbyStart(b,at){var t=at||AC.currentTime+.05,g=AC.createGain(),s=AC.createBufferSource();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(LB.v,t+(at?.05:2.5));g.connect(AC.destination);s.buffer=b;s.loop=true;s.connect(g);s.start(t);
+ if(LB.src){var os=LB.src,og=LB.g;og.gain.setValueAtTime(LB.v,t);og.gain.linearRampToValueAtTime(0,t+.05);try{os.stop(t+.1)}catch(e){}setTimeout(function(){og.disconnect()},(t-AC.currentTime+1)*1000)}
+ LB.src=s;LB.g=g;LB.t0=t;LB.len=b.duration}
+/* Al acabar la vuelta que suena, entra el bucle nuevo */
+function lobbyAt(b){if(!LB.want)return;if(!LB.src)return lobbyStart(b);var k=Math.ceil((AC.currentTime+.3-LB.t0)/LB.len);lobbyStart(b,LB.t0+k*LB.len)}
+/* La primera vez, un bucle corto de 8 compases (sale enseguida) y después el tema entero de 32 con el mismo ritmo y melodía */
+function lobbyNext(first){if(LB.busy)return;LB.busy=true;if(!first)WAIT={g:['edm','euro','techno','bacalao'][Math.floor(Math.random()*4)],seed:Math.floor(Math.random()*1e9)};var w=WAIT,fail=function(){LB.busy=false;LB.bad=true};
+ (first?lobbyBuild(w.g,w.seed,1,8).then(function(b){lobbyAt(b);return lobbyBuild(w.g,w.seed,4,32)}):lobbyBuild(w.g,w.seed,4,32)).then(function(b){LB.busy=false;lobbyAt(b)},fail)}
+function lobbyPlay(v){if(!AC)try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){return}LB.v=v;if(LB.g){LB.g.gain.setTargetAtTime(v,AC.currentTime,.4);if(!LB.busy&&!LB.bad&&AC.currentTime-LB.t0>LB.len*3)lobbyNext(false);return}if(!LB.bad)lobbyNext(true)}
+function lobbyStop(){LB.want=false;if(LB.g){var g=LB.g,s=LB.src;g.gain.setTargetAtTime(0,AC.currentTime,.3);setTimeout(function(){try{s.stop()}catch(e){}g.disconnect()},1500)}LB.g=LB.src=null}
 function stopMusic(){if(DJ){var d=DJ;d.volume(0);setTimeout(function(){try{d.vol.disconnect()}catch(e){}},400)}DJ=null;MIX=''}
-function play(now){news(now);if(idle()&&window.Techno&&(!S||S.espera!==false)){music({g:WAIT.g,seed:WAIT.seed,vol:.6*(S&&S.vol!=null?S.vol:.7),run:true,pct:100,key:0,nx:null,lobby:1},BP);M.wait=1}else if(M&&M.wait&&!idle()){M=null;stopMusic()}else if(M&&M.wait&&S&&S.espera===false){M=null;stopMusic()}
+function play(now){news(now);var w=!!window.Techno&&web&&!coding&&!!seen&&now-seen<(LB.want?90000:15000)&&(!S||S.mode==='home'||S.mode==='sum')&&!(S&&S.espera===false);
+ if(w){LB.want=true;lobbyPlay(.6*(S&&S.vol!=null?S.vol:.7));if(AC&&AC.state!=='running'&&AC.resume)AC.resume();show('snd',!!(AC&&AC.state!=='running'))}else if(LB.want){lobbyStop();show('snd',!!(AC&&AC.state!=='running'&&M))}
  if(!DJ||!M)return;if(now-Mt>5000)return stopMusic();if(!M.run&&now-DJ.quiet>20000)return;var n=M.nx?{p:M.nx.p,in:Math.max(0,M.nx.in-(now-Mt)/1000)}:null;DJ.advance(AC.currentTime+(M.wait?2:1.2),{pct:M.pct,key:M.key,next:n})}
 function beep(){try{if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();for(var i=0;i<3;i++){var o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+i*.18;o.frequency.value=i===2?990:660;g.gain.setValueAtTime(.2,t);g.gain.exponentialRampToValueAtTime(.001,t+.15);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+.16)}}catch(e){}}
 /* Titulares de actualidad mientras se espera. Solo el titular, el medio y la hora. */
@@ -109,7 +130,7 @@ function news(now){var on=idle()&&!(S&&S.mode==='sum')&&(!S||S.news!==false);sho
  if(now-Nt>9e5||(!Nt)){Nt=now;var x=new XMLHttpRequest();x.open('GET',(BASE||'')+'/tv/noticias'+(TOK?'?k='+TOK:''));x.onload=function(){try{NEWS=JSON.parse(x.responseText).items||[]}catch(e){}};x.send()}
  if(NEWS.length&&now-Nshow>12000){Nshow=now;var n=NEWS[Ni++%NEWS.length];put('nT',n.t);put('nS',n.f+(n.h?' · '+n.h:''))}}
 function wake(){if(AC&&AC.resume)AC.resume();setTimeout(function(){show('snd',!!(AC&&AC.state!=='running'&&M))},300)}
-window.cotaMusica=function(){return{dj:!!DJ,estilo:DJ&&DJ.S.name,compas:DJ&&DJ.bar,audio:AC&&AC.state,run:!!(M&&M.run),bp:BP,aviso:!document.getElementById('snd').className}};
+window.cotaLobby={build:lobbyBuild,LB:LB,now:function(){return AC&&AC.currentTime}};window.cotaMusica=function(){return{dj:!!(DJ||LB.src),espera:!!LB.src,lobbyLen:LB.len,lobbyBusy:LB.busy,lobbyBad:LB.bad,want:LB.want,estilo:DJ&&DJ.S.name,compas:DJ&&DJ.bar,audio:AC&&AC.state,run:!!(M&&M.run),bp:BP,aviso:!document.getElementById('snd').className}};
 document.addEventListener('keydown',wake);document.addEventListener('click',wake);
 function unit(i,v){var e=$(i),s=v.split(' ');if(e._v===v)return;e._v=v;e.textContent=s[0]+' ';if(s[1]){var u=document.createElement('i');u.textContent=s.slice(1).join(' ');e.appendChild(u)}}
 var KV={kDone:1,kLeft:1,uDone:1,uLeft:1,pD:1};

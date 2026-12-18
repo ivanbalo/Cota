@@ -1,4 +1,9 @@
-# Novedades de Cota, versión 24
+# Novedades de Cota, versión 25
+
+- **La música de espera de la TV ya no se corta.** Antes se generaba nota a nota mientras sonaba, y el procesador de la TV no daba abasto. Ahora la TV la prepara una vez y la reproduce desde la memoria: a los 3 o 4 segundos empieza un bucle corto y, en unos 30 segundos, pasa sin corte al tema entero de 32 compases. Cada 3 vueltas prepara otro tema y lo encadena al terminar la vuelta.
+- Si se pierde un momento la conexión con la TV, la música sigue sonando.
+
+# Novedades de la versión 24
 
 - **Sobrevuelo en 3D** de cualquier ruta y de tus entrenos, sobre la foto aérea y con el relieve, como los de Strava: vista general, la cámara baja a la salida y sigue la ruta, puertos marcados, datos en directo y perfil para saltar a cualquier punto. Se puede grabar en vídeo y, en las rutas del catálogo, compartir con un enlace que se abre sin cuenta.
 - **Ranking de cada ruta y de cada puerto**, con medallas para tus tres mejores marcas. Puedes **rodar contra la marca** de cualquiera del ranking.
