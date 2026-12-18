@@ -36,6 +36,7 @@ const CSS = `.vu{position:fixed;inset:0;z-index:50;background:#000;color:#fff;fo
 .vu .vend h2{font:700 clamp(28px,4vw,48px)/1 "Barlow Condensed",sans-serif;margin:0 0 14px}.vu .vend p{display:flex;gap:28px;justify-content:center;margin:0}.vu .vend p span{display:flex;flex-direction:column;color:#cfcfcf;font-size:14px}.vu .vend p b{font:700 34px/1 "Barlow Condensed",sans-serif;color:#fff}
 .vu .vpin{font:700 14px/1 Barlow,sans-serif;background:#000d;color:#fff;border-radius:6px;padding:6px 9px;white-space:nowrap;border-left:4px solid #ffd60a;pointer-events:none}
 .vu .vpin small{display:block;font-weight:500;color:#ddd;font-size:12px;margin-top:3px}
+.vu .vyo{width:18px;height:18px;border-radius:50%;background:#ffd60a;border:3px solid #000;box-shadow:0 0 0 0 #ffd60a99;animation:vyo 1.6s ease-out infinite;will-change:transform}@keyframes vyo{to{box-shadow:0 0 0 18px #ffd60a00}}@media (prefers-reduced-motion:reduce){.vu .vyo{animation:none}}
 .vu .vflag{width:16px;height:16px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px #000}
 .vu .maplibregl-ctrl-bottom-right{bottom:auto;top:calc(max(16px,env(safe-area-inset-top)) + 54px)}.vu .maplibregl-ctrl-attrib{font-size:11px;background:#0008!important;color:#ccc}.vu .maplibregl-ctrl-attrib a{color:#ddd}
 @media (max-width:640px){.vu .vr .cl{display:none}.vu .vc button span{display:none}}`;
@@ -56,11 +57,11 @@ class Vuelo {
     this.prepare(); this.bind();
     const spain = [0, .25, .5, .75, 1].every(f => { const p = rt.at(rt.total * f); return inSpain(p.lat, p.lon); });
     this.map = new maplibregl.Map({
-      container: this.q('.vm'), center: [mid.lon, mid.lat], zoom: 11, pitch: 45, bearing: 0, maxPitch: 80, interactive: false, fadeDuration: 0, attributionControl: { compact: true },
+      container: this.q('.vm'), center: [mid.lon, mid.lat], zoom: 11, pitch: 45, bearing: 0, maxPitch: 80, interactive: false, fadeDuration: 0, attributionControl: { compact: true }, pixelRatio: Math.min(devicePixelRatio || 1, 2, 2600 / Math.max(innerWidth, innerHeight)), maxTileCacheSize: 600,
       antialias: true, preserveDrawingBuffer: true, canvasContextAttributes: { antialias: true, preserveDrawingBuffer: true },
       style: { version: 8, sources: {
-        sat: { type: 'raster', tiles: [spain ? IGN : ESRI], tileSize: 256, maxzoom: spain ? 19 : 18, attribution: spain ? 'PNOA © Instituto Geográfico Nacional de España' : 'Imágenes © Esri, Maxar, Earthstar Geographics' },
-        dem: { type: 'raster-dem', tiles: [o.dem || DEM], encoding: 'terrarium', tileSize: 256, maxzoom: 15, attribution: 'Relieve: Mapzen, AWS' } },
+        sat: { type: 'raster', tiles: [spain ? IGN : ESRI], tileSize: 256, maxzoom: 17, attribution: spain ? 'PNOA © Instituto Geográfico Nacional de España' : 'Imágenes © Esri, Maxar, Earthstar Geographics' },
+        dem: { type: 'raster-dem', tiles: [o.dem || DEM], encoding: 'terrarium', tileSize: 256, maxzoom: 14, attribution: 'Relieve: Mapzen, AWS' } },
         layers: [{ id: 'fondo', type: 'background', paint: { 'background-color': '#1b2a1b' } }, { id: 'sat', type: 'raster', source: 'sat', paint: { 'raster-fade-duration': 0, 'raster-saturation': .08, 'raster-contrast': .06 } }],
         sky: { 'sky-color': '#5d8fc4', 'horizon-color': '#cfdbe6', 'fog-color': '#cfdbe6', 'sky-horizon-blend': .5, 'horizon-fog-blend': .6, 'fog-ground-blend': .55 } }
     });
@@ -79,7 +80,7 @@ class Vuelo {
     for (let i = 0; i <= N; i++) H.push(bearing(this.P[Math.max(0, i - 1)], this.P[Math.min(N, i + k)]));
     this.H = H.map((_, i) => { let x = 0, y = 0; for (let j = Math.max(0, i - k); j <= Math.min(N, i + k); j++) { x += Math.cos(H[j] * RAD); y += Math.sin(H[j] * RAD); } return Math.atan2(y, x) / RAD; });
     let a = 1e9, b = -1e9, c = 1e9, e = -1e9; for (const p of this.P) { a = Math.min(a, p[1]); b = Math.max(b, p[1]); c = Math.min(c, p[0]); e = Math.max(e, p[0]); } this.bb = [[a, c], [b, e]];
-    const km = rt.total / 1000; this.zoom = clamp(16.1 - Math.log2(Math.max(1, km)) * .42, 13.4, 15.6); this.pitch = 64;
+    const km = rt.total / 1000; this.zoom = clamp(16.1 - Math.log2(Math.max(1, km)) * .42, 13.4, 15.6); this.pitch = 60;
     this.dur = clamp(16 + km * .55, 18, 55); // segundos de seguimiento a x1
     this.cl = (this.o.climbs || []).filter(c => c.cat || c.gain >= 60).slice(0, 8);
     if (this.o.samples?.length) { const s = this.o.samples; this.st = s; this.sD = s.map(x => x.d); }
@@ -92,9 +93,7 @@ class Vuelo {
     m.addLayer({ id: 'r-base', type: 'line', source: 'ruta', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 2.5, 16, 6], 'line-opacity': .75 } });
     m.addLayer({ id: 'r-brillo', type: 'line', source: 'ruta', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 10, 16, 26], 'line-blur': 8, 'line-gradient': this.grad(0, .55) } });
     m.addLayer({ id: 'r-hecho', type: 'line', source: 'ruta', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 4, 16, 9], 'line-gradient': this.grad(0, 1) } });
-    m.addSource('yo', { type: 'geojson', data: this.pt(0) });
-    m.addLayer({ id: 'yo-halo', type: 'circle', source: 'yo', paint: { 'circle-radius': 22, 'circle-color': '#ffd60a', 'circle-opacity': .25, 'circle-blur': .6, 'circle-pitch-alignment': 'map' } });
-    m.addLayer({ id: 'yo', type: 'circle', source: 'yo', paint: { 'circle-radius': 8, 'circle-color': '#ffd60a', 'circle-stroke-color': '#000', 'circle-stroke-width': 3, 'circle-pitch-alignment': 'map' } });
+    const yo = document.createElement('div'); yo.className = 'vyo'; this.yo = new maplibregl.Marker({ element: yo }).setLngLat([this.P[0][1], this.P[0][0]]).addTo(m);
     const pin = (html, at, cls) => { const e = document.createElement('div'); e.className = cls; e.innerHTML = html; return new maplibregl.Marker({ element: e, anchor: cls === 'vpin' ? 'bottom' : 'center', offset: cls === 'vpin' ? [0, -10] : [0, 0] }).setLngLat([at[1], at[0]]).addTo(m); };
     pin('', this.P[0], 'vflag').getElement().style.background = '#4cc268'; pin('', this.P[this.N], 'vflag').getElement().style.background = '#e23b2e';
     this.pins = this.cl.map(c => { const q = this.rt.at(c.to); return pin(`${c.cat ? (c.cat === 'HC' ? 'HC' : 'Cat. ' + c.cat) : 'Subida'}<small>${nf(c.len / 1000, 1)} km al ${nf(c.avg, 1)} %</small>`, [q.lat, q.lon], 'vpin'); });
@@ -118,15 +117,16 @@ class Vuelo {
     if (!this.map.isStyleLoaded()) return;
     const busy = !this.map.areTilesLoaded(); this.wait = busy ? this.wait + dt : 0;
     // si faltan fotos, el tiempo va más despacio para que no se vea borroso (al grabar, se para del todo un rato)
-    const k = this.paused ? 0 : (busy ? (this.rec ? (this.wait < 3 ? 0 : .3) : .45) : 1) * this.speed; this.T = (this.T || 0) + dt * k;
+    const kt = this.paused ? 0 : (busy ? (this.rec ? (this.wait < 3 ? 0 : .3) : (this.wait < .6 ? 1 : .55)) : 1) * this.speed; this.kk = this.paused ? 0 : (this.kk ?? kt) + (kt - (this.kk ?? kt)) * clamp(dt * 2.5, 0, 1); const k = this.kk; this.T = (this.T || 0) + dt * k;
     const T = this.T, A = 3, Bt = 3, F = this.dur, E = 3.5; let cam;
     if (T < A) { this.q('.vt').classList.remove('in'); cam = { ...this.ov, bearing: this.ov.bearing + T * 4 }; this.f = 0; }
     else if (T < A + Bt) { this.cb = null; const c = this.chase(0, 1); cam = this.mix({ ...this.ov, bearing: this.ov.bearing + A * 4 }, c, (T - A) / Bt); this.f = 0; }
     else if (T < A + Bt + F) { const g = (T - A - Bt) / F, a = .05, e = g < a ? g * g / (2 * a * (1 - a)) : g > 1 - a ? 1 - (1 - g) ** 2 / (2 * a * (1 - a)) : (g - a / 2) / (1 - a); this.f = clamp(e, 0, 1); cam = this.chase(this.f * this.N, dt * k); this.q('.vt').classList.toggle('in', this.f > .06 && this.f < .97); }
     else { const g = (T - A - Bt - F) / E; this.f = 1; cam = this.mix(this.chase(this.N, 0), { ...this.ov, bearing: this.ov.bearing + 30 }, g); if (g >= 1) { cam = { ...this.ov, bearing: this.ov.bearing + 30 + (g - 1) * 3 * E }; if (!this.endShown) this.end(); } }
     this.map.jumpTo(cam);
-    const i = this.f * this.N; if (this.li == null || Math.abs(i - this.li) > .05) { this.li = i; this.map.getSource('yo')?.setData(this.pt(i)); this.map.setPaintProperty('r-hecho', 'line-gradient', this.grad(this.f, 1)); this.map.setPaintProperty('r-brillo', 'line-gradient', this.grad(this.f, .55)); this.readouts(this.f); this.profile(); }
-    const pulse = .25 + .12 * Math.sin(t / 260); this.map.setPaintProperty('yo-halo', 'circle-opacity', pulse);
+    const i = this.f * this.N, k0 = Math.min(this.N - 1, Math.floor(i)), fr = i - k0, a = this.P[k0], b = this.P[k0 + 1]; this.yo.setLngLat([lerp(a[1], b[1], fr), lerp(a[0], b[0], fr)]);
+    if (this.lf == null || (Math.abs(this.f - this.lf) > .0015 && t - (this.lt || 0) > 120) || (this.f !== this.lf && (this.f === 0 || this.f === 1))) { this.lf = this.f; this.lt = t; this.map.setPaintProperty('r-hecho', 'line-gradient', this.grad(this.f, 1)); this.map.setPaintProperty('r-brillo', 'line-gradient', this.grad(this.f, .55)); }
+    if (t - (this.ld || 0) > 120 || this.f === 1) { this.ld = t; this.readouts(this.f); this.profile(); }
     if (this.rec) this.paint();
   }
   /* Datos de abajo: lo recorrido, la altitud y la pendiente; con un entreno, además el tiempo, la potencia y la velocidad */
@@ -197,7 +197,8 @@ class Vuelo {
     const g = x.createLinearGradient(0, h * .62, 0, h); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(.45, 'rgba(0,0,0,.7)'); g.addColorStop(1, 'rgba(0,0,0,.85)'); x.fillStyle = g; x.fillRect(0, h * .62, w, h * .38);
     x.textBaseline = 'alphabetic'; x.shadowColor = 'rgba(0,0,0,.8)'; x.shadowBlur = 12 * s; x.fillStyle = '#fff'; x.font = `700 ${Math.round(Math.min(64 * s, w / 16))}px "Barlow Condensed",sans-serif`;
     if (!this.q('.vt').classList.contains('in') || this.done) { x.fillText(this.o.name, 26 * s, 70 * s); x.font = `500 ${Math.round(18 * s)}px Barlow,sans-serif`; x.fillText(this.o.sub || '', 26 * s, 100 * s); }
-    x.shadowBlur = 0; const pv = this.q('.vp'), pr = pv.getBoundingClientRect(), er = this.el.getBoundingClientRect();
+    x.shadowBlur = 0; { const er0 = this.el.getBoundingClientRect(); for (const e of this.el.querySelectorAll('.vflag,.vyo')) { const r = e.getBoundingClientRect(), cx = (r.left + r.width / 2 - er0.left) * s, cy = (r.top + r.height / 2 - er0.top) * s; x.beginPath(); x.arc(cx, cy, r.width / 2 * s, 0, 7); x.fillStyle = getComputedStyle(e).backgroundColor; x.fill(); x.lineWidth = 3 * s; x.strokeStyle = e.classList.contains('vyo') ? '#000' : '#fff'; x.stroke(); } }
+    const pv = this.q('.vp'), pr = pv.getBoundingClientRect(), er = this.el.getBoundingClientRect();
     x.drawImage(pv, (pr.left - er.left) * s, (pr.top - er.top) * s, pr.width * s, pr.height * s);
     const it = this.now?.it || []; let X = 26 * s; const Y = (pr.top - er.top) * s - 14 * s;
     for (const [a, b, u] of it) { x.font = `600 ${Math.round(13 * s)}px Barlow,sans-serif`; x.fillStyle = '#cfcfcf'; x.fillText(a, X, Y - 40 * s); x.font = `700 ${Math.round(40 * s)}px "Barlow Condensed",sans-serif`; x.fillStyle = '#fff'; x.fillText(b, X, Y); const bw = x.measureText(b).width; x.font = `700 ${Math.round(20 * s)}px "Barlow Condensed",sans-serif`; x.fillStyle = '#cfcfcf'; x.fillText(u, X + bw + 4 * s, Y); X += Math.max(bw + x.measureText(u).width + 40 * s, 110 * s); }

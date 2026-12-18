@@ -1,4 +1,8 @@
-# Novedades de Cota, versión 25
+# Novedades de Cota, versión 26
+
+- **Sobrevuelo más fluido.** Cada fotograma solo mueve la cámara y el punto del ciclista; la estela amarilla y los datos se actualizan unas 8 veces por segundo, que es lo que más trabajo le daba al mapa. El mapa se dibuja como mucho al doble de resolución (en móviles con pantalla muy densa, antes al triple), se piden menos fotos y menos relieve de detalle, la cámara va un poco menos inclinada y, si faltan fotos por cargar, frena poco a poco en vez de dar tirones.
+
+# Novedades de la versión 25
 
 - **La música de espera de la TV ya no se corta.** Antes se generaba nota a nota mientras sonaba, y el procesador de la TV no daba abasto. Ahora la TV la prepara una vez y la reproduce desde la memoria: a los 3 o 4 segundos empieza un bucle corto y, en unos 30 segundos, pasa sin corte al tema entero de 32 compases. Cada 3 vueltas prepara otro tema y lo encadena al terminar la vuelta.
 - Si se pierde un momento la conexión con la TV, la música sigue sonando.
