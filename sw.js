@@ -1,8 +1,8 @@
 /* Cota sin conexión: guarda la aplicación y las rutas para abrirla sin internet, y las fotos aéreas que ya has visto.
    Con conexión siempre se pide la versión nueva primero, así las actualizaciones llegan enseguida. */
 'use strict';
-const APP = 'cota-app-1', TILES = 'cota-teselas-1', MAXT = 400;
-const CORE = ['/', '/app.js', '/core.js', '/app.css', '/leaflet.js', '/leaflet.css', '/music.js', '/planes.js', '/vuelo.js', '/zonas.js', '/rutas-asturias.js', '/rutas-espana.js', '/ruta-ejemplo.js', '/mapa.js', '/manifest.webmanifest', '/manual',
+const APP = 'cota-app-2', TILES = 'cota-teselas-1', MAXT = 400;
+const CORE = ['/', '/app.js', '/core.js', '/app.css', '/leaflet.js', '/leaflet.css', '/music.js', '/planes.js', '/vuelo.js', '/spotify.js', '/zonas.js', '/rutas-asturias.js', '/rutas-espana.js', '/ruta-ejemplo.js', '/mapa.js', '/manifest.webmanifest', '/manual',
   '/fuentes/barlow-latin-400-normal.woff2', '/fuentes/barlow-latin-500-normal.woff2', '/fuentes/barlow-latin-600-normal.woff2', '/fuentes/barlow-condensed-latin-600-normal.woff2', '/fuentes/barlow-condensed-latin-700-normal.woff2', '/icono-192.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(APP).then(c => Promise.all(CORE.map(u => c.add(u).catch(() => {})))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n !== APP && n !== TILES).map(n => caches.delete(n)))).then(() => self.clients.claim())); });
@@ -16,7 +16,7 @@ self.addEventListener('fetch', e => {
     e.respondWith(caches.open(TILES).then(async c => { const hit = await c.match(r); if (hit) return hit; const res = await fetch(r); if (res.ok || res.type === 'opaque') { c.put(r, res.clone()).then(trim).catch(() => {}); } return res; }));
     return;
   }
-  if (/^\/(api|strava|tv)(\/|$)/.test(u.pathname) || u.pathname === '/sw.js') return; // datos y TV, siempre en directo
+  if (/^\/(api|strava|spotify|tv)(\/|$)/.test(u.pathname) || u.pathname === '/sw.js') return; // datos y TV, siempre en directo
   e.respondWith((async () => {
     const c = await caches.open(APP);
     try { const res = await Promise.race([fetch(r), new Promise((_, ko) => setTimeout(() => ko(new Error('lento')), 6000))]); if (res.ok && res.type === 'basic') c.put(u.pathname === '/' || r.mode === 'navigate' && u.pathname === '/' ? '/' : r, res.clone()).catch(() => {}); return res; }

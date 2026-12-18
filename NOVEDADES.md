@@ -1,4 +1,8 @@
-# Novedades de Cota, versión 26
+# Novedades de Cota, versión 27
+
+- **Spotify en las rutas.** Debajo del perfil hay un reproductor con tus listas de Spotify: eliges una y suena mientras pedaleas, con pausa, anterior, siguiente, aleatorio y volumen, y la carátula de la canción. En el ordenador suena en el propio Cota; en el móvil maneja el Spotify que tengas abierto. Al terminar la ruta la música baja y se pausa. Hace falta Spotify Premium y crear una vez tu aplicación gratis en developer.spotify.com (Cota te guía paso a paso). Se desconecta en Ajustes.
+
+# Novedades de la versión 26
 
 - **Sobrevuelo más fluido.** Cada fotograma solo mueve la cámara y el punto del ciclista; la estela amarilla y los datos se actualizan unas 8 veces por segundo, que es lo que más trabajo le daba al mapa. El mapa se dibuja como mucho al doble de resolución (en móviles con pantalla muy densa, antes al triple), se piden menos fotos y menos relieve de detalle, la cámara va un poco menos inclinada y, si faltan fotos por cargar, frena poco a poco en vez de dar tirones.
 

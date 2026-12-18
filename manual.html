@@ -16,7 +16,7 @@ a{color:var(--cap)}
 @media print{nav,.back{display:none}.wrap{display:block}body{background:#fff;color:#000}b,h3{color:#000}}
 </style></head><body><div class="wrap">
 <nav aria-label="Índice">
-<a href="#que">Qué es Cota</a><a href="#cuenta">Cuenta</a><a href="#aparatos">Dónde se usa</a><a href="#bici">La bici</a><a href="#pulso">El pulsómetro</a><a href="#strava">Strava</a><a href="#perfil">Tu perfil</a><a href="#rutas">Rutas</a><a href="#ficha">La ficha y el perfil</a><a href="#ranking">Ranking y puertos</a><a href="#vuelo">Sobrevuelo</a><a href="#grupo">Rodar en grupo</a><a href="#importar">Importar de Strava</a><a href="#crear">Crear rutas</a><a href="#pedalear">Durante la ruta</a><a href="#vistas">Mapa y satélite</a><a href="#potencia">Entrenar por potencia</a><a href="#pulsoent">Entrenar por pulso</a><a href="#plan">Tu plan</a><a href="#ftp">FTP automático</a><a href="#musica">Música</a><a href="#marchas">Marchas</a><a href="#tv">La TV</a><a href="#progreso">Progreso y entrenos</a><a href="#ajustes">Todos los ajustes</a><a href="#teclas">Teclas</a><a href="#sinred">Sin conexión</a><a href="#correo">Resumen semanal</a><a href="#problemas">Si algo falla</a>
+<a href="#que">Qué es Cota</a><a href="#cuenta">Cuenta</a><a href="#aparatos">Dónde se usa</a><a href="#bici">La bici</a><a href="#pulso">El pulsómetro</a><a href="#strava">Strava</a><a href="#perfil">Tu perfil</a><a href="#rutas">Rutas</a><a href="#ficha">La ficha y el perfil</a><a href="#ranking">Ranking y puertos</a><a href="#vuelo">Sobrevuelo</a><a href="#grupo">Rodar en grupo</a><a href="#importar">Importar de Strava</a><a href="#crear">Crear rutas</a><a href="#pedalear">Durante la ruta</a><a href="#vistas">Mapa y satélite</a><a href="#potencia">Entrenar por potencia</a><a href="#pulsoent">Entrenar por pulso</a><a href="#plan">Tu plan</a><a href="#ftp">FTP automático</a><a href="#musica">Música</a><a href="#spotify">Spotify</a><a href="#marchas">Marchas</a><a href="#tv">La TV</a><a href="#progreso">Progreso y entrenos</a><a href="#ajustes">Todos los ajustes</a><a href="#teclas">Teclas</a><a href="#sinred">Sin conexión</a><a href="#correo">Resumen semanal</a><a href="#problemas">Si algo falla</a>
 </nav>
 <main>
 <header><h1>Manual de Cota</h1><p>Cómo se usa Cota, paso a paso. Para empezar a pedalear basta con las tres primeras secciones; el resto se consulta cuando haga falta.</p><a class="back" href="/">Volver a Cota</a></header>
@@ -163,6 +163,14 @@ a{color:var(--cap)}
 <li><b>En pausa</b> suena apagada y a los 20 segundos calla.</li>
 <li><b>Música en la TV:</b> con esta opción en Ajustes, la música y los pitidos suenan en la TV vinculada y no en el aparato.</li></ul>
 
+<h2 id="spotify">Spotify</h2>
+<p>En las rutas, debajo del perfil, hay un reproductor para poner tus listas de Spotify mientras pedaleas. Hace falta <b>Spotify Premium</b>.</p>
+<ul><li><b>Conectar, una sola vez:</b> pulsa <b>Conectar Spotify</b> y sigue los pasos. Spotify pide crear tu propia aplicación gratis en developer.spotify.com, con la dirección de vuelta que te enseña Cota y marcando «Web API» y «Web Playback SDK». Pegas su Client ID en Cota y das permiso en la ventana de Spotify.</li>
+<li><b>En el ordenador</b> la música suena en el propio Cota. Eliges la lista en el desplegable y tienes reproducir, pausa, anterior, siguiente, aleatorio y volumen.</li>
+<li><b>En el móvil</b> Cota maneja el Spotify que tengas abierto: el del propio móvil, el del ordenador o un altavoz. Elige dónde suena en el segundo desplegable. Si no sale nada, abre Spotify y toca ese desplegable.</li>
+<li><b>Al terminar la ruta</b> la música baja poco a poco y se pausa. Cota recuerda la última lista y el volumen.</li>
+<li><b>Más personas en casa:</b> Spotify deja usar cada aplicación a 5 cuentas como mucho. Añade su correo en «User Management» de tu aplicación de Spotify.</li>
+<li><b>Desconectar:</b> en Ajustes, en la línea de Spotify.</li></ul>
 <h2 id="marchas">Marchas</h2>
 <p>Las manetas de la SB20 cambian de marcha en la propia bici, y Cota las muestra como la app de Stages: una línea por plato y por piñón, con la puesta en azul. En Ajustes eliges los <b>platos</b> y el <b>casete</b> (de serie 52/36 y 10-33 de 12 velocidades) para que coincidan con los de la app de Stages. Si la bici informa de un piñón que no está en tu desarrollo, Cota lo corrige y te avisa. En modo Dream Drive se ven 24 líneas, una por marcha.</p>
 
@@ -232,6 +240,8 @@ a{color:var(--cap)}
 <tr><td>La TV no se actualiza</td><td>Recarga la página en la TV una vez; a partir de ahí lo hace sola.</td></tr>
 <tr><td>No sale el botón Importar de Strava o da error de permiso</td><td>Desconecta Strava y vuelve a conectarlo, dejando marcados todos los permisos.</td></tr>
 <tr><td>El sobrevuelo no se ve</td><td>Necesita internet y un navegador con 3D. Actualiza Chrome, Edge o Safari.</td></tr>
+<tr><td>Spotify dice que hace falta Premium</td><td>El reproductor de Spotify para otras aplicaciones solo funciona con Premium, también en la cuenta que creó la aplicación.</td></tr>
+<tr><td>Spotify no conecta</td><td>Revisa que el Client ID sea el de tu aplicación y que la dirección de vuelta esté escrita igual en developer.spotify.com. Si la ventana no se abre, permite las ventanas emergentes de Cota.</td></tr>
 <tr><td>La TV no suena</td><td>Pulsa OK en el mando y comprueba «Música en la TV» o «Música de espera».</td></tr>
 </table>
 <p style="color:var(--soft);margin-top:48px">Mapas © colaboradores de OpenStreetMap,. Foto aérea PNOA © Instituto Geográfico Nacional de España.</p>

@@ -15,20 +15,21 @@ let BASE = null; if (process.env.COTA_URL && !CASA) { try { BASE = new URL(proce
 const WEB = !!BASE, MULTI = WEB || CASA, HOST = process.env.COTA_HOST || (MULTI ? '0.0.0.0' : '127.0.0.1'), SEC = WEB && BASE.protocol === 'https:' ? '; Secure' : '';
 const INVITE = process.env.COTA_INVITACION || '', QUOTA = (Number(process.env.COTA_LIMITE_MB) || 500) * 1e6;
 const STRAVA = process.env.STRAVA_BASE || 'https://www.strava.com';
+const SPOT_ACC = process.env.SPOTIFY_ACCOUNTS || 'https://accounts.spotify.com', SPOT_API = process.env.SPOTIFY_API || 'https://api.spotify.com';
 const DIR = process.env.COTA_DATA || path.join(__dirname, 'datos'), DATA = path.join(DIR, 'usuarios.json');
 const OLD = path.join(process.env.COTA_DATA || __dirname, 'strava.json'); // versión anterior, sin cuentas
 const FILES = { '/': ['index.html', 'text/html; charset=utf-8'], '/core.js': ['core.js', 'text/javascript; charset=utf-8'], '/ruta-ejemplo.js': ['ruta-ejemplo.js', 'text/javascript; charset=utf-8'],
   '/leaflet.js': ['leaflet/leaflet.js', 'text/javascript; charset=utf-8'], '/leaflet.css': ['leaflet/leaflet.css', 'text/css; charset=utf-8'] };
 FILES['/manual'] = ['manual.html', 'text/html; charset=utf-8']; FILES['/vuelo'] = ['vuelo.html', 'text/html; charset=utf-8'];
 for (const f of ['maplibre-gl.js', 'maplibre-gl.css']) FILES['/maplibre/' + f] = ['maplibre/' + f, f.endsWith('js') ? 'text/javascript; charset=utf-8' : 'text/css; charset=utf-8'];
-for (const f of ['app.js', 'music.js', 'app.css', 'rutas-asturias.js', 'zonas.js', 'mapa.js', 'planes.js', 'vuelo.js', 'sw.js']) FILES['/' + f] = [f, (f.endsWith('js') ? 'text/javascript' : 'text/css') + '; charset=utf-8'];
+for (const f of ['app.js', 'music.js', 'app.css', 'rutas-asturias.js', 'zonas.js', 'mapa.js', 'planes.js', 'vuelo.js', 'spotify.js', 'sw.js']) FILES['/' + f] = [f, (f.endsWith('js') ? 'text/javascript' : 'text/css') + '; charset=utf-8'];
 for (const f of ['barlow-latin-400-normal', 'barlow-latin-500-normal', 'barlow-latin-600-normal', 'barlow-condensed-latin-600-normal', 'barlow-condensed-latin-700-normal']) FILES[`/fuentes/${f}.woff2`] = [`fuentes/${f}.woff2`, 'font/woff2'];
 for (const f of ['icono-180.png', 'icono-192.png', 'icono-512.png']) FILES['/' + f] = ['iconos/' + f, 'image/png'];
 FILES['/manifest.webmanifest'] = ['manifest.webmanifest', 'application/manifest+json; charset=utf-8'];
 const STORES = ['routes', 'rides', 'plans'];
 let CATALOGO = null; // se crea al arrancar, más abajo
 const TRAZA = process.env.COTA_TRAZADO || 'https://valhalla1.openstreetmap.de/route?json=', LUGAR = process.env.COTA_LUGARES || 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=es&q=';
-const VERSION = '26';
+const VERSION = '27';
 const states = new Map(), DAY = 864e5;
 class Fail extends Error { constructor(code, msg) { super(msg); this.code = code; } }
 /* Límite de intentos por ventana de tiempo. Detrás de un proxy, la dirección real es la última de X-Forwarded-For. */
@@ -65,7 +66,7 @@ function open(user) {
   D.sessions[sha(t)] = { user: user.id, exp: Date.now() + 90 * DAY }; save();
   return { 'set-cookie': `cota=${t}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${90 * 86400}${SEC}` };
 }
-const pub = u => ({ id: u.id, email: u.email, name: alias(u), color: colorOf(u), first: D.users[0] === u, settings: u.settings || {}, strava: { configured: !!(u.strava?.clientId && u.strava?.clientSecret), connected: !!u.strava?.refresh, athlete: u.strava?.athlete || '', clientId: u.strava?.clientId || '', read: /read_all|activity:read/.test(u.strava?.scope || '') } });
+const pub = u => ({ id: u.id, email: u.email, name: alias(u), color: colorOf(u), first: D.users[0] === u, settings: u.settings || {}, strava: { configured: !!(u.strava?.clientId && u.strava?.clientSecret), connected: !!u.strava?.refresh, athlete: u.strava?.athlete || '', clientId: u.strava?.clientId || '', read: /read_all|activity:read/.test(u.strava?.scope || '') }, spotify: { clientId: u.spotify?.clientId || '', connected: !!u.spotify?.refresh, name: u.spotify?.name || '' } });
 
 /* ---------- Strava, con las claves de cada usuario ---------- */
 async function token(u, params) {
@@ -438,6 +439,52 @@ Object.assign(PRIVATE, {
   async 'POST /api/resumen/prueba'(u, req, res) { if (!mail.ready()) throw new Fail(503, 'El servidor no tiene el correo configurado.'); hit('resumen ' + u.id, 5, 36e5); try { const w = await sendWeekly(u, madrid().ymd); send(res, 200, { ok: true, n: w.n }); } catch (e) { console.error('Resumen: ' + e.message); throw new Fail(502, 'No se ha podido enviar el correo.'); } }
 });
 
+/* ---------- Spotify: cada usuario con su propia aplicación de Spotify (Client ID), sin secreto, con PKCE ----------
+   El servidor guarda el refresh token y le da al navegador un token de acceso corto para el reproductor web. */
+const SPOT_SCOPE = 'streaming user-read-email user-read-private user-read-playback-state user-modify-playback-state user-read-currently-playing playlist-read-private playlist-read-collaborative';
+const b64u = b => b.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const spotBack = (req) => (WEB ? BASE.origin : 'http://' + req.headers.host) + '/spotify/callback';
+async function spotToken(u, params) {
+  const r = await fetch(SPOT_ACC + '/api/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: u.spotify.clientId, ...params }) }).catch(() => { throw new Fail(502, 'No hay conexión con Spotify. Comprueba internet y vuelve a intentarlo.'); });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.access_token) { const e = new Fail(r.status === 400 || r.status === 401 ? 401 : 502, j.error === 'invalid_grant' ? 'Spotify ha caducado el permiso. Vuelve a conectar tu cuenta.' : `Spotify ha respondido con el error ${j.error_description || j.error || r.status}.`); e.grant = j.error === 'invalid_grant'; throw e; }
+  Object.assign(u.spotify, { access: j.access_token, expires: Date.now() + (j.expires_in || 3600) * 1000 }); if (j.refresh_token) u.spotify.refresh = j.refresh_token; save(); return u.spotify;
+}
+const spotLock = new Map();
+async function spotFresh(u) {
+  if (!u.spotify?.refresh) throw new Fail(401, 'Primero conecta tu cuenta de Spotify.');
+  if (u.spotify.access && u.spotify.expires - 120e3 > Date.now()) return u.spotify;
+  if (!spotLock.has(u.id)) spotLock.set(u.id, spotToken(u, { grant_type: 'refresh_token', refresh_token: u.spotify.refresh }).catch(e => { if (e.grant) { u.spotify = { clientId: u.spotify.clientId }; save(); } throw e; }).finally(() => spotLock.delete(u.id)));
+  return spotLock.get(u.id);
+}
+const spotPage = (res, ok, t) => { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); res.end(`<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Spotify y Cota</title><body style="background:#000;color:#fff;font:18px/1.4 system-ui,sans-serif;display:grid;place-items:center;min-height:90vh;text-align:center;padding:20px"><div><p>${t}</p><p><a href="/" style="color:#ffd60a">Volver a Cota</a></p></div><script>try{if(window.opener&&window.opener!==window){window.opener.postMessage({cotaSpotify:${ok ? 1 : 0}},location.origin);setTimeout(function(){window.close()},${ok ? 300 : 2500})}}catch(e){}</script>`); };
+Object.assign(PRIVATE, {
+  async 'POST /api/spotify/config'(u, req, res) {
+    const { clientId } = await json(req); const id = String(clientId || '').trim();
+    if (!/^[0-9a-f]{32}$/i.test(id)) throw new Fail(400, 'El Client ID de Spotify son 32 letras y números. Cópialo de developer.spotify.com/dashboard, en la página de tu aplicación.');
+    if (u.spotify?.clientId !== id) u.spotify = { clientId: id }; save(); send(res, 200, { ok: true });
+  },
+  async 'POST /api/spotify/disconnect'(u, req, res) { u.spotify = { clientId: u.spotify?.clientId || '' }; save(); send(res, 200, { ok: true }); },
+  async 'GET /api/spotify/token'(u, req, res) { hit('spot ' + u.id, 120, 6e4); const s = await spotFresh(u); send(res, 200, { access: s.access, expires: s.expires, name: s.name || '' }); },
+  'GET /spotify/login'(u, req, res, q) {
+    if (!u.spotify?.clientId) return redirect(res, '/');
+    const v = b64u(crypto.randomBytes(48)), state = crypto.randomBytes(16).toString('hex'); states.set(state, { t: Date.now(), user: u.id, v, back: spotBack(req), pop: q.get('pop') === '1' });
+    redirect(res, SPOT_ACC + '/authorize?' + new URLSearchParams({ client_id: u.spotify.clientId, response_type: 'code', redirect_uri: spotBack(req), code_challenge_method: 'S256', code_challenge: b64u(crypto.createHash('sha256').update(v).digest()), scope: SPOT_SCOPE, state }));
+  },
+  async 'GET /spotify/callback'(u, req, res, q) {
+    const s = states.get(q.get('state')); states.delete(q.get('state'));
+    const out = (ok, code, t) => s?.pop ? spotPage(res, ok, t) : redirect(res, '/?spotify=' + code);
+    if (!s || s.user !== u.id || !s.v || Date.now() - s.t > 6e5) return out(false, 'caducado', 'El permiso ha caducado. Vuelve a pulsar «Conectar Spotify» en Cota.');
+    if (!q.get('code')) return out(false, 'cancelado', 'No se ha conectado Spotify.');
+    try {
+      await spotToken(u, { grant_type: 'authorization_code', code: q.get('code'), redirect_uri: s.back, code_verifier: s.v });
+      const me = await fetch(SPOT_API + '/v1/me', { headers: { authorization: 'Bearer ' + u.spotify.access } }).then(r => r.ok ? r.json() : {}).catch(() => ({}));
+      u.spotify.name = String(me.display_name || me.id || '').slice(0, 60); save();
+    } catch (e) { console.error('Spotify:', e.message); return out(false, 'error', 'Spotify no ha dado permiso. Revisa el Client ID y la dirección de vuelta en tu aplicación de Spotify.'); }
+    out(true, 'ok', 'Spotify conectado. Ya puedes cerrar esta ventana.');
+  },
+});
+
 /* Archivos de la aplicación, comprimidos y con ETag para que el móvil no los descargue cada vez. */
 const kept = new Map();
 function file(req, res, f, type) {
@@ -461,7 +508,7 @@ const server = http.createServer(async (req, res) => {
     const m = /^\/api\/data\/(routes|rides|plans)\/([\w-]{1,40})$/.exec(url.pathname);
     if (m) { const u = userOf(req); if (!u) throw new Fail(401, 'Inicia sesión.'); return await data(u, req, res, m[1], m[2]); }
     if (!Object.hasOwn(PRIVATE, key)) throw new Fail(404, 'No encontrado.');
-    const u = userOf(req); if (!u) { if (key.startsWith('GET /strava')) return redirect(res, '/'); throw new Fail(401, 'Inicia sesión.'); }
+    const u = userOf(req); if (!u) { if (key.startsWith('GET /strava') || key.startsWith('GET /spotify')) return redirect(res, '/'); throw new Fail(401, 'Inicia sesión.'); }
     await PRIVATE[key](u, req, res, url.searchParams);
   } catch (e) {
     if (!(e instanceof Fail)) console.error(e);

@@ -19,6 +19,9 @@
 <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
 <symbol id="i-tv" viewBox="0 0 24 24"><rect x="2.500" y="4.500" width="19" height="12.500" rx="1.500"/><path d="M8 20.500h8"/></symbol>
 <symbol id="i-mus" viewBox="0 0 24 24"><circle cx="7" cy="18" r="3"/><circle cx="17.500" cy="15.500" r="3"/><path d="M10 18V5.500L20.500 3v12.500"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-next" viewBox="0 0 24 24"><path d="M6 5.500v13l9-6.500z" fill="currentColor"/><path d="M18 5.500v13"/></symbol><symbol id="i-prev" viewBox="0 0 24 24"><path d="M18 5.500v13l-9-6.500z" fill="currentColor"/><path d="M6 5.500v13"/></symbol>
+<symbol id="i-shuf" viewBox="0 0 24 24"><path d="M3 7h3.500c5 0 6 10 11 10H21M3 17h3.500c1.800 0 3-1.300 4-3M14 9.300c.9-1.300 2-2.300 3.500-2.300H21M18 4l3 3-3 3M18 14l3 3-3 3"/></symbol>
 <symbol id="i-l" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol><symbol id="i-r" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
 </defs></svg>
 
@@ -100,6 +103,12 @@
   <canvas class="r" id="ahead" role="img" aria-label="Perfil de los próximos 2 kilómetros"></canvas>
   <canvas class="r" id="full" role="img" aria-label="Perfil completo"></canvas>
   <div id="ctl">
+    <div id="spot" class="r" role="group" aria-label="Spotify" hidden>
+      <img id="spArt" alt="" width="48" height="48" hidden><div id="spTx"><b id="spT">Spotify</b><small id="spA" aria-live="polite"></small></div>
+      <div class="row" id="spCtl" hidden><button id="spPrev" class="ib" aria-label="Canción anterior"><svg class="i" aria-hidden="true"><use href="#i-prev"/></svg></button><button id="spPlay" class="ib" aria-label="Reproducir Spotify"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg></button><button id="spNext" class="ib" aria-label="Siguiente canción"><svg class="i" aria-hidden="true"><use href="#i-next"/></svg></button><button id="spShuf" class="ib" aria-pressed="false" aria-label="Orden aleatorio" title="Orden aleatorio"><svg class="i" aria-hidden="true"><use href="#i-shuf"/></svg></button><input type="range" id="spVol" min="0" max="100" step="5" aria-label="Volumen de Spotify"></div>
+      <select id="spPl" aria-label="Lista de Spotify" hidden></select><select id="spDev" aria-label="Dónde suena Spotify" hidden></select>
+      <button id="spGo">Conectar Spotify</button>
+    </div>
     <div class="row p" id="adj"><span id="adjL"></span><button data-n="-5">−5 %</button><button data-n="-1">−1 %</button><output id="adjO"></output><button data-n="1">+1 %</button><button data-n="5">+5 %</button><button id="bSkip">Saltar bloque</button></div>
     <div class="row p" id="mus"><button id="bMus" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-mus"/></svg>Música</button><input type="range" id="musV" min="0" max="100" step="5" aria-label="Volumen de la música"><select id="musG" aria-label="Estilo de música" style="width:auto"></select></div>
     <button class="r quiet" id="bGrp">Rodar en grupo</button>
@@ -147,6 +156,7 @@
     <label class="row" style="flex-wrap:nowrap"><input type="checkbox" id="cRiv"><span>Ver a tu rival y al grupo en el perfil</span></label>
     <small>También puedes tocar el perfil pequeño durante la ruta para cambiar el tramo.</small></fieldset>
   <label id="gBox">Clave de Google Maps<small>Para ver el satélite de Google. Sin clave se usa la foto aérea del IGN, que solo cubre España. <a href="https://console.cloud.google.com/google/maps-apis/credentials" target="_blank" rel="noopener">Crear una clave</a>: activa «Maps JavaScript API» y la facturación, y limita la clave a <b class="origin">http://localhost:8020/*</b>.</small><input id="cGkey" autocomplete="off" spellcheck="false"></label>
+  <div class="row" id="spSetR" style="flex-wrap:nowrap;justify-content:space-between" hidden><span>Spotify<small id="spSetT" style="display:block"></small></span><button type="button" id="spSetB">Conectar</button></div>
   <label class="row" id="autoL" style="flex-wrap:nowrap"><input type="checkbox" id="cAuto"><span>Subir a Strava al terminar<small>Sin preguntar, con el nombre de la ruta o del entreno.</small></span></label>
   <div class="row"><button class="main" value="ok">Guardar ajustes</button><button value="" formnovalidate>Cancelar</button><button type="button" class="quiet" id="bLog">Copiar registro Bluetooth</button></div>
 </form></dialog>
@@ -214,6 +224,23 @@
   <p id="eStrava" class="err" hidden></p>
   <div class="row"><button class="main">Guardar y autorizar</button><button type="button" onclick="this.closest('dialog').close()">Cancelar</button></div>
 </form></dialog>
+<dialog id="dSpot"><form id="fSpot" class="stack">
+  <h2>Conectar con Spotify</h2>
+  <p>Para poner tus listas, Spotify pide que crees tu propia aplicación. Es gratis y se hace una vez. Hace falta <b>Spotify Premium</b>.</p>
+  <ol style="margin:0;padding-left:22px;display:grid;gap:9px">
+    <li>Abre <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">developer.spotify.com/dashboard</a> y entra con tu cuenta de Spotify.</li>
+    <li>Pulsa «Create app». De nombre pon Cota y de descripción lo que quieras.</li>
+    <li>En «Redirect URIs» pega esta dirección y pulsa «Add»:<br><b id="spBack" style="user-select:all;overflow-wrap:anywhere"></b> <button type="button" class="quiet" id="spCopy" style="min-height:36px;padding:4px 12px">Copiar</button></li>
+    <li>En «Which API/SDKs are you planning to use?» marca <b>Web API</b> y <b>Web Playback SDK</b>. Acepta las condiciones y pulsa «Save».</li>
+    <li>Copia el <b>Client ID</b> de tu aplicación y pégalo aquí. No hace falta el Client Secret.</li>
+  </ol>
+  <p class="soft" id="spLocal" hidden>Spotify no acepta «localhost»: abre Cota desde <b>http://127.0.0.1</b> con el mismo puerto antes de conectar.</p>
+  <p class="soft">Si alguien más de casa usa Cota con su Spotify, añade su correo en «User Management» de tu aplicación (hasta 5 personas).</p>
+  <label>Client ID<input id="spId" autocomplete="off" spellcheck="false" maxlength="40" required></label>
+  <p id="spErr" class="err" hidden></p>
+  <p id="spOut" hidden><span id="spOutT"></span> <button type="button" class="quiet" id="spOutB">Desconectar</button></p>
+  <div class="row"><button class="main">Guardar y conectar</button><button type="button" onclick="this.closest('dialog').close()">Cancelar</button></div>
+</form></dialog>
 <dialog id="dPerfil"><form method="dialog" class="stack">
   <div class="row" style="flex-wrap:nowrap;gap:16px"><span id="pfAv" class="av" aria-hidden="true"></span><div><h2 style="margin:0">Tu perfil</h2><p class="soft" id="pfMail" style="margin:0"></p></div></div>
   <div class="row" style="flex-wrap:nowrap;align-items:end"><label style="flex:1">Nombre en los rankings y en los grupos<input id="pfName" maxlength="30" autocomplete="nickname"></label><label style="width:7.5em">Color<input id="pfCol" type="color" style="padding:4px"></label></div>
@@ -269,6 +296,7 @@
 <script src="planes.js"></script>
 <script src="vuelo.js"></script>
 <script src="app.js"></script>
+<script src="spotify.js"></script>
 <script src="mapa.js"></script>
 </body>
 </html>

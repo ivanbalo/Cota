@@ -186,3 +186,12 @@ fieldset{border:1px solid #333;border-radius:8px;padding:12px 14px;display:grid;
 #dCard>.selI{padding:10px 30px 0;margin:0}
 @media (max-width:700px){#dCard>.selI{padding:10px 18px 0}}
 #climb strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:clamp(20px,1.75vw,40px)}
+
+/* Spotify, debajo del perfil de la ruta */
+#spot{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;background:var(--s1);border-radius:8px;padding:8px 12px;min-height:64px;border-left:4px solid var(--s3)}#spot.on{border-left-color:var(--cap)}
+#spArt{width:48px;height:48px;border-radius:4px;object-fit:cover;flex:none}#spTx{flex:1 1 180px;min-width:0;display:grid}#spTx b,#spTx small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#spTx b{font-size:18px}#spTx small{font-size:15px}
+#spCtl{gap:4px;flex-wrap:nowrap}#spot .ib{width:46px;min-height:46px;padding:0;border-radius:50%;background:none}#spot .ib:hover{background:var(--s3)}#spPlay{background:var(--ink)!important;color:#000}#spShuf.lit{color:var(--cap)}#spVol{width:110px;margin:0 0 0 8px}
+#spPl,#spDev{width:auto;max-width:260px;margin:0}
+@media(orientation:portrait) and (max-width:600px){#spot{padding:8px 10px}#spCtl{flex:1 1 100%;justify-content:space-between}#spVol{flex:1;width:auto}#spPl,#spDev{flex:1 1 100%;max-width:none}}
+@media(max-height:560px) and (orientation:landscape){#spot{flex-wrap:nowrap;min-height:0;padding:3px 8px;gap:8px}#spArt{width:34px;height:34px}#spTx{flex:1 1 90px}#spTx b{font-size:15px}#spA{display:none}#spot .ib{width:38px;min-height:38px}#spVol,#spShuf{display:none}#spot select{max-width:150px;min-height:38px;padding:4px 8px;font-size:15px}#spGo{min-height:38px;padding:4px 12px}}
+.tv #spot select,.tv #spGo{display:none}
