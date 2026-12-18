@@ -1,4 +1,9 @@
-# Novedades de Cota, versión 27
+# Novedades de Cota, versión 28
+
+- **Spotify con un clic.** La aplicación de Spotify se pone una vez para todo el servidor; después cada persona solo pulsa «Iniciar sesión con Spotify».
+- **Si Spotify falla, se arregla desde Cota.** Si la aplicación de Spotify se borra o el Client ID no vale, Cota se desconecta solo, explica qué ha pasado y deja poner otro Client ID. Antes de guardar comprueba con Spotify que el Client ID existe. Nuevo botón «Cuenta» junto al reproductor, y en Ajustes se puede cambiar de cuenta de Spotify o desconectar.
+
+# Novedades de la versión 27
 
 - **Spotify en las rutas.** Debajo del perfil hay un reproductor con tus listas de Spotify: eliges una y suena mientras pedaleas, con pausa, anterior, siguiente, aleatorio y volumen, y la carátula de la canción. En el ordenador suena en el propio Cota; en el móvil maneja el Spotify que tengas abierto. Al terminar la ruta la música baja y se pausa. Hace falta Spotify Premium y crear una vez tu aplicación gratis en developer.spotify.com (Cota te guía paso a paso). Se desconecta en Ajustes.
 

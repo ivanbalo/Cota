@@ -20,7 +20,7 @@
   }
   async function token(force) {
     if (!force && S.tok && S.exp - 60e3 > Date.now()) return S.tok;
-    const r = await fetch('/api/spotify/token'), j = await r.json().catch(() => ({}));
+    const r = await fetch('/api/spotify/token' + (force ? '?force=1' : '')), j = await r.json().catch(() => ({}));
     if (!r.ok) { if (r.status === 401 && S.st) { S.st.connected = false; stopAll(); } throw new Error(j.error || 'No se ha podido hablar con Spotify.'); }
     S.tok = j.access; S.exp = j.expires; return S.tok;
   }
@@ -45,11 +45,12 @@
   const ICON = { play: 'i-play', pause: 'i-pause' };
   function setUi() {
     const bar = $('spot'); if (!bar) return; const st = S.st; bar.hidden = !st;
-    const setT = $('spSetT'), setB = $('spSetB'); if (setT) { $('spSetR').hidden = !st; if (st) { setT.textContent = st.connected ? `Conectado${st.name ? ' como ' + st.name : ''}. Tus listas, debajo del perfil de las rutas.` : 'Pon tus listas de Spotify mientras haces una ruta.'; setB.textContent = st.connected ? 'Desconectar' : 'Conectar'; } }
+    const setT = $('spSetT'), setB = $('spSetB'); if (setT) { $('spSetR').hidden = !st; if (st) { setT.textContent = st.connected ? `Conectado${st.name ? ' como ' + st.name : ''}. Tus listas, debajo del perfil de las rutas.` : 'Pon tus listas de Spotify mientras haces una ruta.'; setB.textContent = st.connected ? 'Opciones' : st.clientId ? 'Iniciar sesión' : 'Conectar'; } }
     if (!st) return;
     const ready = st.connected && !!S.mode, t = S.track;
     $('spGo').hidden = st.connected && !S.err.startsWith('!');
-    $('spGo').textContent = st.connected ? 'Volver a conectar' : 'Conectar Spotify';
+    $('spGo').textContent = st.connected ? 'Volver a iniciar sesión' : st.clientId ? 'Iniciar sesión con Spotify' : 'Conectar Spotify';
+    $('spOpt').hidden = !(st.clientId && (!st.connected || S.err));
     $('spCtl').hidden = $('spPl').hidden = !ready; $('spDev').hidden = !(ready && S.mode === 'connect');
     const art = t?.album?.images?.slice().sort((a, b) => a.width - b.width).find(i => i.width >= 60) || t?.album?.images?.[0];
     $('spArt').hidden = !art; if (art && $('spArt').src !== art.url) $('spArt').src = art.url;
@@ -91,7 +92,7 @@
       p.addListener('ready', ({ device_id }) => { S.own = S.dev = device_id; S.mode = 'sdk'; S.player = p; if (!done) { done = true; clearTimeout(t); ok(); } setUi(); });
       p.addListener('not_ready', () => { S.note = 'Reconectando con Spotify'; setUi(); });
       p.addListener('initialization_error', () => fail(new Error('init')));
-      p.addListener('authentication_error', ({ message }) => { const e = new Error('!Spotify no acepta el permiso. Vuelve a conectar tu cuenta.'); e.auth = true; if (done) { S.err = e.message; setUi(); } else fail(e); console.warn('Spotify:', message); });
+      p.addListener('authentication_error', ({ message }) => { const e = new Error('!Spotify no acepta el permiso. Vuelve a conectar tu cuenta.'); e.auth = true; if (done) { S.err = e.message; setUi(); } else fail(e); console.warn('Spotify:', message); if (done) token(true).catch(() => setUi()); });
       p.addListener('account_error', () => { const e = new Error('Para que suene en Cota hace falta Spotify Premium.'); e.fatal = true; if (done) { S.err = e.message; setUi(); } else fail(e); });
       p.addListener('playback_error', ({ message }) => { console.warn('Spotify:', message); toast('Spotify no ha podido poner esa canción.'); });
       p.addListener('autoplay_failed', () => { S.playing = false; S.note = 'Pulsa reproducir para que empiece.'; setUi(); });
@@ -178,16 +179,36 @@
   /* ---------- Conectar la cuenta ---------- */
   const back = () => location.origin.replace('//localhost', '//127.0.0.1') + '/spotify/callback';
   const riding = () => { const r = app().ride?.(); return !!(r && (r.state === 'riding' || r.samples?.length)); };
+  let watch = 0;
   function login(w) {
     w = w || window.open('/spotify/login?pop=1', 'cotaspot', 'width=520,height=760');
-    if (w) { try { w.location.href = '/spotify/login?pop=1'; } catch {} return; }
-    if (riding()) return toast('Tu navegador ha bloqueado la ventana de Spotify. Permite las ventanas emergentes de Cota y vuelve a pulsar «Conectar Spotify».');
-    location.href = '/spotify/login';
+    if (!w) { if (riding()) return toast('Tu navegador ha bloqueado la ventana de Spotify. Permite las ventanas emergentes de Cota y vuelve a probar.'); location.href = '/spotify/login'; return; }
+    try { if (w.location.href === 'about:blank') w.location.href = '/spotify/login?pop=1'; } catch {}
+    S.waitPop = { w, done: false }; clearInterval(watch);
+    watch = setInterval(async () => {
+      const p = S.waitPop; if (!p || !p.w.closed) return; clearInterval(watch); S.waitPop = null; if (p.done) return;
+      await status(); if (!S.st?.connected) dialog(true); // se cerró sin terminar: casi siempre un Client ID que ya no existe o la dirección de vuelta
+    }, 500);
   }
-  function dialog() {
-    const st = S.st || {}; $('spId').value = st.clientId || ''; $('spErr').hidden = true; $('spBack').textContent = back();
-    $('spLocal').hidden = location.hostname !== 'localhost'; $('spOut').hidden = !st.connected; $('spOutT').textContent = st.connected ? `Conectado${st.name ? ' como ' + st.name : ''}.` : '';
-    $('dSpot').showModal();
+  function helpText() {
+    const st = S.st || {};
+    if (st.app && !st.admin) return 'Spotify no ha terminado de conectar. Si su ventana decía que tu cuenta no está registrada, pide a quien gestiona Cota que te añada en «User Management» de la aplicación de Spotify (hasta 5 personas). Si decía «Invalid client», es la aplicación de Spotify del servidor la que hay que revisar.';
+    return `Spotify no ha terminado de conectar. Si su ventana decía «INVALID_CLIENT: Invalid client», esa aplicación ya no existe (por ejemplo, si la borraste): pon aquí el Client ID de la nueva. Si decía «Invalid redirect URI», añade en tu aplicación de Spotify la dirección ${back()}.`;
+  }
+  function dialog(help) {
+    const st = S.st || {}, canEdit = !st.app || st.admin;
+    $('spState').textContent = st.connected ? `Conectado${st.name ? ' como ' + st.name : ''}.` : st.clientId ? 'Inicia sesión con tu cuenta de Spotify para poner tus listas en las rutas. Hace falta Spotify Premium.' : 'Para poner tus listas, Spotify pide una aplicación registrada. Se crea gratis y una sola vez.';
+    $('spHelp').hidden = !help; $('spHelp').textContent = help ? helpText() : '';
+    $('spLogin').hidden = !st.clientId; $('spLogin').textContent = st.connected ? 'Iniciar sesión con otra cuenta' : 'Iniciar sesión con Spotify'; $('spOutB').hidden = !st.connected;
+    $('spAppL').hidden = !st.clientId; $('spAppL').textContent = st.app ? `Aplicación de Spotify de este servidor, termina en …${st.appEnd}.` + (st.admin ? ' La usan todas las cuentas: los demás solo inician sesión.' : '') : st.clientId ? `Tu aplicación de Spotify, termina en …${st.clientId.slice(-4)}.` : '';
+    $('spChange').hidden = !st.clientId || !canEdit;
+    showForm(!st.clientId || (help && canEdit));
+    $('dSpot').open || $('dSpot').showModal();
+  }
+  function showForm(on) {
+    const st = S.st || {}; $('fSpot').hidden = !on; $('spChange').hidden = on || $('spChange').hidden; $('spLogin').classList.toggle('main', !on);
+    if (!on) return; $('spId').value = ''; $('spErr').hidden = true; $('spForce').hidden = true; $('spBack').textContent = back();
+    $('spLocal').hidden = location.hostname !== 'localhost'; $('spAllL').hidden = !st.admin; $('spAll').checked = !!st.admin;
   }
   function connectClick() {
     if (!S.st) return;
@@ -198,7 +219,13 @@
   async function disconnect() {
     stopAll(); await fetch('/api/spotify/disconnect', { method: 'POST' }).catch(() => {}); await status(); toast('Spotify desconectado.');
   }
-  async function afterLogin(ok) { await status(); if (ok && S.st?.connected) { toast(`Spotify conectado${S.st.name ? ' como ' + S.st.name : ''}.`); if (S.open) start(); } }
+  async function afterLogin(ok) { if (S.waitPop) S.waitPop.done = true; await status(); if (ok && S.st?.connected) { $('dSpot').open && $('dSpot').close(); toast(`Spotify conectado${S.st.name ? ' como ' + S.st.name : ''}.`); if (S.open) start(); } else if (!ok) dialog(true); }
+  async function saveId(force) {
+    const w = window.open('about:blank', 'cotaspot', 'width=520,height=760'), all = !$('spAllL').hidden && $('spAll').checked;
+    const r = await fetch('/api/spotify/config', { method: 'POST', body: JSON.stringify({ clientId: $('spId').value.trim(), all, force }) }).catch(() => null), j = r ? await r.json().catch(() => ({})) : { error: 'No hay conexión con Cota.' };
+    if (!r?.ok || !j.ok) { w?.close(); $('spErr').textContent = j.error || 'No se ha podido guardar.'; $('spErr').hidden = false; $('spForce').hidden = j.check !== 'no'; return; }
+    stopAll(); S.err = ''; $('dSpot').close(); await status(); login(w);
+  }
 
   /* ---------- Lo que usa la aplicación ---------- */
   async function open() { S.open = true; if (!S.st) await status(); else setUi(); if (S.st?.connected) { start(); if (S.mode === 'connect') { devices().catch(() => {}); readState().catch(() => {}); } } }
@@ -221,19 +248,18 @@
       const v = e.target.value; if (v === '?') { e.target.value = S.dev; return guard(devices); }
       S.dev = v; keep(); if (S.playing || S.track) await guard(() => api('/me/player', { method: 'PUT', body: { device_ids: [v], play: S.playing } })); setUi();
     };
-    $('spSetB').onclick = () => { if (!S.st) return; if (S.st.connected) disconnect(); else connectClick(); };
-    $('fSpot').onsubmit = async e => {
-      e.preventDefault(); const w = window.open('about:blank', 'cotaspot', 'width=520,height=760');
-      const r = await fetch('/api/spotify/config', { method: 'POST', body: JSON.stringify({ clientId: $('spId').value.trim() }) }).catch(() => null), j = r ? await r.json().catch(() => ({})) : { error: 'No hay conexión con Cota.' };
-      if (!r?.ok) { w?.close(); $('spErr').textContent = j.error; $('spErr').hidden = false; return; }
-      $('dSpot').close(); await status(); login(w);
-    };
+    $('spSetB').onclick = () => { if (S.st) dialog(); };
+    $('spOpt').onclick = () => dialog(!!S.err);
+    $('fSpot').onsubmit = e => { e.preventDefault(); saveId(false); };
+    $('spForce').onclick = () => saveId(true);
+    $('spLogin').onclick = () => { stopAll(); S.err = ''; $('dSpot').close(); login(); };
+    $('spChange').onclick = () => showForm(true);
     $('spOutB').onclick = async () => { $('dSpot').close(); await disconnect(); };
     $('spCopy').onclick = () => navigator.clipboard?.writeText(back()).then(() => toast('Dirección copiada.')).catch(() => {});
     addEventListener('message', e => { if (e.origin === location.origin && e.data && 'cotaSpotify' in e.data) afterLogin(!!e.data.cotaSpotify); });
     addEventListener('focus', () => { if (S.st && !S.st.connected && S.st.clientId) status().then(() => { if (S.st?.connected && S.open) start(); }); });
     const q = new URLSearchParams(location.search), b = q.get('spotify');
-    if (b) { history.replaceState(null, '', location.pathname + location.hash); setTimeout(() => toast({ ok: 'Spotify conectado. Tus listas salen debajo del perfil cuando haces una ruta.', cancelado: 'No se ha conectado Spotify.', caducado: 'El permiso de Spotify ha caducado. Vuelve a probar.', error: 'Spotify no ha dado permiso. Revisa el Client ID y la dirección de vuelta.' }[b] || 'Spotify'), 600); }
+    if (b) { history.replaceState(null, '', location.pathname + location.hash); setTimeout(() => toast({ ok: 'Spotify conectado. Tus listas salen debajo del perfil cuando haces una ruta.', cancelado: 'No se ha conectado Spotify.', caducado: 'El permiso de Spotify ha caducado. Vuelve a probar.', error: 'Spotify no ha dado permiso.' }[b] || 'Spotify'), 600); if (b === 'error') setTimeout(() => status().then(() => dialog(true)), 900); }
     status();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire); else wire();

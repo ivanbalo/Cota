@@ -107,7 +107,7 @@
       <img id="spArt" alt="" width="48" height="48" hidden><div id="spTx"><b id="spT">Spotify</b><small id="spA" aria-live="polite"></small></div>
       <div class="row" id="spCtl" hidden><button id="spPrev" class="ib" aria-label="Canción anterior"><svg class="i" aria-hidden="true"><use href="#i-prev"/></svg></button><button id="spPlay" class="ib" aria-label="Reproducir Spotify"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg></button><button id="spNext" class="ib" aria-label="Siguiente canción"><svg class="i" aria-hidden="true"><use href="#i-next"/></svg></button><button id="spShuf" class="ib" aria-pressed="false" aria-label="Orden aleatorio" title="Orden aleatorio"><svg class="i" aria-hidden="true"><use href="#i-shuf"/></svg></button><input type="range" id="spVol" min="0" max="100" step="5" aria-label="Volumen de Spotify"></div>
       <select id="spPl" aria-label="Lista de Spotify" hidden></select><select id="spDev" aria-label="Dónde suena Spotify" hidden></select>
-      <button id="spGo">Conectar Spotify</button>
+      <button id="spGo">Conectar Spotify</button><button id="spOpt" class="quiet" hidden>Cuenta</button>
     </div>
     <div class="row p" id="adj"><span id="adjL"></span><button data-n="-5">−5 %</button><button data-n="-1">−1 %</button><output id="adjO"></output><button data-n="1">+1 %</button><button data-n="5">+5 %</button><button id="bSkip">Saltar bloque</button></div>
     <div class="row p" id="mus"><button id="bMus" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-mus"/></svg>Música</button><input type="range" id="musV" min="0" max="100" step="5" aria-label="Volumen de la música"><select id="musG" aria-label="Estilo de música" style="width:auto"></select></div>
@@ -224,23 +224,29 @@
   <p id="eStrava" class="err" hidden></p>
   <div class="row"><button class="main">Guardar y autorizar</button><button type="button" onclick="this.closest('dialog').close()">Cancelar</button></div>
 </form></dialog>
-<dialog id="dSpot"><form id="fSpot" class="stack">
-  <h2>Conectar con Spotify</h2>
-  <p>Para poner tus listas, Spotify pide que crees tu propia aplicación. Es gratis y se hace una vez. Hace falta <b>Spotify Premium</b>.</p>
-  <ol style="margin:0;padding-left:22px;display:grid;gap:9px">
-    <li>Abre <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">developer.spotify.com/dashboard</a> y entra con tu cuenta de Spotify.</li>
-    <li>Pulsa «Create app». De nombre pon Cota y de descripción lo que quieras.</li>
-    <li>En «Redirect URIs» pega esta dirección y pulsa «Add»:<br><b id="spBack" style="user-select:all;overflow-wrap:anywhere"></b> <button type="button" class="quiet" id="spCopy" style="min-height:36px;padding:4px 12px">Copiar</button></li>
-    <li>En «Which API/SDKs are you planning to use?» marca <b>Web API</b> y <b>Web Playback SDK</b>. Acepta las condiciones y pulsa «Save».</li>
-    <li>Copia el <b>Client ID</b> de tu aplicación y pégalo aquí. No hace falta el Client Secret.</li>
-  </ol>
-  <p class="soft" id="spLocal" hidden>Spotify no acepta «localhost»: abre Cota desde <b>http://127.0.0.1</b> con el mismo puerto antes de conectar.</p>
-  <p class="soft">Si alguien más de casa usa Cota con su Spotify, añade su correo en «User Management» de tu aplicación (hasta 5 personas).</p>
-  <label>Client ID<input id="spId" autocomplete="off" spellcheck="false" maxlength="40" required></label>
-  <p id="spErr" class="err" hidden></p>
-  <p id="spOut" hidden><span id="spOutT"></span> <button type="button" class="quiet" id="spOutB">Desconectar</button></p>
-  <div class="row"><button class="main">Guardar y conectar</button><button type="button" onclick="this.closest('dialog').close()">Cancelar</button></div>
-</form></dialog>
+<dialog id="dSpot"><div class="stack">
+  <h2>Spotify</h2>
+  <p id="spState" style="margin:0"></p>
+  <p id="spHelp" class="err" role="alert" hidden></p>
+  <div class="row"><button class="main" id="spLogin" type="button">Iniciar sesión con Spotify</button><button type="button" id="spOutB">Desconectar</button></div>
+  <p class="soft" id="spAppL" style="margin:0"></p>
+  <button type="button" class="quiet" id="spChange" style="justify-self:start">Cambiar la aplicación de Spotify</button>
+  <form id="fSpot" class="stack" hidden>
+    <ol style="margin:0;padding-left:22px;display:grid;gap:9px">
+      <li>Abre <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">developer.spotify.com/dashboard</a> y entra con tu cuenta de Spotify. Hace falta Premium.</li>
+      <li>Pulsa «Create app». De nombre pon Cota y de descripción lo que quieras.</li>
+      <li>En «Redirect URIs» pega esta dirección y pulsa «Add»:<br><b id="spBack" style="user-select:all;overflow-wrap:anywhere"></b> <button type="button" class="quiet" id="spCopy" style="min-height:36px;padding:4px 12px">Copiar</button></li>
+      <li>Marca <b>Web API</b> y <b>Web Playback SDK</b>, acepta las condiciones y pulsa «Save».</li>
+      <li>Copia el <b>Client ID</b> y pégalo aquí. No hace falta el Client Secret.</li>
+    </ol>
+    <p class="soft" id="spLocal" hidden>Spotify no acepta «localhost»: abre Cota desde <b>http://127.0.0.1</b> con el mismo puerto antes de conectar.</p>
+    <label>Client ID<input id="spId" autocomplete="off" spellcheck="false" maxlength="40" required></label>
+    <label class="row" id="spAllL" style="flex-wrap:nowrap" hidden><input type="checkbox" id="spAll"><span>Para todas las cuentas de este servidor<small>Los demás solo tendrán que iniciar sesión con su Spotify. Añade su correo en «User Management» de la aplicación (hasta 5 personas).</small></span></label>
+    <p id="spErr" class="err" role="alert" hidden></p>
+    <div class="row"><button class="main">Guardar e iniciar sesión</button><button type="button" id="spForce" hidden>Guardar igualmente</button></div>
+  </form>
+  <button type="button" class="quiet" onclick="this.closest('dialog').close()" style="justify-self:start">Cerrar</button>
+</div></dialog>
 <dialog id="dPerfil"><form method="dialog" class="stack">
   <div class="row" style="flex-wrap:nowrap;gap:16px"><span id="pfAv" class="av" aria-hidden="true"></span><div><h2 style="margin:0">Tu perfil</h2><p class="soft" id="pfMail" style="margin:0"></p></div></div>
   <div class="row" style="flex-wrap:nowrap;align-items:end"><label style="flex:1">Nombre en los rankings y en los grupos<input id="pfName" maxlength="30" autocomplete="nickname"></label><label style="width:7.5em">Color<input id="pfCol" type="color" style="padding:4px"></label></div>

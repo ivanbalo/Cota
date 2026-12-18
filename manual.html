@@ -165,12 +165,14 @@ a{color:var(--cap)}
 
 <h2 id="spotify">Spotify</h2>
 <p>En las rutas, debajo del perfil, hay un reproductor para poner tus listas de Spotify mientras pedaleas. Hace falta <b>Spotify Premium</b>.</p>
-<ul><li><b>Conectar, una sola vez:</b> pulsa <b>Conectar Spotify</b> y sigue los pasos. Spotify pide crear tu propia aplicación gratis en developer.spotify.com, con la dirección de vuelta que te enseña Cota y marcando «Web API» y «Web Playback SDK». Pegas su Client ID en Cota y das permiso en la ventana de Spotify.</li>
+<ul><li><b>Conectar:</b> pulsa <b>Iniciar sesión con Spotify</b> y da permiso en la ventana de Spotify.</li>
+<li><b>La primera vez en el servidor:</b> Spotify pide una aplicación registrada. Quien gestiona Cota la crea gratis en developer.spotify.com, con la dirección de vuelta que enseña Cota y marcando «Web API» y «Web Playback SDK», y pega su Client ID en Cota marcando «Para todas las cuentas». Desde ese momento los demás solo inician sesión.</li>
+<li><b>Si algo falla</b> (por ejemplo, si se borra la aplicación en Spotify), Cota lo detecta, explica qué pasa y deja poner otro Client ID. También está en <b>Cuenta</b>, junto al reproductor, y en Ajustes, en la línea de Spotify.</li>
 <li><b>En el ordenador</b> la música suena en el propio Cota. Eliges la lista en el desplegable y tienes reproducir, pausa, anterior, siguiente, aleatorio y volumen.</li>
 <li><b>En el móvil</b> Cota maneja el Spotify que tengas abierto: el del propio móvil, el del ordenador o un altavoz. Elige dónde suena en el segundo desplegable. Si no sale nada, abre Spotify y toca ese desplegable.</li>
 <li><b>Al terminar la ruta</b> la música baja poco a poco y se pausa. Cota recuerda la última lista y el volumen.</li>
 <li><b>Más personas en casa:</b> Spotify deja usar cada aplicación a 5 cuentas como mucho. Añade su correo en «User Management» de tu aplicación de Spotify.</li>
-<li><b>Desconectar:</b> en Ajustes, en la línea de Spotify.</li></ul>
+<li><b>Desconectar o usar otra cuenta de Spotify:</b> en Ajustes, en la línea de Spotify.</li></ul>
 <h2 id="marchas">Marchas</h2>
 <p>Las manetas de la SB20 cambian de marcha en la propia bici, y Cota las muestra como la app de Stages: una línea por plato y por piñón, con la puesta en azul. En Ajustes eliges los <b>platos</b> y el <b>casete</b> (de serie 52/36 y 10-33 de 12 velocidades) para que coincidan con los de la app de Stages. Si la bici informa de un piñón que no está en tu desarrollo, Cota lo corrige y te avisa. En modo Dream Drive se ven 24 líneas, una por marcha.</p>
 
@@ -241,7 +243,8 @@ a{color:var(--cap)}
 <tr><td>No sale el botón Importar de Strava o da error de permiso</td><td>Desconecta Strava y vuelve a conectarlo, dejando marcados todos los permisos.</td></tr>
 <tr><td>El sobrevuelo no se ve</td><td>Necesita internet y un navegador con 3D. Actualiza Chrome, Edge o Safari.</td></tr>
 <tr><td>Spotify dice que hace falta Premium</td><td>El reproductor de Spotify para otras aplicaciones solo funciona con Premium, también en la cuenta que creó la aplicación.</td></tr>
-<tr><td>Spotify no conecta</td><td>Revisa que el Client ID sea el de tu aplicación y que la dirección de vuelta esté escrita igual en developer.spotify.com. Si la ventana no se abre, permite las ventanas emergentes de Cota.</td></tr>
+<tr><td>Spotify dice «Invalid client»</td><td>La aplicación de Spotify ya no existe. Abre <b>Cuenta</b> junto al reproductor, pulsa «Cambiar la aplicación de Spotify» y pon el Client ID de la nueva.</td></tr>
+<tr><td>Spotify dice «Invalid redirect URI»</td><td>Añade en tu aplicación de Spotify la dirección de vuelta que enseña Cota, escrita igual. Si la ventana no se abre, permite las ventanas emergentes de Cota.</td></tr>
 <tr><td>La TV no suena</td><td>Pulsa OK en el mando y comprueba «Música en la TV» o «Música de espera».</td></tr>
 </table>
 <p style="color:var(--soft);margin-top:48px">Mapas © colaboradores de OpenStreetMap,. Foto aérea PNOA © Instituto Geográfico Nacional de España.</p>
