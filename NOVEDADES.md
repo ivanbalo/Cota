@@ -1,4 +1,17 @@
-# Novedades de Cota, versión 23
+# Novedades de Cota, versión 24
+
+- **Sobrevuelo en 3D** de cualquier ruta y de tus entrenos, sobre la foto aérea y con el relieve, como los de Strava: vista general, la cámara baja a la salida y sigue la ruta, puertos marcados, datos en directo y perfil para saltar a cualquier punto. Se puede grabar en vídeo y, en las rutas del catálogo, compartir con un enlace que se abre sin cuenta.
+- **Ranking de cada ruta y de cada puerto**, con medallas para tus tres mejores marcas. Puedes **rodar contra la marca** de cualquiera del ranking.
+- **Rodar en grupo**: con un código de 4 letras, varias personas en la misma ruta, cada una en su casa. Os veis en el perfil, el mapa y la TV.
+- **Tu plan**: elige objetivo, semanas y días, y Cota te dice qué toca cada día. Si te saltas una sesión, se reajusta.
+- **FTP automático**: tras cada entreno con potencia, si apunta a un FTP más alto, te lo propone. Historial en Progreso.
+- **Entrenar por pulso**: entrenos en zonas de pulso en los que la bici ajusta los vatios sola, y tiempo por zona en el resumen.
+- **Importar de Strava** tus rutas, tus actividades o cualquier ruta pública con su enlace. Hay que volver a conectar Strava una vez.
+- **Resumen semanal por correo** los lunes.
+- **Sin conexión**: Cota se abre igual y lo que hagas se envía al volver internet.
+- **Perfil**: nombre, color, pulso y ranking. El perfil de la ruta es interactivo (pasa el dedo y arrastra para medir) y se personaliza en Ajustes.
+
+# Novedades de la versión 23
 
 - **111 rutas nuevas por toda España**, Baleares y Canarias incluidas: grandes puertos (Portalet, Navacerrada, Teide, Roque de los Muchachos, Sa Calobra, Pico de las Nieves…), clásicas como la Quebrantahuesos, vueltas por la costa y rutas llanas para rodar. Van de 3 a 200 km y de casi llano a más de 3.000 m de subida.
 - El servidor traza cada ruta por carretera para bici con OpenStreetMap y le pone las altitudes. Lo hace una sola vez, al arrancar, y tarda unos minutos: las rutas van apareciendo a medida que están listas. Si una no cuadra con su distancia y desnivel reales, no se muestra hasta corregirla.

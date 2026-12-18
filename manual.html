@@ -16,7 +16,7 @@ a{color:var(--cap)}
 @media print{nav,.back{display:none}.wrap{display:block}body{background:#fff;color:#000}b,h3{color:#000}}
 </style></head><body><div class="wrap">
 <nav aria-label="Índice">
-<a href="#que">Qué es Cota</a><a href="#cuenta">Cuenta</a><a href="#aparatos">Dónde se usa</a><a href="#bici">La bici</a><a href="#pulso">El pulsómetro</a><a href="#strava">Strava</a><a href="#rutas">Rutas</a><a href="#crear">Crear rutas</a><a href="#pedalear">Durante la ruta</a><a href="#vistas">Mapa y satélite</a><a href="#potencia">Entrenar por potencia</a><a href="#musica">Música</a><a href="#marchas">Marchas</a><a href="#tv">La TV</a><a href="#progreso">Progreso y entrenos</a><a href="#ajustes">Todos los ajustes</a><a href="#teclas">Teclas</a><a href="#problemas">Si algo falla</a>
+<a href="#que">Qué es Cota</a><a href="#cuenta">Cuenta</a><a href="#aparatos">Dónde se usa</a><a href="#bici">La bici</a><a href="#pulso">El pulsómetro</a><a href="#strava">Strava</a><a href="#perfil">Tu perfil</a><a href="#rutas">Rutas</a><a href="#ficha">La ficha y el perfil</a><a href="#ranking">Ranking y puertos</a><a href="#vuelo">Sobrevuelo</a><a href="#grupo">Rodar en grupo</a><a href="#importar">Importar de Strava</a><a href="#crear">Crear rutas</a><a href="#pedalear">Durante la ruta</a><a href="#vistas">Mapa y satélite</a><a href="#potencia">Entrenar por potencia</a><a href="#pulsoent">Entrenar por pulso</a><a href="#plan">Tu plan</a><a href="#ftp">FTP automático</a><a href="#musica">Música</a><a href="#marchas">Marchas</a><a href="#tv">La TV</a><a href="#progreso">Progreso y entrenos</a><a href="#ajustes">Todos los ajustes</a><a href="#teclas">Teclas</a><a href="#sinred">Sin conexión</a><a href="#correo">Resumen semanal</a><a href="#problemas">Si algo falla</a>
 </nav>
 <main>
 <header><h1>Manual de Cota</h1><p>Cómo se usa Cota, paso a paso. Para empezar a pedalear basta con las tres primeras secciones; el resto se consulta cuando haga falta.</p><a class="back" href="/">Volver a Cota</a></header>
@@ -57,6 +57,14 @@ a{color:var(--cap)}
 <li>Al terminar, «Subir a Strava» envía la actividad con el mapa del recorrido, la potencia, la cadencia y el pulso. Con «Subir a Strava al terminar» en Ajustes se sube sola.</li></ol>
 <p>También puedes descargar la actividad en <b>FIT</b> y subirla a mano a Strava o Garmin Connect.</p>
 
+<h2 id="perfil">Tu perfil</h2>
+<p>En el círculo de arriba a la derecha, <b>Perfil</b>:</p>
+<ul><li><b>Nombre y color:</b> cómo sales en los rankings, en los grupos y en la TV de los demás. El círculo de la cuenta usa tu color.</li>
+<li><b>Salir en los rankings:</b> si lo quitas, tus marcas se siguen guardando, pero solo las ves tú.</li>
+<li><b>Pulso máximo y en reposo:</b> con ellos se calculan tus zonas de pulso y los entrenos por pulso. Si no pones el máximo, Cota usa 185 ppm.</li>
+<li><b>Resumen semanal:</b> actívalo o quítalo, y pide uno ahora para ver cómo es.</li>
+<li><b>Tus posiciones:</b> en qué rutas y puertos sales en el ranking, y en qué puesto.</li></ul>
+
 <h2 id="rutas">Rutas</h2>
 <ul>
 <li><b>Catálogo:</b> Cota trae más de 120 rutas por toda España, Baleares y Canarias incluidas: grandes puertos, vueltas por la costa, clásicas de un día y rutas cortas para rodar, con todo tipo de distancias y desniveles. Si una ruta todavía no aparece, se está preparando y estará en unos minutos.</li>
@@ -66,6 +74,36 @@ a{color:var(--cap)}
 <li><b>Empezar en el km:</b> antes de arrancar puedes saltar el principio.</li>
 <li><b>Seguir otro día:</b> si cierras a mitad, Cota guarda el progreso y lo ofrece al volver.</li>
 </ul>
+
+<h2 id="ficha">La ficha y el perfil</h2>
+<ul><li><b>Perfil de la ficha:</b> pasa el dedo o el ratón por encima para ver el km, la altitud y la pendiente de cada punto.</li>
+<li><b>Medir un tramo:</b> arrastra sobre el perfil. Verás la distancia, los metros de subida, la pendiente media y la máxima. Con <b>Empezar aquí</b>, la ruta saldrá desde el principio del tramo.</li>
+<li><b>Perfil durante la ruta:</b> toca el perfil pequeño para ver 1, 2, 5 o 10 km por delante. En Ajustes, «Perfil de la ruta mientras pedaleas», eliges además los colores (por pendiente o por altitud), si el relieve se marca más, si salen las marcas de km y si se ven tu rival y el grupo.</li></ul>
+
+<h2 id="ranking">Ranking y puertos</h2>
+<ul><li>Cada ruta tiene un <b>ranking</b> de la ruta completa y otro de cada puerto. Cuenta tu mejor marca, hecha con la bici conectada y desde el km 0 (en los puertos, desde antes de su inicio). Las simulaciones no cuentan.</li>
+<li>Los puertos son siempre los mismos para todos, aunque cada uno tenga su propio suavizado.</li>
+<li><b>Medallas:</b> en el resumen del entreno ves tu tiempo en cada puerto, tu puesto en el ranking y una medalla de oro, plata o bronce si es una de tus tres mejores marcas.</li>
+<li><b>Rodar contra alguien:</b> en el ranking de la ficha, «Rodar contra» te pone su marca como rival: verás su punto en el perfil, en el mapa y en la TV, y cuánto le sacas o te saca.</li>
+<li>Las rutas del catálogo comparten ranking entre todas las cuentas. Si dos personas suben el mismo GPX, también.</li></ul>
+
+<h2 id="vuelo">Sobrevuelo</h2>
+<ul><li>En la ficha de una ruta, <b>Sobrevuelo</b> la recorre en 3D sobre la foto aérea, con el relieve y los puertos marcados. Al terminar un entreno, <b>Ver sobrevuelo</b> hace lo mismo con tu recorrido, tu tiempo y tu potencia.</li>
+<li>Toca el mapa para pausar, toca o arrastra el perfil de abajo para ir a cualquier punto, y cambia la velocidad con x1, x2 o x0,5.</li>
+<li><b>Vídeo:</b> graba el sobrevuelo y lo guarda en tus descargas, listo para compartir. Antes recorre la ruta una vez para cargar las fotos.</li>
+<li><b>Compartir:</b> en las rutas del catálogo copia un enlace que cualquiera puede abrir, sin cuenta.</li>
+<li>Necesita internet y un navegador con 3D (Chrome, Edge o Safari actualizados).</li></ul>
+
+<h2 id="grupo">Rodar en grupo</h2>
+<ol><li>Uno abre la ficha de la ruta, pulsa <b>Rodar en grupo</b> y <b>Crear un grupo</b>. Sale un código de 4 letras.</li>
+<li>Los demás pulsan <b>Rodar en grupo</b> en cualquier ruta, escriben el código y se les abre la ruta del grupo. Si es una ruta propia que no tienen, se les añade.</li>
+<li>Cada uno empieza cuando quiere. Verás a los demás en el perfil, en el mapa y en la TV, con lo que te sacan o te sacan.</li></ol>
+<p>El grupo dura mientras alguien lo use. Durante la ruta, el botón con el código abre el grupo para ver quién está o salir.</p>
+
+<h2 id="importar">Importar de Strava</h2>
+<ul><li>En Rutas, <b>Importar de Strava</b>: tus rutas guardadas, tus actividades con GPS, o cualquier ruta pública con su enlace.</li>
+<li>Las actividades de otras personas no se pueden importar: Strava no lo permite.</li>
+<li>Si conectaste Strava antes de esta versión, desconéctalo y vuelve a conectarlo para dar el permiso de lectura.</li></ul>
 
 <h2 id="crear">Crear rutas</h2>
 <p>Con <b>Crear ruta</b> se abre un mapa: busca un lugar y toca el mapa para añadir puntos. Cota traza el camino por carretera para bici y calcula la altitud.</p>
@@ -99,6 +137,22 @@ a{color:var(--cap)}
 <li><b>Durante el entreno:</b> los botones −5 %, −1 %, +1 % y +5 % cambian la intensidad de todo el entreno; los botones del manillar hacen lo mismo de 5 en 5 %. <b>Saltar bloque</b> pasa al siguiente. Si la cadencia cae mucho, la bici afloja y recupera la carga poco a poco.</li>
 <li>Tres pitidos avisan de cada cambio de bloque.</li>
 </ul>
+
+<h2 id="pulsoent">Entrenar por pulso</h2>
+<ul><li>Los entrenos «por pulso» (Fondo, Tempo y Recuperación) marcan una <b>zona de pulso</b> en lugar de unos vatios. La bici ajusta la potencia poco a poco para que tu pulso se quede dentro.</li>
+<li>Necesitan el pulsómetro conectado. Sin pulso, la bici mantiene los vatios con los que empezó el bloque.</li>
+<li>Arriba a la derecha ves el pulso objetivo y la zona; en verde si vas dentro, en rojo si te pasas.</li>
+<li>En el resumen tienes el tiempo en cada zona de pulso.</li></ul>
+
+<h2 id="plan">Tu plan</h2>
+<ul><li>En la portada, <b>Crear un plan</b>: elige objetivo (subir el FTP, preparar una marcha, volver tras un parón o ganar fondo), semanas, minutos por sesión y los días que entrenas.</li>
+<li>Cada día ves qué toca, con sus bloques, y lo empiezas desde ahí. Las sesiones de ruta te proponen una ruta con la distancia y el desnivel adecuados.</li>
+<li>Una sesión se da por hecha al terminarla con la bici conectada, o con cualquier entreno de ese día que dure al menos el 60 % de lo previsto.</li>
+<li><b>Si te saltas una:</b> las importantes pasan a un día libre de esa semana o sustituyen a una suave. Las demás se dan por saltadas, sin acumular.</li>
+<li>Para subir el FTP hay un test cada 4 semanas, y una de cada cuatro semanas es más suave.</li></ul>
+
+<h2 id="ftp">FTP automático</h2>
+<p>Después de cada entreno con potencia, Cota calcula tu FTP con tus mejores 20 u 8 minutos y, si tienes pulsómetro, con tu pulso en los bloques largos. Si sale más alto que el tuyo, te lo propone en el resumen. Al aceptarlo queda apuntado y en Progreso ves cómo ha evolucionado.</p>
 
 <h2 id="musica">Música</h2>
 <p>En los entrenos por potencia, <b>Música</b> activa una música electrónica que se genera en el momento y sigue los bloques:</p>
@@ -162,6 +216,12 @@ a{color:var(--cap)}
 <tr><td><kbd>M</kbd></td><td>Activar o quitar la música.</td></tr>
 </table>
 
+<h2 id="sinred">Sin conexión</h2>
+<p>Si se va internet, Cota se abre igual en el móvil o el ordenador donde ya la usaste: con tus rutas, tus entrenos y la bici. Lo que hagas se guarda y se envía solo al volver la conexión, también tus marcas para el ranking. Sin conexión no hay TV, ni Strava, ni sobrevuelo.</p>
+
+<h2 id="correo">Resumen semanal</h2>
+<p>Los lunes a las 8 de la mañana recibes un correo con tu semana anterior: tiempo, distancia, subida, carga, récords nuevos y lo que toca esta semana según tu plan. Si no has entrenado en un mes y no tienes plan, no se envía. Se quita en tu perfil.</p>
+
 <h2 id="problemas">Si algo falla</h2>
 <table><tr><th>Problema</th><th>Qué hacer</th></tr>
 <tr><td>La bici no aparece</td><td>Pedalea para despertarla, cierra la app de Stages y otras, y acércate. En el iPhone, permite el Bluetooth a la app o a Bluefy.</td></tr>
@@ -170,6 +230,8 @@ a{color:var(--cap)}
 <tr><td>El reloj no da pulso</td><td>Activa la emisión del pulso en el reloj (Carrera virtual) y busca otra vez.</td></tr>
 <tr><td>No llega el correo del código</td><td>Mira en spam. Si nunca llega, avisa a quien gestiona tu Cota.</td></tr>
 <tr><td>La TV no se actualiza</td><td>Recarga la página en la TV una vez; a partir de ahí lo hace sola.</td></tr>
+<tr><td>No sale el botón Importar de Strava o da error de permiso</td><td>Desconecta Strava y vuelve a conectarlo, dejando marcados todos los permisos.</td></tr>
+<tr><td>El sobrevuelo no se ve</td><td>Necesita internet y un navegador con 3D. Actualiza Chrome, Edge o Safari.</td></tr>
 <tr><td>La TV no suena</td><td>Pulsa OK en el mando y comprueba «Música en la TV» o «Música de espera».</td></tr>
 </table>
 <p style="color:var(--soft);margin-top:48px">Mapas © colaboradores de OpenStreetMap,. Foto aérea PNOA © Instituto Geográfico Nacional de España.</p>

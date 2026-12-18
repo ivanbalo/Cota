@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Sobrevuelo, Cota</title>
+<meta name="description" content="Recorre la ruta en 3D sobre la foto aérea, con su relieve y sus puertos.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6'/%3E%3Cpath d='M4 25 13 9l6 9 3-4 6 11z' fill='%23ffd60a'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/maplibre/maplibre-gl.css">
+<style>
+@font-face{font-family:Barlow;font-weight:500;font-display:swap;src:url(/fuentes/barlow-latin-500-normal.woff2)}
+@font-face{font-family:Barlow;font-weight:600;font-display:swap;src:url(/fuentes/barlow-latin-600-normal.woff2)}
+@font-face{font-family:"Barlow Condensed";font-weight:700;font-display:swap;src:url(/fuentes/barlow-condensed-latin-700-normal.woff2)}
+html,body{margin:0;background:#000;color:#fff;font:500 17px/1.45 Barlow,system-ui,sans-serif}
+#no{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center}
+#no h1{font:700 44px/1 "Barlow Condensed",sans-serif;margin:0}#no a{background:#ffd60a;color:#000;padding:12px 22px;border-radius:6px;text-decoration:none;font-weight:600}
+#cota{position:fixed;z-index:60;left:max(24px,env(safe-area-inset-left));top:auto;bottom:calc(clamp(54px,11vh,96px) + 140px);background:#ffd60a;color:#000;padding:9px 16px;border-radius:20px;text-decoration:none;font-weight:600;font-size:15px}
+</style>
+</head>
+<body>
+<div id="no" hidden><h1>Sobrevuelo</h1><p id="noT"></p><a href="/">Ir a Cota</a></div>
+<script src="/core.js"></script>
+<script src="/rutas-asturias.js"></script>
+<script src="/rutas-espana.js"></script>
+<script src="/zonas.js"></script>
+<script src="/maplibre/maplibre-gl.js"></script>
+<script src="/vuelo.js"></script>
+<script>
+(function () {
+  var id = new URLSearchParams(location.search).get('ruta') || '', all = [self.COTA_RUTAS, self.COTA_RUTAS_ES].filter(Boolean), r = null, credit = '';
+  for (var i = 0; i < all.length && !r; i++) { r = all[i].rutas.find(function (q) { return q.id === id; }) || null; if (r) credit = all[i].credit; }
+  function no(t) { document.getElementById('no').hidden = false; document.getElementById('noT').textContent = t; }
+  if (!r) return no('Esta ruta no existe o ya no está en el catálogo.');
+  if (!Vuelo.ok()) return no('Este navegador no puede mostrar mapas en 3D. Prueba con Chrome, Edge o Safari actualizados.');
+  var pts = r.v ? r.p.concat(r.p.slice(0, -1).reverse()) : r.p, rt = Core.buildRoute(pts, { smooth: 'media', maxGrade: 20 }), z = self.COTA_ZONA ? COTA_ZONA(pts[0][0], pts[0][1]) : null;
+  document.title = r.name + ', sobrevuelo en Cota';
+  var v = new Vuelo(document.body, { rt: rt, name: r.name, sub: [Math.round(rt.total / 100) / 10 + ' km', Math.round(rt.gain) + ' m de subida', z && z.provincia].filter(Boolean).join(' · ').replace(/\./g, ','), climbs: Core.climbs(rt), noClose: true, file: 'sobrevuelo-' + r.id,
+    share: function () { navigator.clipboard.writeText(location.href).then(function () { v.say('Enlace copiado.', 2000); }, function () { v.say(location.href, 5000); }); } });
+  var a = document.createElement('a'); a.id = 'cota'; a.href = '/'; a.textContent = 'Hacer esta ruta en Cota'; document.body.append(a);
+  self.cotaVuelo = v;
+})();
+</script>
+</body>
+</html>

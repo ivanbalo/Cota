@@ -19,15 +19,16 @@ const DIR = process.env.COTA_DATA || path.join(__dirname, 'datos'), DATA = path.
 const OLD = path.join(process.env.COTA_DATA || __dirname, 'strava.json'); // versión anterior, sin cuentas
 const FILES = { '/': ['index.html', 'text/html; charset=utf-8'], '/core.js': ['core.js', 'text/javascript; charset=utf-8'], '/ruta-ejemplo.js': ['ruta-ejemplo.js', 'text/javascript; charset=utf-8'],
   '/leaflet.js': ['leaflet/leaflet.js', 'text/javascript; charset=utf-8'], '/leaflet.css': ['leaflet/leaflet.css', 'text/css; charset=utf-8'] };
-FILES['/manual'] = ['manual.html', 'text/html; charset=utf-8'];
-for (const f of ['app.js', 'music.js', 'app.css', 'rutas-asturias.js', 'zonas.js', 'mapa.js']) FILES['/' + f] = [f, (f.endsWith('js') ? 'text/javascript' : 'text/css') + '; charset=utf-8'];
+FILES['/manual'] = ['manual.html', 'text/html; charset=utf-8']; FILES['/vuelo'] = ['vuelo.html', 'text/html; charset=utf-8'];
+for (const f of ['maplibre-gl.js', 'maplibre-gl.css']) FILES['/maplibre/' + f] = ['maplibre/' + f, f.endsWith('js') ? 'text/javascript; charset=utf-8' : 'text/css; charset=utf-8'];
+for (const f of ['app.js', 'music.js', 'app.css', 'rutas-asturias.js', 'zonas.js', 'mapa.js', 'planes.js', 'vuelo.js', 'sw.js']) FILES['/' + f] = [f, (f.endsWith('js') ? 'text/javascript' : 'text/css') + '; charset=utf-8'];
 for (const f of ['barlow-latin-400-normal', 'barlow-latin-500-normal', 'barlow-latin-600-normal', 'barlow-condensed-latin-600-normal', 'barlow-condensed-latin-700-normal']) FILES[`/fuentes/${f}.woff2`] = [`fuentes/${f}.woff2`, 'font/woff2'];
 for (const f of ['icono-180.png', 'icono-192.png', 'icono-512.png']) FILES['/' + f] = ['iconos/' + f, 'image/png'];
 FILES['/manifest.webmanifest'] = ['manifest.webmanifest', 'application/manifest+json; charset=utf-8'];
 const STORES = ['routes', 'rides', 'plans'];
 let CATALOGO = null; // se crea al arrancar, más abajo
 const TRAZA = process.env.COTA_TRAZADO || 'https://valhalla1.openstreetmap.de/route?json=', LUGAR = process.env.COTA_LUGARES || 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=es&q=';
-const VERSION = '23';
+const VERSION = '24';
 const states = new Map(), DAY = 864e5;
 class Fail extends Error { constructor(code, msg) { super(msg); this.code = code; } }
 /* Límite de intentos por ventana de tiempo. Detrás de un proxy, la dirección real es la última de X-Forwarded-For. */
@@ -54,7 +55,7 @@ function body(req, max) {
     req.on('end', () => ok(Buffer.concat(parts))); req.on('error', ko);
   });
 }
-const json = async req => { try { return JSON.parse((await body(req, 2e4)).toString() || '{}') || {}; } catch (e) { if (e instanceof Fail) throw e; throw new Fail(400, 'Datos no válidos.'); } };
+const json = async (req, max = 2e4) => { try { return JSON.parse((await body(req, max)).toString() || '{}') || {}; } catch (e) { if (e instanceof Fail) throw e; throw new Fail(400, 'Datos no válidos.'); } };
 
 /* ---------- Sesiones ---------- */
 const cookieOf = req => (/(?:^|;\s*)cota=([0-9a-f]{64})/.exec(req.headers.cookie || '') || [])[1];
@@ -64,14 +65,14 @@ function open(user) {
   D.sessions[sha(t)] = { user: user.id, exp: Date.now() + 90 * DAY }; save();
   return { 'set-cookie': `cota=${t}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${90 * 86400}${SEC}` };
 }
-const pub = u => ({ id: u.id, email: u.email, first: D.users[0] === u, settings: u.settings || {}, strava: { configured: !!(u.strava?.clientId && u.strava?.clientSecret), connected: !!u.strava?.refresh, athlete: u.strava?.athlete || '', clientId: u.strava?.clientId || '' } });
+const pub = u => ({ id: u.id, email: u.email, name: alias(u), color: colorOf(u), first: D.users[0] === u, settings: u.settings || {}, strava: { configured: !!(u.strava?.clientId && u.strava?.clientSecret), connected: !!u.strava?.refresh, athlete: u.strava?.athlete || '', clientId: u.strava?.clientId || '', read: /read_all|activity:read/.test(u.strava?.scope || '') } });
 
 /* ---------- Strava, con las claves de cada usuario ---------- */
 async function token(u, params) {
   const r = await fetch(STRAVA + '/oauth/token', { method: 'POST', body: new URLSearchParams({ client_id: u.strava.clientId, client_secret: u.strava.clientSecret, ...params }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { if (r.status === 400 || r.status === 401) throw new Fail(401, 'Strava ha rechazado las credenciales. Revisa el Client ID y el Client Secret y vuelve a conectar.'); throw new Fail(502, `Strava ha respondido con el error ${r.status}.`); }
-  Object.assign(u.strava, { access: j.access_token, refresh: j.refresh_token, expires: j.expires_at }); if (j.athlete) u.strava.athlete = [j.athlete.firstname, j.athlete.lastname].filter(Boolean).join(' ');
+  Object.assign(u.strava, { access: j.access_token, refresh: j.refresh_token, expires: j.expires_at }); if (j.athlete) { u.strava.athlete = [j.athlete.firstname, j.athlete.lastname].filter(Boolean).join(' '); if (j.athlete.id) u.strava.athleteId = String(j.athlete.id); }
   save(); return j.access_token;
 }
 async function strava(u, url, opt = {}) {
@@ -268,14 +269,20 @@ const PRIVATE = {
   'GET /api/data'(u, req, res) { const o = { deleted: readGone(u), t: {} }; for (const st of STORES) { try { o[st] = fs.readdirSync(dirOf(u, st)).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5)); } catch { o[st] = []; } for (const id of o[st]) try { o.t[st + '/' + id] = Math.round(fs.statSync(path.join(dirOf(u, st), id + '.json')).mtimeMs); } catch {} } send(res, 200, o); },
   'POST /api/logout'(u, req, res) { delete D.sessions[sha(cookieOf(req))]; save(); send(res, 200, { ok: true }, { 'set-cookie': 'cota=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0' + SEC }); },
   async 'POST /api/settings'(u, req, res) {
-    const j = await json(req), s = u.settings = u.settings || {};
+    const j = await json(req, 6e4), s = u.settings = u.settings || {};
     for (const [k, a, b] of [['rider', 30, 200], ['bike', 4, 30], ['maxGrade', 5, 20], ['difficulty', 0, 100], ['ftp', 0, 600], ['vol', 0, 100]]) if (Number.isFinite(j[k])) s[k] = Math.min(b, Math.max(a, j[k]));
     if (j.drive && typeof j.drive === 'object') { // desarrollo: lo que se escribe a mano (rings, cogs) y lo aprendido de la bici (f, r)
       const ok = t => Number.isInteger(t) && t >= 8 && t <= 80, list = a => (Array.isArray(a) ? a : []).filter(ok).slice(0, 14), map = m => Object.fromEntries(Object.entries(m && typeof m === 'object' ? m : {}).filter(([k, t]) => /^t?\d{1,2}$/.test(k) && ok(t)).slice(0, 14));
       s.drive = { rings: list(j.drive.rings), cogs: list(j.drive.cogs), f: map(j.drive.f), r: map(j.drive.r), loose: !!j.drive.loose };
     }
     if (['techno', 'bacalao', 'edm', 'euro', 'sorpresa'].includes(j.genre)) s.genre = j.genre;
-    for (const k of ['auto', 'music', 'coast', 'tvSound', 'tvWait', 'tvNews']) if (typeof j[k] === 'boolean') s[k] = j[k];
+    for (const k of ['auto', 'music', 'coast', 'tvSound', 'tvWait', 'tvNews', 'rankOn', 'mailWeek']) if (typeof j[k] === 'boolean') s[k] = j[k];
+    for (const [k, a, b] of [['fcMax', 100, 230], ['fcRep', 30, 110]]) if (Number.isFinite(j[k])) s[k] = Math.round(Math.min(b, Math.max(a, j[k]))); else if (j[k] === 0 || j[k] === null) delete s[k];
+    if (typeof j.alias === 'string') { const a = j.alias.replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 30); if (a) s.alias = a; else delete s.alias; }
+    if (typeof j.color === 'string' && /^#[0-9a-f]{6}$/i.test(j.color)) s.color = j.color;
+    if (j.prof && typeof j.prof === 'object') s.prof = { win: [1000, 2000, 5000, 10000].includes(j.prof.win) ? j.prof.win : 2000, col: j.prof.col === 'alt' ? 'alt' : 'pend', km: j.prof.km !== false, rivals: j.prof.rivals !== false, ex: [1, 1.5, 2].includes(j.prof.ex) ? j.prof.ex : 1 };
+    if (Array.isArray(j.ftpLog)) s.ftpLog = j.ftpLog.filter(x => Array.isArray(x) && typeof x[0] === 'string' && /^\d{4}-\d\d-\d\d$/.test(x[0]) && Number.isFinite(x[1]) && x[1] > 0 && x[1] <= 600).slice(-100).map(x => [x[0], Math.round(x[1])]);
+    if (j.program === null) delete s.program; else if (j.program && typeof j.program === 'object' && Array.isArray(j.program.s) && JSON.stringify(j.program).length < 24000) s.program = j.program;
     if (['suave', 'media', 'fuerte'].includes(j.smooth)) s.smooth = j.smooth;
     if (typeof j.gkey === 'string' && /^[\w-]{0,100}$/.test(j.gkey)) s.gkey = j.gkey;
     save(); send(res, 200, { ok: true });
@@ -293,18 +300,143 @@ const PRIVATE = {
   'GET /strava/login'(u, req, res) {
     if (!u.strava?.clientId) return redirect(res, '/');
     const state = crypto.randomBytes(16).toString('hex'); states.set(state, { t: Date.now(), user: u.id });
-    redirect(res, STRAVA + '/oauth/authorize?' + new URLSearchParams({ client_id: u.strava.clientId, redirect_uri: (WEB ? BASE.origin : 'http://' + req.headers.host) + '/strava/callback', response_type: 'code', approval_prompt: 'auto', scope: 'read,activity:write', state }));
+    redirect(res, STRAVA + '/oauth/authorize?' + new URLSearchParams({ client_id: u.strava.clientId, redirect_uri: (WEB ? BASE.origin : 'http://' + req.headers.host) + '/strava/callback', response_type: 'code', approval_prompt: 'auto', scope: 'read,read_all,activity:read_all,activity:write', state }));
   },
   async 'GET /strava/callback'(u, req, res, q) {
     const s = states.get(q.get('state')); states.delete(q.get('state'));
     if (!s || s.user !== u.id || Date.now() - s.t > 6e5) return redirect(res, '/?strava=caducado');
     if (!q.get('code')) return redirect(res, '/?strava=cancelado');
     if (!(q.get('scope') || '').includes('activity:write')) return redirect(res, '/?strava=permiso');
-    try { await token(u, { grant_type: 'authorization_code', code: q.get('code') }); } catch (e) { console.error(e.message); return redirect(res, '/?strava=error'); }
+    try { await token(u, { grant_type: 'authorization_code', code: q.get('code') }); u.strava.scope = q.get('scope') || ''; save(); } catch (e) { console.error(e.message); return redirect(res, '/?strava=error'); }
     redirect(res, '/?strava=ok');
   },
   async 'POST /api/strava/upload'(u, req, res) { send(res, 200, await upload(u, req)); }
 };
+
+/* ---------- Ranking de cada ruta y de sus puertos ----------
+   datos/ranking.json: por ruta, la mejor marca de cada cuenta en la ruta completa y en cada puerto.
+   Los nombres salen del perfil de cada uno, así un cambio de nombre se ve en todas partes. */
+const RANK = path.join(DIR, 'ranking.json'); let RK = { r: {} }; try { RK = JSON.parse(fs.readFileSync(RANK, 'utf8')); } catch {}
+let rkT = null; const rkSave = () => { clearTimeout(rkT); rkT = setTimeout(() => { fs.mkdirSync(DIR, { recursive: true, mode: 0o700 }); fs.writeFileSync(RANK + '.tmp', JSON.stringify(RK)); fs.renameSync(RANK + '.tmp', RANK); }, 300); };
+const alias = u => u.settings?.alias || (u.email.split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase()).slice(0, 30)) || 'Ciclista';
+const colorOf = u => u.settings?.color || '#' + crypto.createHash('md5').update(u.id).digest('hex').slice(0, 6);
+const shown = (e, me) => { const u = D.users.find(x => x.id === e.u); return u && (u.settings?.rankOn !== false || u === me) ? u : null; };
+function board(list, me, n) { // ordenada, con posición, nombre y si soy yo; solo cuentas que quieren salir
+  const o = []; for (const e of [...list].sort((a, b) => a.t - b.t)) { const u = shown(e, me); if (u) o.push({ pos: o.length + 1, id: e.u, name: alias(u), color: colorOf(u), t: e.t, w: e.w || 0, wkg: e.kg ? Math.round(e.w / e.kg * 100) / 100 : null, date: e.date, me: u === me, rival: !!e.g }); }
+  return { top: o.slice(0, n), me: o.find(x => x.me) || null, of: o.length };
+}
+const keyOk = k => typeof k === 'string' && /^[\w-]{1,48}$/.test(k);
+function better(list, e) { const i = list.findIndex(x => x.u === e.u); if (i < 0) { list.push(e); return true; } if (e.t < list[i].t) { list[i] = e; return true; } return false; }
+Object.assign(PRIVATE, {
+  async 'POST /api/ranking'(u, req, res) {
+    hit('rank ' + u.id, 60, 36e5); const j = await json(req, 4e5);
+    if (!keyOk(j.key) || !Number.isFinite(j.total) || j.total < 100 || j.total > 6e5) throw new Fail(400, 'Datos no válidos.');
+    const R = RK.r[j.key] ||= { name: '', total: j.total, climbs: [], e: [], c: {} }; if (typeof j.name === 'string') R.name = j.name.slice(0, 120);
+    if (Array.isArray(j.climbs) && j.climbs.length && !R.climbs.length) R.climbs = j.climbs.slice(0, 40).filter(c => keyOk(c.key)).map(c => ({ key: c.key, from: +c.from || 0, to: +c.to || 0, len: +c.len || 0, gain: +c.gain || 0, avg: +c.avg || 0, cat: String(c.cat || '').slice(0, 3) }));
+    const kg = Number.isFinite(j.kg) && j.kg > 30 && j.kg < 250 ? j.kg : null, date = new Date().toISOString().slice(0, 10), out = { total: null, climbs: [] };
+    if (Number.isFinite(j.t) && j.t > 0) {
+      if (R.total / j.t > 20) throw new Fail(400, 'Esa marca no es posible: más de 72 km/h de media.');
+      const g = Array.isArray(j.ghost) && j.ghost.length < 15000 && j.ghost.every(Number.isFinite) ? j.ghost : null;
+      const pb = better(R.e, { u: u.id, t: Math.round(j.t * 10) / 10, w: Math.round(+j.w || 0), kg, date, g }), bo = board(R.e, u, 0); out.total = { ...bo.me, of: bo.of, pb };
+    }
+    for (const c of Array.isArray(j.climbs) ? j.climbs : []) {
+      const def = R.climbs.find(x => x.key === c.key); if (!def || !Number.isFinite(c.t) || c.t <= 0) continue;
+      if (def.len / c.t > 25 || def.gain / c.t * 3600 > 2400) continue; // velocidad o metros por hora imposibles
+      const L = R.c[c.key] ||= []; const pb = better(L, { u: u.id, t: Math.round(c.t * 10) / 10, w: Math.round(+c.w || 0), kg, date }); out.climbs.push({ key: c.key, pb, ...board(L, u, 0).me, of: board(L, u, 0).of });
+    }
+    rkSave(); send(res, 200, out);
+  },
+  'GET /api/ranking'(u, req, res, q) {
+    const k = q.get('k'); if (!keyOk(k)) throw new Fail(400, 'Datos no válidos.'); const R = RK.r[k];
+    if (!R) return send(res, 200, { total: { top: [], me: null, of: 0 }, climbs: [] });
+    send(res, 200, { name: R.name, total: board(R.e, u, 50), climbs: R.climbs.map(c => ({ ...c, ...board(R.c[c.key] || [], u, 10) })) });
+  },
+  'GET /api/ranking/rival'(u, req, res, q) {
+    const R = RK.r[q.get('k')], e = R?.e.find(x => x.u === q.get('u')), o = e && shown(e, u); if (!o || !e.g) throw new Fail(404, 'Esa marca ya no está.');
+    send(res, 200, { name: alias(o), color: colorOf(o), t: e.t, g: e.g });
+  },
+  'GET /api/perfil/rankings'(u, req, res) { // dónde sales tú: posiciones en cada ruta
+    const o = []; for (const [k, R] of Object.entries(RK.r)) { const b = board(R.e, u, 0); const cl = R.climbs.map(c => ({ name: c.cat ? 'Puerto de ' + c.cat : 'Subida', key: c.key, ...board(R.c[c.key] || [], u, 0) })).filter(c => c.me); if (b.me || cl.length) o.push({ key: k, name: R.name, total: b.me ? { pos: b.me.pos, of: b.of, t: b.me.t } : null, climbs: cl.map(c => ({ key: c.key, pos: c.me.pos, of: c.of, t: c.me.t })) }); }
+    send(res, 200, o);
+  }
+});
+
+/* ---------- Rodar en grupo ----------
+   Un grupo es una ruta y un código de 4 letras. Cada uno manda dónde va una vez por segundo y recibe a los demás. */
+const groups = new Map(), GL = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+setInterval(() => { const now = Date.now(); for (const [k, g] of groups) if (now - g.t > 6 * 36e5) groups.delete(k); }, 6e4).unref();
+const gOf = c => { const g = groups.get(String(c || '').toUpperCase().replace(/[^A-Z]/g, '')); if (!g) throw new Fail(404, 'Ese grupo ya no existe. Pide un código nuevo.'); return g; };
+Object.assign(PRIVATE, {
+  async 'POST /api/grupo/crear'(u, req, res) {
+    hit('grupo ' + u.id, 30, 36e5); const j = await json(req, 4e6); if (!keyOk(j.key)) throw new Fail(400, 'Datos no válidos.'); if (groups.size > 2000) throw new Fail(503, 'Hay demasiados grupos. Prueba más tarde.');
+    let code; do code = Array.from({ length: 4 }, () => GL[crypto.randomInt(0, GL.length)]).join(''); while (groups.has(code));
+    const pts = Array.isArray(j.pts) && j.pts.length < 2e5 ? j.pts : null;
+    groups.set(code, { key: j.key, name: String(j.name || 'Ruta').slice(0, 120), pts, owner: u.id, t: Date.now(), m: new Map([[u.id, { t: Date.now() }]]) }); send(res, 200, { code });
+  },
+  async 'POST /api/grupo/unir'(u, req, res) { hit('grupo ' + u.id, 60, 36e5); const g = gOf((await json(req)).code); if (g.m.size >= 20 && !g.m.has(u.id)) throw new Fail(429, 'El grupo está lleno.'); g.m.set(u.id, { t: Date.now() }); g.t = Date.now(); send(res, 200, { key: g.key, name: g.name, pts: g.pts }); },
+  async 'POST /api/grupo/estado'(u, req, res) {
+    const j = await json(req), g = gOf(j.code), me = g.m.get(u.id); if (!me) throw new Fail(403, 'Ya no estás en este grupo.'); const n = (x, a, b) => Number.isFinite(x) ? Math.min(b, Math.max(a, x)) : null;
+    Object.assign(me, { t: Date.now(), d: n(j.d, 0, 6e5), v: n(j.v, 0, 40), p: n(j.p, 0, 3000), h: n(j.h, 0, 250), st: ['ready', 'riding', 'paused', 'done'].includes(j.st) ? j.st : 'ready', el: n(j.el, 0, 1e6) }); g.t = Date.now();
+    const others = []; for (const [id, m] of g.m) { if (id === u.id || Date.now() - m.t > 30000 || m.d == null) continue; const o = D.users.find(x => x.id === id); if (o) others.push({ id, name: alias(o), color: colorOf(o), d: m.d, v: m.v, p: m.p, h: m.h, st: m.st, el: m.el, ago: Date.now() - m.t }); }
+    send(res, 200, { others, n: g.m.size });
+  },
+  async 'POST /api/grupo/salir'(u, req, res) { try { const g = gOf((await json(req)).code); g.m.delete(u.id); if (!g.m.size) for (const [k, x] of groups) if (x === g) groups.delete(k); } catch {} send(res, 200, { ok: true }); }
+});
+
+/* ---------- Importar de Strava: tus rutas, tus actividades y rutas públicas por su enlace ---------- */
+async function stravaRaw(u, url) { // como strava(), pero devuelve el texto (los GPX no son JSON)
+  if (!u.strava?.refresh) throw new Fail(401, 'Primero conecta tu cuenta de Strava.');
+  const access = u.strava.expires - 300 > Date.now() / 1000 ? u.strava.access : await token(u, { grant_type: 'refresh_token', refresh_token: u.strava.refresh });
+  const r = await fetch(STRAVA + '/api/v3' + url, { headers: { authorization: 'Bearer ' + access } }); if (r.ok) return r.text();
+  if (r.status === 401) throw new Fail(401, 'Strava no deja leer tus rutas con el permiso que tiene Cota. Desconecta Strava y vuelve a conectarlo para dar el permiso de lectura.');
+  if (r.status === 404) throw new Fail(404, 'Esa ruta no existe o no es pública.');
+  if (r.status === 429) throw new Fail(429, 'Strava ha recibido demasiadas peticiones. Espera 15 minutos y vuelve a intentarlo.');
+  throw new Fail(502, `Strava ha respondido con el error ${r.status}.`);
+}
+const canRead = u => /read_all|activity:read/.test(u.strava?.scope || '');
+Object.assign(PRIVATE, {
+  async 'GET /api/strava/rutas'(u, req, res) {
+    if (!canRead(u)) throw new Fail(403, 'Para importar, vuelve a conectar Strava y deja marcado el permiso de lectura.');
+    if (!u.strava.athleteId) { const a = await strava(u, '/athlete'); u.strava.athleteId = String(a.id); save(); }
+    const l = await strava(u, `/athletes/${u.strava.athleteId}/routes?per_page=100`); send(res, 200, (Array.isArray(l) ? l : []).map(r => ({ id: r.id_str || String(r.id), name: r.name, km: Math.round((r.distance || 0) / 100) / 10, up: Math.round(r.elevation_gain || 0), poly: r.map?.summary_polyline || '' })));
+  },
+  async 'GET /api/strava/actividades'(u, req, res, q) {
+    if (!canRead(u)) throw new Fail(403, 'Para importar, vuelve a conectar Strava y deja marcado el permiso de lectura.');
+    const p = Math.max(1, Math.min(20, +q.get('p') || 1)), l = await strava(u, `/athlete/activities?per_page=30&page=${p}`);
+    send(res, 200, (Array.isArray(l) ? l : []).filter(a => a.map?.summary_polyline).map(a => ({ id: String(a.id), name: a.name, km: Math.round((a.distance || 0) / 100) / 10, up: Math.round(a.total_elevation_gain || 0), date: a.start_date_local, type: a.sport_type || a.type, poly: a.map.summary_polyline })));
+  },
+  async 'GET /api/strava/gpx'(u, req, res, q) { const id = String(q.get('ruta') || ''); if (!/^\d{1,25}$/.test(id)) throw new Fail(400, 'Ese enlace no es de una ruta de Strava.'); const t = await stravaRaw(u, `/routes/${id}/export_gpx`); if (!/<gpx/i.test(t)) throw new Fail(502, 'Strava no ha devuelto un GPX.'); res.writeHead(200, { 'content-type': 'application/gpx+xml; charset=utf-8', 'cache-control': 'no-store' }); res.end(t); },
+  async 'GET /api/strava/actividad'(u, req, res, q) {
+    const id = String(q.get('id') || ''); if (!/^\d{1,25}$/.test(id)) throw new Fail(400, 'Datos no válidos.');
+    const s = await strava(u, `/activities/${id}/streams?keys=latlng,altitude&key_by_type=true`), ll = s.latlng?.data || [], al = s.altitude?.data || [];
+    if (ll.length < 2) throw new Fail(422, 'Esa actividad no tiene recorrido con GPS.'); send(res, 200, { pts: ll.map((p, i) => [p[0], p[1], al[i] ?? null]) });
+  }
+});
+
+/* ---------- Resumen semanal por correo, los lunes a las 8 (hora de Madrid) ---------- */
+const Core = require('./core.js'), Planes = require('./planes.js');
+const madrid = (t = Date.now()) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', weekday: 'short', hourCycle: 'h23' }).formatToParts(new Date(t)).map(x => [x.type, x.value])); return { ymd: `${p.year}-${p.month}-${p.day}`, h: +p.hour, wd: p.weekday }; };
+function ridesOf(u) { const o = []; try { for (const f of fs.readdirSync(dirOf(u, 'rides'))) try { const r = JSON.parse(fs.readFileSync(path.join(dirOf(u, 'rides'), f), 'utf8')); if (r.state === 'done' && !r.demo && r.samples?.length > 30) o.push(r); } catch {} } catch {} return o; }
+function weekly(u, nowYmd) {
+  const mon = Planes.addDays(nowYmd, -Planes.dow(nowYmd)), from = Planes.addDays(mon, -7), day = r => madrid(r.start).ymd, rides = ridesOf(u), wk = rides.filter(r => day(r) >= from && day(r) < mon), before = rides.filter(r => day(r) < from);
+  const ftp = u.settings?.ftp || 0; let t = 0, km = 0, up = 0, tss = 0; for (const r of wk) { const m = Core.summarize(r.samples); t += m.time; km += m.dist / 1000; up += m.up; tss += Core.load(m, r.ftp || ftp); }
+  const recs = []; for (const [sec, name] of [[5, '5 segundos'], [60, '1 minuto'], [300, '5 minutos'], [1200, '20 minutos']]) { const b = Math.max(0, ...wk.map(r => Core.best(r.samples, sec) || 0)), a = Math.max(0, ...before.map(r => Core.best(r.samples, sec) || 0)); if (b && b > a && before.length) recs.push(`${name}: ${Math.round(b)} W (antes ${Math.round(a)} W)`); }
+  const p = u.settings?.program, next = p ? p.s.filter(x => !x.x && !x.done && x.date >= nowYmd && x.date < Planes.addDays(mon, 7)) : [];
+  const sug = next.length ? next.map(x => `${Planes.fecha(x.date)}: ${Planes.nameOf(x)} (${x.m} min)`) : [tss < 150 ? 'Esta semana suma dos o tres sesiones de fondo de una hora para coger ritmo.' : tss > 450 ? 'Has cargado mucho: empieza la semana con una recuperación y deja las series para el miércoles.' : 'Buena semana. Repite la estructura y añade una sesión de sweet spot.'];
+  return { n: wk.length, t, km, up, tss: Math.round(tss), recs, sug, plan: !!next.length, from, to: Planes.addDays(mon, -1) };
+}
+async function sendWeekly(u, nowYmd) { const w = weekly(u, nowYmd); await mail.weekly(u.email, w, WEB ? BASE.origin : ''); return w; }
+setInterval(async () => {
+  if (!mail.ready() || process.env.COTA_RESUMEN === '0') return; const m = madrid(); if (process.env.COTA_RESUMEN_FORZAR !== '1' && (m.wd !== 'Mon' || m.h < 8)) return; // la variable solo sirve para probarlo
+  for (const u of D.users) {
+    if (u.settings?.mailWeek === false || u.weekly === m.ymd) continue; u.weekly = m.ymd; save();
+    if (!ridesOf(u).some(r => Date.now() - r.start < 28 * DAY) && !u.settings?.program) continue; // sin entrenos en un mes, no se molesta
+    try { await sendWeekly(u, m.ymd); } catch (e) { console.error('Resumen semanal: ' + e.message); }
+  }
+}, Number(process.env.COTA_RESUMEN_CADA) || 9e5).unref();
+Object.assign(PRIVATE, {
+  async 'POST /api/resumen/prueba'(u, req, res) { if (!mail.ready()) throw new Fail(503, 'El servidor no tiene el correo configurado.'); hit('resumen ' + u.id, 5, 36e5); try { const w = await sendWeekly(u, madrid().ymd); send(res, 200, { ok: true, n: w.n }); } catch (e) { console.error('Resumen: ' + e.message); throw new Fail(502, 'No se ha podido enviar el correo.'); } }
+});
 
 /* Archivos de la aplicación, comprimidos y con ETag para que el móvil no los descargue cada vez. */
 const kept = new Map();

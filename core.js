@@ -414,12 +414,20 @@ class PowerRide extends Ride {
     if (!this.plan) return null; let a = 0;
     for (let i = 0; i < this.plan.length; i++) { const b = a + this.plan[i].s; if (this.el < b || i === this.plan.length - 1) return { i, start: a, end: b, p: this.plan[i].p, left: Math.max(0, b - this.el) }; a = b; }
   }
-  pct() { return clamp(this.plan ? this.block().p * this.adj / 100 : this.adj, 0, 250); }
+  /* Bloques por pulso ({hz: zona 1-5}): la bici ajusta los vatios poco a poco para que el pulso quede en la zona. */
+  hrTarget() { const b = this.block(); if (!b || !this.plan[b.i].hz) return null; const z = HRZ[this.plan[b.i].hz - 1], m = this.cfg.fcMax || 185; return { lo: Math.round(z[1] * m / 100), hi: Math.round(z[2] * m / 100), bpm: Math.round((z[1] + z[2]) / 2 * m / 100 * this.adj / 100), z: this.plan[b.i].hz }; }
+  pct() { const t = this.hrTarget(); if (t) { const i = this.block().i; if (this.hb !== i) { const start = this.cfg.ftp * HRZ[t.z - 1][3] / 100; this.hw = this.hb == null || !this.hw ? start : (this.hw + start) / 2; this.hb = i; } return clamp(this.hw / this.cfg.ftp * 100, 0, 250); } return clamp(this.plan ? this.block().p * this.adj / 100 : this.adj, 0, 250); }
   watts() { return Math.round(clamp(this.cfg.ftp * this.pct() / 100, 0, 1500)); }
   adjust(n) { this.adj = clamp(this.adj + n, this.plan ? 50 : 20, this.plan ? 150 : 250); }
   skip() { if (!this.plan || this.state === 'ready') return; this.el = this.block().end; if (this.el >= this.length) this.state = this.samples.length ? 'done' : this.state; }
-  _step(now, r, dt) { super._step(now, r, dt); if (this.auto) return; this.el += dt; if (this.el >= this.length) this.state = 'done'; }
-  _extra() { const b = this.block(); return { tg: this.watts(), b: b ? b.i : 0 }; }
+  _step(now, r, dt) { super._step(now, r, dt); if (this.auto) return; this.el += dt; this.hrCtl(r, dt); if (this.el >= this.length) this.state = 'done'; }
+  /* Control por pulso: cada 4 s corrige como mucho 8 W según lo lejos que esté el pulso del objetivo. Sin pulso, mantiene los vatios. */
+  hrCtl(r, dt) {
+    const t = this.hrTarget(); if (!t) return; this.pct(); this.hacc = (this.hacc || 0) + dt; if (this.hacc < 4) return; this.hacc = 0;
+    if (r.h == null || r.h < 40) return; const e = t.bpm - r.h; if (Math.abs(e) < 2) return;
+    this.hw = clamp(this.hw + clamp(e * .9, -8, 8), this.cfg.ftp * .3, this.cfg.ftp * 1.3);
+  }
+  _extra() { const b = this.block(), t = this.hrTarget(); return { tg: this.watts(), b: b ? b.i : 0, ...(t ? { th: t.bpm } : {}) }; }
   /* Orden para la bici. Si bajas mucho la cadencia, suelta el freno y lo recupera poco a poco:
      así no se clava el pedal al volver. */
   command(dt, cad) {
@@ -458,6 +466,57 @@ const load = (sum, ftp) => ftp ? sum.time / 3600 * (sum.np / ftp) ** 2 * 100 : 0
 /* Segundos que tardó una marca anterior en llegar a la distancia d, o null si no llegó. */
 function timeAt(s, d) { if (!s.length || d > s[s.length - 1].d || d < s[0].d) return null; let a = 0, b = s.length - 1; while (a < b) { const m = (a + b) >> 1; if (s[m].d < d) a = m + 1; else b = m; } const p = s[a - 1], q = s[a]; return a && q.d > p.d ? a + (d - p.d) / (q.d - p.d) : a + 1; }
 
-const api = { RINGS, CASS, fixDrive, gearOf, learnGear, gearView, gearFor, decodeLine, legPoints, climbs, estimate, best, ZONES, zoneOf, zoneTimes, load, timeAt, PowerRide, ftmsPower, clamp, haversine, parseGpx, buildRoute, stepSpeed, parseBikeData, parseHr, stages, ftmsSim, summarize, encodeFit, encodeTcx, Ride };
+
+/* ---------- Pulso ---------- */
+/* Zonas de pulso en % del pulso máximo: nombre, desde, hasta, y el % del FTP con el que se empieza en un bloque de esa zona */
+const HRZ = [['Z1 Recuperación', 50, 60, 50], ['Z2 Fondo', 60, 70, 65], ['Z3 Tempo', 70, 80, 80], ['Z4 Umbral', 80, 90, 93], ['Z5 Máximo', 90, 100, 108]];
+const hrZoneOf = (h, max) => { const q = h / max * 100; for (let i = HRZ.length - 1; i >= 0; i--) if (q >= HRZ[i][1]) return i + 1; return 0; };
+function hrZoneTimes(s, max) { const z = [0, 0, 0, 0, 0, 0]; for (const x of s) if (x.h) z[hrZoneOf(x.h, max)]++; return z; }
+
+/* ---------- FTP estimado sin test ----------
+   Con potencia: el 95 % de los mejores 20 minutos o el 88 % de los mejores 8.
+   Con pulso: en los bloques constantes de 6 minutos o más, la potencia que darías a tu pulso de umbral (90 % del máximo).
+   Devuelve { w, how } o null. */
+function ftpGuess(s, o = {}) {
+  if (!s || s.length < 600) return null; const out = [];
+  const b20 = best(s, 1200), b8 = best(s, 480);
+  if (b20) out.push({ w: b20 * .95, how: 'tus mejores 20 minutos' }); if (b8) out.push({ w: b8 * .88, how: 'tus mejores 8 minutos' });
+  const max = o.fcMax, rest = o.fcRep || 55;
+  if (max && o.ftp) {
+    const lt = max * .9; let i = 0;
+    while (i < s.length) { // tramos de potencia constante
+      let j = i; while (j + 1 < s.length && Math.abs((s[j + 1].tg ?? s[j + 1].p) - (s[i].tg ?? s[i].p)) < 6) j++;
+      const len = j - i + 1;
+      if (len >= 360) { const w = s.slice(i + 60, j + 1), P = w.reduce((t, x) => t + x.p, 0) / w.length, H = s.slice(j - 120, j + 1).filter(x => x.h).map(x => x.h);
+        if (H.length > 100 && P >= o.ftp * .72) { const h = H.reduce((t, x) => t + x, 0) / H.length; if (h > rest + 20 && h < lt + 8) out.push({ w: P * (lt - rest) / (h - rest), how: 'tu pulso en los bloques largos', hr: true }); } }
+      i = j + 1;
+    }
+  }
+  if (!out.length) return null; const pw = out.filter(x => !x.hr), hr = out.filter(x => x.hr);
+  const a = pw.length ? pw.reduce((m, x) => x.w > m.w ? x : m) : null, b = hr.length ? { w: Math.min(hr.reduce((t, x) => t + x.w, 0) / hr.length, o.ftp * 1.08), how: hr[0].how, hr: true } : null; // por pulso, como mucho un 8 % más cada vez
+  const r = !a ? b : !b ? a : b.w > a.w ? b : a; return { w: Math.round(r.w), how: r.how, hr: !!r.hr };
+}
+
+/* ---------- Puertos, ranking y rivales ---------- */
+/* Huella de una ruta: el mismo GPX subido por dos personas da la misma clave, así comparten ranking. */
+function routeKey(pts) {
+  const D = [0]; for (let i = 1; i < pts.length; i++) D.push(D[i - 1] + haversine(pts[i - 1], pts[i])); const total = D[D.length - 1]; let j = 0, s = String(Math.round(total / 100));
+  for (let k = 0; k <= 20; k++) { const d = total * k / 20; while (j < D.length - 2 && D[j + 1] < d) j++; s += '|' + pts[j][0].toFixed(3) + ',' + pts[j][1].toFixed(3); }
+  let h1 = 0x811c9dc5, h2 = 0x01000193; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619) >>> 0; h2 = Math.imul(h2 ^ c, 2246822519) >>> 0; }
+  return 'g' + h1.toString(36) + h2.toString(36);
+}
+/* Puertos oficiales de una ruta: siempre con el suavizado medio, para que todos compitan en los mismos tramos */
+function officialClimbs(pts) { const rt = buildRoute(pts, { smooth: 'media', maxGrade: 20 }); return { total: rt.total, climbs: climbs(rt).map(c => ({ ...c, key: Math.round(c.from / 100) + '-' + Math.round(c.to / 100) })) }; }
+/* Tiempo y potencia media en un tramo [a, b] de la ruta, si el entreno lo recorrió entero desde antes de a */
+function segTime(s, a, b) {
+  if (!s.length || (s[0].o?.d ?? s[0].d) > a + 25 || s[s.length - 1].d < b - 5) return null;
+  const t1 = a <= s[0].d ? 0 : timeAt(s, a), t2 = timeAt(s, Math.min(b, s[s.length - 1].d)); if (t1 == null || t2 == null || t2 <= t1) return null;
+  const w = s.slice(Math.floor(t1), Math.ceil(t2)); return { t: Math.round((t2 - t1) * 10) / 10, w: w.length ? Math.round(w.reduce((x, q) => x + q.p, 0) / w.length) : 0 };
+}
+/* Marca para rodar contra ella: segundos en cada tramo de 50 m desde la salida */
+function ghostOf(s, total, step = 50) { if (!s.length || (s[0].o?.d ?? 0) > 25) return null; const o = []; for (let d = 0; d <= Math.min(total, s[s.length - 1].d); d += step) { const t = d <= s[0].d ? 0 : timeAt(s, d); if (t == null) break; o.push(Math.round(t * 10)); } return o.length > 1 ? o : null; }
+/* Y al revés: de esa marca, una muestra por segundo con la distancia, como un entreno guardado */
+function ghostSamples(g, step = 50) { const o = []; let k = 0; const T = g[g.length - 1] / 10; for (let t = 1; t <= T; t++) { while (k < g.length - 2 && g[k + 1] / 10 < t) k++; const a = g[k] / 10, b = g[k + 1] / 10; o.push({ d: (k + (b > a ? clamp((t - a) / (b - a), 0, 1) : 1)) * step }); } return o; }
+const api = { HRZ, hrZoneOf, hrZoneTimes, ftpGuess, routeKey, officialClimbs, segTime, ghostOf, ghostSamples, RINGS, CASS, fixDrive, gearOf, learnGear, gearView, gearFor, decodeLine, legPoints, climbs, estimate, best, ZONES, zoneOf, zoneTimes, load, timeAt, PowerRide, ftmsPower, clamp, haversine, parseGpx, buildRoute, stepSpeed, parseBikeData, parseHr, stages, ftmsSim, summarize, encodeFit, encodeTcx, Ride };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Core = api;
 })(typeof self !== 'undefined' ? self : globalThis);

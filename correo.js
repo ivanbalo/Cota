@@ -36,17 +36,34 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 /* p: párrafos de texto; { code } pone el código en grande. El mismo contenido sale en texto y en HTML. */
 function letter(to, subject, title, p) {
   const sign = ['Nos vemos en la próxima subida,', 'Equipo Cota'];
-  const text = ['Hola:', ...p.map(x => x.code ? '    ' + x.code : x), sign.join('\n')].join('\n\n') + '\n';
+  const tx = x => typeof x === 'string' ? x : x.code ? '    ' + x.code : x.stats ? x.stats.map(([a, b]) => `${a}: ${b}`).join('\n') : x.list ? x.head + '\n' + x.list.map(l => '- ' + l).join('\n') : x.link ? `${x.link.text}: ${x.link.href}` : x;
+  const text = ['Hola:', ...p.map(tx), sign.join('\n')].join('\n\n') + '\n';
   const P = s => `<p style="margin:0 0 18px;font:17px/1.55 Arial,Helvetica,sans-serif;color:#222">${s}</p>`;
   const html = `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(title)}</title></head><body style="margin:0;background:#ececec"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:28px 12px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:540px;background:#fff">
 <tr><td style="background:#000;padding:20px 32px;font:bold 28px Arial Narrow,Arial,sans-serif;color:#fff">Cota</td></tr><tr><td style="height:5px;background:#ffd60a;font-size:0">&nbsp;</td></tr>
-<tr><td style="padding:32px 32px 16px"><h1 style="margin:0 0 22px;font:bold 26px/1.25 Arial,Helvetica,sans-serif;color:#000">${esc(title)}</h1>${P('Hola:')}${p.map(x => x.code ? `<p style="margin:4px 0 24px;padding:18px 8px;background:#f3f3f3;text-align:center;font:bold 38px/1.2 Arial,Helvetica,sans-serif;letter-spacing:5px;color:#000">${x.code}</p>` : P(esc(x))).join('')}${P(`${sign[0]}<br><b>${sign[1]}</b>`)}</td></tr></table></td></tr></table></body></html>`;
+<tr><td style="padding:32px 32px 16px"><h1 style="margin:0 0 22px;font:bold 26px/1.25 Arial,Helvetica,sans-serif;color:#000">${esc(title)}</h1>${P('Hola:')}${p.map(x => typeof x === 'string' ? P(esc(x)) : x.code ? `<p style="margin:4px 0 24px;padding:18px 8px;background:#f3f3f3;text-align:center;font:bold 38px/1.2 Arial,Helvetica,sans-serif;letter-spacing:5px;color:#000">${x.code}</p>`
+    : x.stats ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 22px"><tr>${x.stats.map(([a, b]) => `<td width="${Math.floor(100 / x.stats.length)}%" style="padding:12px 6px;background:#f3f3f3;border-right:3px solid #fff;text-align:center"><div style="font:bold 26px/1.1 Arial Narrow,Arial,sans-serif;color:#000">${esc(b)}</div><div style="font:13px Arial,Helvetica,sans-serif;color:#555;margin-top:4px">${esc(a)}</div></td>`).join('')}</tr></table>`
+    : x.list ? `<p style="margin:0 0 8px;font:bold 17px Arial,Helvetica,sans-serif;color:#000">${esc(x.head)}</p><ul style="margin:0 0 20px;padding-left:22px;font:16px/1.55 Arial,Helvetica,sans-serif;color:#222">${x.list.map(l => `<li>${esc(l)}</li>`).join('')}</ul>`
+    : x.link ? `<p style="margin:6px 0 24px"><a href="${esc(x.link.href)}" style="display:inline-block;background:#ffd60a;color:#000;padding:12px 22px;border-radius:6px;font:bold 16px Arial,Helvetica,sans-serif;text-decoration:none">${esc(x.link.text)}</a></p>` : P(esc(x))).join('')}${P(`${sign[0]}<br><b>${sign[1]}</b>`)}</td></tr></table></td></tr></table></body></html>`;
   return send({ to, subject, text, html });
 }
 const show = c => c.slice(0, 3) + ' ' + c.slice(3);
 const SAFE = 'No compartas este código con nadie. El equipo de Cota nunca te lo pedirá por correo, por teléfono ni por mensaje.';
+const hm = s => { const m = Math.round(s / 60); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0'); };
+const nf = (x, d = 0) => x.toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d });
+const dm = s => { const [, m, d] = s.split('-').map(Number); return d + ' de ' + ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'][m - 1]; };
+/* Resumen de la semana: w = { n, t, km, up, tss, recs, sug, plan, from, to } */
+function weekly(to, w, origin) {
+  const p = [w.n ? `Del ${dm(w.from)} al ${dm(w.to)} hiciste ${w.n} ${w.n === 1 ? 'entreno' : 'entrenos'}.` : `Del ${dm(w.from)} al ${dm(w.to)} no hiciste ningún entreno. Esta semana es buena para retomarlo.`];
+  if (w.n) p.push({ stats: [['Tiempo', hm(w.t)], ['Distancia', nf(w.km) + ' km'], ['Subida', nf(w.up) + ' m'], ['Carga', nf(w.tss)]] });
+  if (w.recs.length) p.push({ head: 'Récords nuevos', list: w.recs });
+  p.push({ head: w.plan ? 'Tu plan para esta semana' : 'Para esta semana', list: w.sug });
+  if (origin) p.push({ link: { href: origin, text: 'Abrir Cota' } });
+  p.push('Recibes este resumen porque lo tienes activado. Se quita en Cota, en tu perfil.');
+  return letter(to, w.n ? `Tu semana en Cota: ${hm(w.t)} y ${nf(w.km)} km` : 'Tu semana en Cota', 'Tu semana', p);
+}
 module.exports = {
-  ready,
+  ready, weekly,
   verify: (to, code) => letter(to, `${show(code)} es tu código de verificación de Cota`, 'Confirma tu correo', ['Gracias por crear tu cuenta en Cota. Para terminar el registro, escribe este código en la pantalla donde lo empezaste:', { code: show(code) }, 'El código caduca en 15 minutos y solo se puede usar una vez.', SAFE, 'Si no has sido tú quien ha pedido esta cuenta, puedes ignorar este mensaje. Sin el código, la cuenta no se creará.']),
   exists: to => letter(to, 'Ya tienes una cuenta en Cota', 'Ya tienes una cuenta', ['Alguien ha intentado crear una cuenta de Cota con este correo, pero ya tienes una.', 'Si has sido tú, vuelve a Cota e inicia sesión. Si no recuerdas la contraseña, pulsa «He olvidado la contraseña» y te enviaremos un código para cambiarla.', 'Si no has sido tú, no tienes que hacer nada. Tu cuenta no ha cambiado.']),
   reset: (to, code) => letter(to, `${show(code)} es tu código para cambiar la contraseña de Cota`, 'Cambia tu contraseña', ['Hemos recibido una petición para cambiar la contraseña de tu cuenta de Cota. Escribe este código en la pantalla donde la pediste y elige una contraseña nueva:', { code: show(code) }, 'El código caduca en 15 minutos y solo se puede usar una vez.', SAFE, 'Si no lo has pedido tú, ignora este mensaje. Tu contraseña seguirá siendo la misma.'])

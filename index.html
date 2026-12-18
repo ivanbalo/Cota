@@ -42,22 +42,23 @@
 </section>
 
 <section id="home" hidden>
-  <div id="bar"><b>Cota</b><nav aria-label="Secciones"><a href="#rutas">Rutas</a><a href="#potencia">Potencia</a><a href="#progreso">Progreso</a></nav>
+  <div id="bar"><b>Cota</b><nav aria-label="Secciones"><a href="#rutas">Rutas</a><a href="#plan">Plan</a><a href="#potencia">Potencia</a><a href="#progreso">Progreso</a></nav>
     <button class="pill" id="bBike"><svg class="i" aria-hidden="true"><use href="#i-bike"/></svg><span id="sBike"></span></button>
     <button class="pill" id="bHr"><svg class="i" aria-hidden="true"><use href="#i-heart"/></svg><span id="sHr"></span></button>
     <button class="pill" id="bStrava"><svg class="i" aria-hidden="true"><use href="#i-up"/></svg><span id="sStrava"></span></button>
     <button class="tvb" id="bTv" aria-label="Ver en la TV" title="Ver en la TV"><svg class="i" aria-hidden="true"><use href="#i-tv"/></svg></button>
-    <details id="acc"><summary id="ini" aria-label="Cuenta">C</summary><div><span id="who"></span><button class="quiet" id="bSettings">Ajustes</button><a class="btn quiet" id="bManual" href="/manual" target="_blank" rel="noopener">Manual</a><button class="quiet" id="bOut">Cerrar sesión</button></div></details>
+    <details id="acc"><summary id="ini" aria-label="Cuenta">C</summary><div><span id="who"></span><button class="quiet" id="bPerfil">Perfil</button><button class="quiet" id="bSettings">Ajustes</button><a class="btn quiet" id="bManual" href="/manual" target="_blank" rel="noopener">Manual</a><button class="quiet" id="bOut">Cerrar sesión</button></div></details>
   </div>
   <div id="hero"><canvas id="heroCv" aria-hidden="true"></canvas><div id="heroTx"></div></div>
   <main>
     <p id="noBt" hidden></p>
-    <section class="shelf" id="rutas"><header><h2>Rutas</h2><button id="bGpx"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Subir GPX</button><button id="bMk"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Crear ruta</button><button class="arrow" data-d="-1" aria-label="Rutas anteriores"><svg class="i" aria-hidden="true"><use href="#i-l"/></svg></button><button class="arrow" data-d="1" aria-label="Más rutas"><svg class="i" aria-hidden="true"><use href="#i-r"/></svg></button></header>
+    <section class="shelf" id="rutas"><header><h2>Rutas</h2><button id="bGpx"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Subir GPX</button><button id="bMk"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Crear ruta</button><button id="bImp"><svg class="i" aria-hidden="true"><use href="#i-up"/></svg>Importar de Strava</button><button class="arrow" data-d="-1" aria-label="Rutas anteriores"><svg class="i" aria-hidden="true"><use href="#i-l"/></svg></button><button class="arrow" data-d="1" aria-label="Más rutas"><svg class="i" aria-hidden="true"><use href="#i-r"/></svg></button></header>
       <div id="filt" role="search"><label id="fTxL">Buscar<input id="fTx" type="search" placeholder="Angliru, Aller, Llanes" autocomplete="off"></label><label>País<select id="fPais"></select></label><label>Provincia<select id="fProv"></select></label><label>Distancia<select id="fKm"><option value="">Cualquiera</option><option value="0-30">Menos de 30 km</option><option value="0-50">Menos de 50 km</option><option value="0-70">Menos de 70 km</option><option value="70-99999">70 km o más</option></select></label><label>Desnivel<select id="fUp"><option value="">Cualquiera</option><option value="0-200">Menos de 200 m</option><option value="200-500">De 200 a 500 m</option><option value="500-1000">De 500 a 1.000 m</option><option value="1000-99999">1.000 m o más</option></select></label><p><span id="fN" role="status"></span><button id="fClear" class="quiet" hidden>Quitar filtros</button></p></div>
       <div class="rail" id="routes"></div></section>
+    <section class="shelf" id="plan"><header><h2>Tu plan</h2><p id="planLine" class="soft"></p></header><div id="planBox"></div></section>
     <section class="shelf" id="potencia"><header><h2>Entrenar por potencia</h2><button id="bPlan"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Crear</button><button class="arrow" data-d="-1" aria-label="Entrenamientos anteriores"><svg class="i" aria-hidden="true"><use href="#i-l"/></svg></button><button class="arrow" data-d="1" aria-label="Más entrenamientos"><svg class="i" aria-hidden="true"><use href="#i-r"/></svg></button><p id="ftpLine" class="soft"></p></header><div class="rail" id="plans"></div></section>
     <section class="shelf" id="progreso"><header><h2>Progreso</h2></header>
-      <div id="prog8"><div><h3>Esta semana</h3><div class="big" id="wk"></div><canvas id="weeks" role="img" aria-label="Horas de entreno de las últimas 8 semanas"></canvas></div><div><h3>Mejores potencias</h3><div class="recs" id="recs"></div><div id="ftpTip"></div></div></div></section>
+      <div id="prog8"><div><h3>Esta semana</h3><div class="big" id="wk"></div><canvas id="weeks" role="img" aria-label="Horas de entreno de las últimas 8 semanas"></canvas></div><div><h3>Mejores potencias</h3><div class="recs" id="recs"></div><div id="ftpTip"></div><h3 id="ftpHT" hidden>Tu FTP</h3><canvas id="ftpH" hidden role="img" aria-label="Evolución de tu FTP"></canvas></div></div></section>
     <section class="shelf" id="logBox" hidden><header><h2>Entrenos</h2></header><ul id="log"></ul></section>
   </main>
 </section>
@@ -83,14 +84,14 @@
     <div><span>Velocidad, km/h</span><b id="vV">0</b><small id="vVa"></small></div>
     <div id="gear" class="gears" role="img" aria-label="Marcha puesta" hidden></div>
   </div>
-  <div id="mid"><div class="r" id="leaf"></div><div class="r" id="goog"></div><canvas class="r" id="rib" aria-hidden="true"></canvas><i class="r" id="dot" aria-hidden="true"></i><p class="r" id="satMsg" hidden></p><canvas class="r" id="map" role="img" aria-label="Trazado completo de la ruta"></canvas><canvas class="p" id="pv" role="img" aria-label="Bloques del entreno y potencia real"></canvas><div id="msg" role="status" hidden></div></div>
+  <div id="mid"><div class="r" id="leaf"></div><div class="r" id="goog"></div><canvas class="r" id="rib" aria-hidden="true"></canvas><i class="r" id="dot" aria-hidden="true"></i><p class="r" id="satMsg" hidden></p><canvas class="r" id="map" role="img" aria-label="Trazado completo de la ruta"></canvas><canvas class="p" id="pv" role="img" aria-label="Bloques del entreno y potencia real"></canvas><div id="msg" role="status" hidden></div><div id="grp" class="r" hidden aria-live="polite"></div></div>
   <div id="rgt">
     <div class="g0 r"><span>Pendiente</span><b id="hG">0 %</b><span id="hE"></span></div>
     <div class="two r"><div><span>Recorrido</span><b id="kDone"></b></div><div><span>Te queda</span><b id="kLeft"></b></div></div>
     <div class="two r"><div><span>Subido</span><b id="uDone"></b></div><div><span>Por subir</span><b id="uLeft"></b></div></div>
     <div id="climb" class="r"></div>
-    <div id="ghost" class="r"><span>Tu mejor marca</span><b id="gD"></b></div>
-    <div class="g0 p"><span>Objetivo</span><b id="pW"></b><span id="pPct"></span></div>
+    <div id="ghost" class="r"><span id="gL">Tu mejor marca</span><b id="gD"></b></div>
+    <div class="g0 p"><span>Objetivo</span><b id="pW"></b><span id="pPct"></span><span id="pHr" hidden></span></div>
     <div class="p"><span id="pL1">Queda del bloque</span><b id="pLeft"></b></div>
     <div class="p"><span>Después</span><b id="pNext"></b></div>
     <div class="p"><span>Queda en total</span><b id="pTot"></b></div>
@@ -101,6 +102,7 @@
   <div id="ctl">
     <div class="row p" id="adj"><span id="adjL"></span><button data-n="-5">−5 %</button><button data-n="-1">−1 %</button><output id="adjO"></output><button data-n="1">+1 %</button><button data-n="5">+5 %</button><button id="bSkip">Saltar bloque</button></div>
     <div class="row p" id="mus"><button id="bMus" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-mus"/></svg>Música</button><input type="range" id="musV" min="0" max="100" step="5" aria-label="Volumen de la música"><select id="musG" aria-label="Estilo de música" style="width:auto"></select></div>
+    <button class="r quiet" id="bGrp">Rodar en grupo</button>
     <label class="r" id="diffL">Dureza <input type="range" id="diff" min="0" max="100" step="5"><output id="diffO"></output><small id="diffB" style="white-space:nowrap"></small></label>
     <label id="fromL" class="r">Empezar en el km <input id="from" type="number" min="0" step="0.5" value="0" style="width:6em"></label>
     <label id="warpL">Velocidad <select id="warp" style="width:auto"><option value="1">x1</option><option value="10" selected>x10</option><option value="30">x30</option></select></label>
@@ -111,14 +113,17 @@
 <section id="sum" hidden><main>
   <div class="row" style="justify-content:space-between"><h1 id="sTitle"></h1><button id="bHome">Volver al inicio</button></div>
   <div id="tip" class="row" hidden></div>
+  <div id="ftpNew" class="row tipb" hidden></div>
   <canvas id="sumProf" role="img" aria-label="Perfil de lo que has hecho"></canvas>
   <div class="big" id="tot"></div>
   <div id="send" class="stack">
     <label>Nombre de la actividad<input id="actName" maxlength="120"></label>
-    <div class="row"><button id="bUp" class="main">Subir a Strava</button><button id="bFit">Descargar archivo FIT</button></div>
+    <div class="row"><button id="bUp" class="main">Subir a Strava</button><button id="bFit">Descargar archivo FIT</button><button id="bVuelo">Ver sobrevuelo</button></div>
     <p id="upMsg" role="status"></p>
   </div>
+  <div id="segBox" class="stack" hidden><h2>Puertos y ranking</h2><div id="segs"></div></div>
   <div id="znBox" class="stack"><h2>Tiempo por zona de potencia</h2><div class="zn" id="zn"></div></div>
+  <div id="hzBox" class="stack" hidden><h2>Tiempo por zona de pulso</h2><div class="zn" id="hz"></div></div>
   <div class="stack"><h2>Potencia y pulso</h2><canvas id="traces" role="img" aria-label="Potencia y pulso a lo largo del tiempo"></canvas></div>
 </main></section>
 
@@ -136,6 +141,11 @@
   <label class="row" style="flex-wrap:nowrap"><input type="checkbox" id="cCoast"><span>Seguir rodando al dejar de pedalear<small>Con la inercia de la carretera. Sin marcar, la velocidad baja a cero en unos segundos.</small></span></label>
   <label>Suavizado del desnivel<small>Cuanto más fuerte, menos saltos y rampas más redondeadas.</small><select id="cSmooth"><option value="suave">Suave (25 m)</option><option value="media">Medio (50 m)</option><option value="fuerte">Fuerte (100 m)</option></select></label>
   <label>Pendiente máxima<small>El exceso se reparte a los lados y el desnivel se mantiene.</small><select id="cMax"><option value="10">10 %</option><option value="15">15 %</option><option value="20">20 %, límite de la bici</option></select></label>
+  <fieldset><legend>Perfil de la ruta mientras pedaleas</legend>
+    <div class="row" style="flex-wrap:nowrap;align-items:start"><label style="flex:1">Tramo que se ve<select id="cWin"><option value="1000">1 km</option><option value="2000">2 km</option><option value="5000">5 km</option><option value="10000">10 km</option></select></label><label style="flex:1">Colores<select id="cCol"><option value="pend">Por pendiente</option><option value="alt">Por altitud</option></select></label></div>
+    <div class="row" style="flex-wrap:nowrap;align-items:start"><label style="flex:1">Relieve<select id="cEx"><option value="1">Real</option><option value="1.5">Más marcado</option><option value="2">Muy marcado</option></select></label><label class="row" style="flex:1;flex-wrap:nowrap;margin-top:30px"><input type="checkbox" id="cKm"><span>Marcas de km</span></label></div>
+    <label class="row" style="flex-wrap:nowrap"><input type="checkbox" id="cRiv"><span>Ver a tu rival y al grupo en el perfil</span></label>
+    <small>También puedes tocar el perfil pequeño durante la ruta para cambiar el tramo.</small></fieldset>
   <label id="gBox">Clave de Google Maps<small>Para ver el satélite de Google. Sin clave se usa la foto aérea del IGN, que solo cubre España. <a href="https://console.cloud.google.com/google/maps-apis/credentials" target="_blank" rel="noopener">Crear una clave</a>: activa «Maps JavaScript API» y la facturación, y limita la clave a <b class="origin">http://localhost:8020/*</b>.</small><input id="cGkey" autocomplete="off" spellcheck="false"></label>
   <label class="row" id="autoL" style="flex-wrap:nowrap"><input type="checkbox" id="cAuto"><span>Subir a Strava al terminar<small>Sin preguntar, con el nombre de la ruta o del entreno.</small></span></label>
   <div class="row"><button class="main" value="ok">Guardar ajustes</button><button value="" formnovalidate>Cancelar</button><button type="button" class="quiet" id="bLog">Copiar registro Bluetooth</button></div>
@@ -204,8 +214,50 @@
   <p id="eStrava" class="err" hidden></p>
   <div class="row"><button class="main">Guardar y autorizar</button><button type="button" onclick="this.closest('dialog').close()">Cancelar</button></div>
 </form></dialog>
+<dialog id="dPerfil"><form method="dialog" class="stack">
+  <div class="row" style="flex-wrap:nowrap;gap:16px"><span id="pfAv" class="av" aria-hidden="true"></span><div><h2 style="margin:0">Tu perfil</h2><p class="soft" id="pfMail" style="margin:0"></p></div></div>
+  <div class="row" style="flex-wrap:nowrap;align-items:end"><label style="flex:1">Nombre en los rankings y en los grupos<input id="pfName" maxlength="30" autocomplete="nickname"></label><label style="width:7.5em">Color<input id="pfCol" type="color" style="padding:4px"></label></div>
+  <label class="row" style="flex-wrap:nowrap"><input type="checkbox" id="pfRank"><span>Salir en los rankings<small>Si lo quitas, tus marcas se guardan pero solo las ves tú.</small></span></label>
+  <h3>Pulso</h3>
+  <div class="row" style="flex-wrap:nowrap"><label style="flex:1">Pulso máximo, ppm<input id="pfMax" type="number" min="100" max="230" placeholder="185"></label><label style="flex:1">Pulso en reposo, ppm<input id="pfRep" type="number" min="30" max="110" placeholder="55"></label></div>
+  <small id="pfHz"></small>
+  <h3>Resumen semanal</h3>
+  <label class="row" style="flex-wrap:nowrap"><input type="checkbox" id="pfMail2"><span>Recibir el resumen por correo los lunes<small>Horas, kilómetros, subida, carga, récords y el entreno recomendado.</small></span></label>
+  <div class="row"><button type="button" id="pfTest">Enviarme el resumen ahora</button><small id="pfTestM" role="status"></small></div>
+  <h3>Tus posiciones</h3><div id="pfRanks" class="soft">Cargando…</div>
+  <div class="row"><button class="main" value="ok">Guardar</button><button value="" formnovalidate>Cancelar</button></div>
+</form></dialog>
+<dialog id="dProg"><form method="dialog" class="stack" id="fProg">
+  <h2>Crear un plan</h2>
+  <label>Objetivo<select id="pgGoal"><option value="ftp">Subir el FTP</option><option value="marcha">Preparar una marcha</option><option value="volver">Volver tras un parón</option><option value="fondo">Ganar fondo</option></select></label>
+  <div class="row" style="flex-wrap:nowrap"><label style="flex:1">Semanas<input id="pgW" type="number" min="2" max="16" value="8"></label><label style="flex:1">Minutos por sesión<input id="pgMin" type="number" min="30" max="240" step="5" value="60"></label></div>
+  <fieldset><legend>Días que entrenas</legend><div class="row" id="pgDays"></div></fieldset>
+  <label>Empezar el<input id="pgStart" type="date"></label>
+  <div class="row" id="pgMarcha" style="flex-wrap:nowrap" hidden><label style="flex:1">Distancia de la marcha, km<input id="pgKm" type="number" min="10" max="300" value="100"></label><label style="flex:1">Desnivel, m<input id="pgUp" type="number" min="0" max="6000" step="50" value="1500"></label></div>
+  <p class="soft" id="pgTxt"></p>
+  <p id="pgErr" class="err" hidden></p>
+  <div class="row"><button class="main" value="ok">Crear el plan</button><button value="" formnovalidate>Cancelar</button></div>
+</form></dialog>
+<dialog id="dImp"><div class="stack">
+  <h2>Importar de Strava</h2>
+  <div class="row" role="tablist" id="impTabs"><button role="tab" data-t="rutas" class="sel">Mis rutas</button><button role="tab" data-t="act">Mis actividades</button><button role="tab" data-t="url">Con un enlace</button></div>
+  <div id="impUrl" class="stack" hidden><label>Enlace de una ruta de Strava<small>Vale cualquier ruta pública, también de otras personas. Las actividades de otros no se pueden importar: Strava no lo permite.</small><input id="impU" placeholder="https://www.strava.com/routes/3121234567890123456" inputmode="url"></label><button class="main" id="impGo" style="justify-self:start">Importar la ruta</button></div>
+  <div id="impList"></div>
+  <p id="impMsg" role="status"></p>
+  <div class="row"><button id="impMore" hidden>Cargar más</button><button class="quiet" onclick="this.closest('dialog').close()">Cerrar</button></div>
+</div></dialog>
+<dialog id="dGrp"><div class="stack">
+  <h2>Rodar en grupo</h2>
+  <p>Cada uno en su bici y en su casa, en la misma ruta. Veréis a los demás en el perfil, en el mapa y en la TV.</p>
+  <div id="grpNew" class="stack"><button class="main" id="grpMk" style="justify-self:start">Crear un grupo en esta ruta</button>
+  <form id="grpJ" class="row"><input id="grpC" class="code" maxlength="4" autocomplete="off" aria-label="Código del grupo" placeholder="ABCD" style="width:7em;text-transform:uppercase"><button>Unirme</button></form></div>
+  <div id="grpIn" class="stack" hidden><p>Código del grupo:</p><div id="grpCode" class="num"></div><p class="soft">Pásaselo a los demás. Se unen desde «Rodar en grupo», en cualquier ruta.</p><div id="grpWho"></div><button class="quiet" id="grpOut" style="justify-self:start">Salir del grupo</button></div>
+  <p id="grpErr" class="err" hidden></p>
+  <button class="quiet" onclick="this.closest('dialog').close()" style="justify-self:start">Cerrar</button>
+</div></dialog>
 <dialog id="dAsk"><form method="dialog" class="stack"><p id="askT"></p><div class="row"><button class="main" value="ok" id="askY">Aceptar</button><button value="">Cancelar</button></div></form></dialog>
 <div id="toast" role="status" hidden></div>
+<div id="off" role="status" hidden>Sin conexión. Puedes seguir entrenando: lo guardado se enviará al volver internet.</div>
 <script>/* Las TV antiguas no pueden con la aplicación entera: ven el entreno en directo */ if(!window.Promise||!Promise.any)location.replace('/tv');if(!Array.prototype.at)Array.prototype.at=function(i){return this[i<0?this.length+i:i]};</script>
 <script src="leaflet.js"></script>
 <script src="core.js"></script>
@@ -214,6 +266,8 @@
 <script src="rutas-espana.js"></script>
 <script src="zonas.js"></script>
 <script src="music.js"></script>
+<script src="planes.js"></script>
+<script src="vuelo.js"></script>
 <script src="app.js"></script>
 <script src="mapa.js"></script>
 </body>
