@@ -9,10 +9,11 @@ const CREDIT = 'Trazado © colaboradores de OpenStreetMap. Altitud aproximada.';
 module.exports = function catalogo({ dir, traza, version, log = console.log }) {
   const file = path.join(dir, 'catalogo-espana.json'), out = path.join(dir, 'rutas-espana.js');
   let C = {}; try { C = JSON.parse(fs.readFileSync(file, 'utf8')); } catch {}
+  const fits = (r, s) => s.km > r[3] * .6 && s.km < r[3] * 1.5 && s.up < Math.max(r[4] * 1.6, r[4] + 250) && s.up > Math.min(r[4] * .5, r[4] - 150);
   const tries = {}, hash = r => crypto.createHash('sha1').update(JSON.stringify(r[2])).digest('hex').slice(0, 12);
   const write = () => {
     fs.mkdirSync(dir, { recursive: true }); const t = file + '.tmp'; fs.writeFileSync(t, JSON.stringify(C)); fs.renameSync(t, file);
-    const rutas = LISTA.filter(r => C[r[0]] && C[r[0]].h === hash(r) && C[r[0]].ok).map(r => ({ id: r[0], name: r[1], v: 0, p: C[r[0]].p }));
+    const rutas = LISTA.filter(r => C[r[0]] && C[r[0]].h === hash(r) && fits(r, C[r[0]])).map(r => ({ id: r[0], name: r[1], v: 0, p: C[r[0]].p }));
     const s = '// Generado por el servidor a partir de rutas-espana-lista.js\nself.COTA_RUTAS_ES=' + JSON.stringify({ credit: CREDIT, rutas }) + ';\n';
     if (!fs.existsSync(out) || fs.readFileSync(out, 'utf8') !== s) { fs.writeFileSync(out + '.tmp', s); fs.renameSync(out + '.tmp', out); }
   };
@@ -27,8 +28,7 @@ module.exports = function catalogo({ dir, traza, version, log = console.log }) {
     let p = []; for (const leg of j.trip.legs) { const a = Core.legPoints(leg); p = p.concat(p.length ? a.slice(1) : a); }
     if (p.length < 2 || p.some(q => !Number.isFinite(q[2]))) throw new Error('sin altitudes');
     const first = stats(p); p = thin(p, first.km > 80 ? 100 : 60); const s = stats(p);
-    const ok = s.km > r[3] * .6 && s.km < r[3] * 1.5 && s.up < Math.max(r[4] * 1.6, r[4] + 250) && s.up > Math.min(r[4] * .5, r[4] - 150);
-    return { h: hash(r), p, km: s.km, up: s.up, ok, at: Date.now() };
+    return { h: hash(r), p, km: s.km, up: s.up, at: Date.now() };
   }
   let busy = false;
   async function run() {
@@ -37,7 +37,7 @@ module.exports = function catalogo({ dir, traza, version, log = console.log }) {
       for (const r of LISTA) {
         if (C[r[0]] && C[r[0]].h === hash(r)) continue;
         if ((tries[r[0]] = (tries[r[0]] || 0) + 1) > 4) continue;
-        try { C[r[0]] = await trace(r); const c = C[r[0]]; log(`Ruta ${r[1]}: ${c.km} km, ${c.up} m${c.ok ? '' : ' (no cuadra con lo esperado; no se muestra)'}`); write(); }
+        try { C[r[0]] = await trace(r); const c = C[r[0]]; log(`Ruta ${r[1]}: ${c.km} km, ${c.up} m${fits(r, c) ? '' : ' (no cuadra con lo esperado; no se muestra)'}`); write(); }
         catch (e) { log(`Ruta ${r[1]}: no se ha podido trazar (${e.message}). Se reintentará.`); }
         await new Promise(ok => setTimeout(ok, 2500));
       }
@@ -47,6 +47,6 @@ module.exports = function catalogo({ dir, traza, version, log = console.log }) {
   if (process.env.COTA_CATALOGO !== '0') { setTimeout(run, 5000); setInterval(run, 15 * 60000).unref(); }
   return {
     file: out,
-    status: () => LISTA.map(r => { const c = C[r[0]]; return { id: r[0], name: r[1], esperado: [r[3], r[4]], km: c?.km, up: c?.up, ok: !!c?.ok, al_dia: c?.h === hash(r) }; })
+    status: () => LISTA.map(r => { const c = C[r[0]]; return { id: r[0], name: r[1], esperado: [r[3], r[4]], km: c?.km, up: c?.up, ok: !!c && fits(r, c), al_dia: c?.h === hash(r) }; })
   };
 };
