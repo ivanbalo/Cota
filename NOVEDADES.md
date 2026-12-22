@@ -1,4 +1,15 @@
-# Novedades de Cota, versión 34
+# Novedades de Cota, versión 35
+
+- **Imágenes del entreno.** Al terminar un entreno por potencia, dos imágenes: el entreno que tocaba hacer y lo que hiciste, con potencia media y normalizada, pulso medio y máximo, cadencia, velocidad, distancia, trabajo y tiempo en el objetivo. Desde la ficha de cada entrenamiento, «Imagen» saca el objetivo.
+- **Guardar en Fotos en el iPhone.** El botón abre el menú del iPhone con «Guardar imagen».
+- **Modo clase.** Botón «Clase» (o tecla K): solo potencia, cadencia y tiempo del bloque, muy grandes. TV cambia igual.
+- **Barra del bloque.** Se vacía mientras pasa el bloque y se pone naranja al final.
+- **Potencia en color.** Verde dentro del ±5 % del objetivo, ámbar si te quedas corto, rojo si te pasas.
+- **Aviso de postura.** «Prepárate para ponerte de pie» o «para sentarte» 10 segundos antes.
+- **Gráfico más alto en el móvil**, con el bloque en el que vas recuadrado y una marca más visible.
+- **Sin zoom al tocar dos veces** en iPhone, iPad y tabletas.
+
+# Novedades de la versión 34
 
 - **Spotify suena en TV también en los entrenos por potencia.** Igual que en las rutas: si compartes el entreno en TV, la música pasa a ella.
 - **Un solo reproductor.** En Ajustes eliges la música de los entrenos por potencia: Spotify, la música de Cota o automático. Ya no salen dos reproductores a la vez.

@@ -23,6 +23,7 @@ targets:
         UILaunchScreen: {}
         UIUserInterfaceStyle: Dark
         NSBluetoothAlwaysUsageDescription: Cota usa el Bluetooth para conectar con tu bici y tu pulsómetro.
+        NSPhotoLibraryAddUsageDescription: Cota guarda en Fotos las imágenes de tus entrenos.
         NSLocalNetworkUsageDescription: Cota puede abrir un servidor instalado en tu red de casa.
         NSAppTransportSecurity: { NSAllowsLocalNetworking: true }
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]

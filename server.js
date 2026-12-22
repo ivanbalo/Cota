@@ -29,7 +29,7 @@ FILES['/manifest.webmanifest'] = ['manifest.webmanifest', 'application/manifest+
 const STORES = ['routes', 'rides', 'plans'];
 let CATALOGO = null; // se crea al arrancar, más abajo
 const TRAZA = process.env.COTA_TRAZADO || 'https://valhalla1.openstreetmap.de/route?json=', LUGAR = process.env.COTA_LUGARES || 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=es&q=';
-const VERSION = '34';
+const VERSION = '35';
 const states = new Map(), DAY = 864e5;
 class Fail extends Error { constructor(code, msg) { super(msg); this.code = code; } }
 /* Límite de intentos por ventana de tiempo. Detrás de un proxy, la dirección real es la última de X-Forwarded-For. */
@@ -363,6 +363,7 @@ const PRIVATE = {
     if (['w', 'pct'].includes(j.pwUnit)) s.pwUnit = j.pwUnit;
     if (['', 'spotify', 'ia'].includes(j.pwMusic)) s.pwMusic = j.pwMusic;
     if (typeof j.cdown === 'boolean') s.cdown = j.cdown;
+    if (typeof j.pwClase === 'boolean') s.pwClase = j.pwClase;
     for (const k of ['celeb', 'live3d']) if (typeof j[k] === 'boolean') s[k] = j[k];
     if (['suave', 'media', 'fuerte'].includes(j.smooth)) s.smooth = j.smooth;
     if (typeof j.gkey === 'string' && /^[\w-]{0,100}$/.test(j.gkey)) s.gkey = j.gkey;

@@ -5,6 +5,7 @@ final class PantallaMovil: UIViewController, WKNavigationDelegate, WKUIDelegate,
     private var web: WKWebView!
     private var puente: Puente!
     private var descargas: [ObjectIdentifier: URL] = [:]
+    private let imagenes = Imagenes()
 
     override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
 
@@ -19,6 +20,7 @@ final class PantallaMovil: UIViewController, WKNavigationDelegate, WKUIDelegate,
             c.userContentController.addUserScript(WKUserScript(source: js, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         }
         c.userContentController.addScriptMessageHandler(puente, contentWorld: .page, name: "cotaBT")
+        imagenes.pantalla = self; c.userContentController.add(imagenes, name: "cotaImg")
         web = WKWebView(frame: .zero, configuration: c); puente.web = web
         web.isOpaque = false; web.backgroundColor = .black; web.scrollView.backgroundColor = .black
         web.navigationDelegate = self; web.uiDelegate = self
@@ -86,9 +88,27 @@ final class PantallaMovil: UIViewController, WKNavigationDelegate, WKUIDelegate,
     }
     func downloadDidFinish(_ d: WKDownload) {
         guard let f = descargas.removeValue(forKey: ObjectIdentifier(d)) else { return }
-        let v = UIActivityViewController(activityItems: [f], applicationActivities: nil)
+        // una imagen va como foto, para que el menú ofrezca «Guardar imagen» y vaya a Fotos
+        if ["jpg", "jpeg", "png"].contains(f.pathExtension.lowercased()), let im = UIImage(contentsOfFile: f.path) { compartir([im]) } else { compartir([f]) }
+    }
+    func compartir(_ cosas: [Any]) {
+        let v = UIActivityViewController(activityItems: cosas, applicationActivities: nil)
         v.popoverPresentationController?.sourceView = view; v.popoverPresentationController?.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1)
-        present(v, animated: true)
+        (presentedViewController ?? self).present(v, animated: true)
     }
     func download(_ d: WKDownload, didFailWithError e: Error, resumeData: Data?) { descargas.removeValue(forKey: ObjectIdentifier(d)) }
+}
+
+/// Imágenes de los entrenos que manda la página: se abre el menú de compartir del iPhone, con «Guardar imagen» para dejarlas en Fotos
+final class Imagenes: NSObject, WKScriptMessageHandler {
+    weak var pantalla: PantallaMovil?
+    func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
+        guard m.frameInfo.isMainFrame, let s = Servidor.url, m.frameInfo.securityOrigin.host == s.host,
+              let b = m.body as? [String: Any], let l = b["imgs"] as? [String] else { return }
+        let fotos: [UIImage] = l.prefix(10).compactMap { t in
+            guard let i = t.firstIndex(of: ","), let d = Data(base64Encoded: String(t[t.index(after: i)...])) else { return nil }
+            return UIImage(data: d)
+        }
+        if !fotos.isEmpty { pantalla?.compartir(fotos) }
+    }
 }

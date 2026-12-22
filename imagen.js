@@ -74,7 +74,12 @@
     x.fillStyle = '#15171a'; x.fillRect(X, Y, W, H); const N = s.length; if (!N) return; const st = Math.max(1, Math.floor(N / W)), mx = Math.max(ftp * 1.5, ...s.map(q => q.p || 0));
     const col = p => { const k = p / (ftp || 200) * 100; return k < 55 ? '#7f8a96' : k < 75 ? '#5aa6ff' : k < 90 ? '#4cc268' : k < 105 ? YEL : k < 120 ? '#ff9f1c' : '#ff5a4f'; };
     for (let i = 0; i < N; i += st) { const a = s.slice(i, i + st), p = a.reduce((t, q) => t + (q.p || 0), 0) / a.length, h = p / mx * (H - 40); x.fillStyle = col(p); x.fillRect(X + i / N * W, Y + H - h, Math.max(1, W / N * st) + .5, h); }
+    if (s.some(q => q.tg > 0)) { // el objetivo, en blanco por encima, para ver si cumpliste
+      const line = (c, w) => { x.strokeStyle = c; x.lineWidth = w; x.lineJoin = 'round'; x.beginPath(); let on = false; for (let i = 0; i < N; i += st) { const t = s[i].tg; if (!(t > 0)) { on = false; continue; } const px = X + i / N * W, py = Y + H - t / mx * (H - 40); if (on) x.lineTo(px, py); else x.moveTo(px, py); on = true; } x.stroke(); };
+      line('rgba(0,0,0,.7)', 9); line('#fff', 4); x.fillStyle = '#fff'; x.font = `600 24px ${BAR}`; x.textAlign = 'right'; x.fillText('Línea blanca: objetivo', X + W - 24, Y + 40); x.textAlign = 'left'; }
   }
+  const zcol = k => k < 55 ? '#7f8a96' : k < 75 ? '#5aa6ff' : k < 90 ? '#4cc268' : k < 105 ? YEL : k < 120 ? '#ff9f1c' : '#ff5a4f';
+  const inTarget = s => { const a = s.filter(q => q.tg > 0 && q.p != null); return a.length ? a.filter(q => Math.abs(q.p - q.tg) <= q.tg * .05).length / a.length * 100 : null; };
 
   /* ---------- Tarjeta para compartir: 1080 × 1350 ---------- */
   async function card(r) {
@@ -83,10 +88,18 @@
     if (pts.length > 1) await map(x, 0, 0, 1080, 820, { pts: pts.map(p => [p.lat, p.lon]), fit: true, pad: 110, padBottom: 60 }); else powerChart(x, 0, 140, 1080, 680, s, r.ftp || 200);
     const gr = x.createLinearGradient(0, 560, 0, 830); gr.addColorStop(0, 'rgba(11,11,11,0)'); gr.addColorStop(1, BG); x.fillStyle = gr; x.fillRect(0, 560, 1080, 270);
     const top = x.createLinearGradient(0, 0, 0, 170); top.addColorStop(0, 'rgba(0,0,0,.6)'); top.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = top; x.fillRect(0, 0, 1080, 170); logo(x, 56, 52, 58);
-    x.fillStyle = '#fff'; x.textAlign = 'left'; x.textBaseline = 'alphabetic'; const t = fitText(x, r.title || r.name || 'Entreno', 968, 74); x.fillText(t, 56, 880);
-    x.fillStyle = '#b3b3b3'; x.font = `500 28px ${BAR}`; x.fillText(when(r).replace(/^./, l => l.toUpperCase()) + (pw ? ', entreno por potencia' : ''), 56, 926);
-    const hr = m?.avgH > 0, items = pw ? [['Tiempo', hms(m.time)], ['Potencia media', nf(m.avgP) + ' W'], ['Normalizada', nf(m.np) + ' W'], ['Potencia máxima', nf(m.maxP) + ' W'], hr ? ['Pulso medio', nf(m.avgH) + ' ppm'] : ['Cadencia', nf(m.avgC || 0) + ' rpm'], ['Trabajo', nf(m.work / 1000) + ' kJ']]
-      : [['Distancia', nf(m.dist / 1000, m.dist < 1e5 ? 1 : 0) + ' km'], ['Tiempo', hms(m.time)], ['Subida', nf(m.up) + ' m'], ['Potencia media', nf(m.avgP) + ' W'], hr ? ['Pulso medio', nf(m.avgH) + ' ppm'] : ['Normalizada', nf(m.np) + ' W'], ['Velocidad media', nf(m.avgV * 3.6, 1) + ' km/h']];
+    x.fillStyle = '#fff'; x.textAlign = 'left'; x.textBaseline = 'alphabetic'; const t = fitText(x, r.title || r.name || 'Entreno', 968, 74); x.fillText(t, 56, pw ? 862 : 880);
+    x.fillStyle = '#b3b3b3'; x.font = `500 28px ${BAR}`; x.fillText(when(r).replace(/^./, l => l.toUpperCase()) + (pw ? ', entreno por potencia' : ''), 56, pw ? 906 : 926);
+    if (pw) { // entreno por potencia: doce datos en cuatro columnas
+      const it = inTarget(s), ftp = r.ftp || 0, hr = m?.avgH > 0;
+      stats(x, 56, 968, 968, [['Tiempo', hms(m.time)], ['Distancia', nf(m.dist / 1000, 1) + ' km'], ['Velocidad media', nf(m.avgV * 3.6, 1) + ' km/h'], ['Potencia media', nf(m.avgP) + ' W'],
+        ['Normalizada', nf(m.np) + ' W'], ['Potencia máxima', nf(m.maxP) + ' W'], ['Pulso medio', hr ? nf(m.avgH) + ' ppm' : '--'], ['Pulso máximo', hr ? nf(m.maxH) + ' ppm' : '--'],
+        ['Cadencia media', m.avgC ? nf(m.avgC) + ' rpm' : '--'], ['Trabajo', nf(m.work / 1000) + ' kJ'], ['Intensidad', ftp ? nf(m.np / ftp, 2) : '--'], ['En el objetivo', it == null ? '--' : nf(it) + ' %']], 4, 50);
+      x.fillStyle = '#9aa0a6'; x.font = `500 25px ${BAR}`; x.textAlign = 'left'; x.fillText(`FTP ${nf(ftp)} W. «En el objetivo»: tiempo a menos del 5 % de la potencia que tocaba.`, 56, 1290);
+      x.fillStyle = '#6f757c'; x.font = `500 22px ${BAR}`; x.textAlign = 'right'; x.fillText('Hecho con Cota en una Stages SB20', 1024, 1328);
+      return blob(c, .92);
+    }
+    const hr = m?.avgH > 0, items = [['Distancia', nf(m.dist / 1000, m.dist < 1e5 ? 1 : 0) + ' km'], ['Tiempo', hms(m.time)], ['Subida', nf(m.up) + ' m'], ['Potencia media', nf(m.avgP) + ' W'], hr ? ['Pulso medio', nf(m.avgH) + ' ppm'] : ['Normalizada', nf(m.np) + ' W'], ['Velocidad media', nf(m.avgV * 3.6, 1) + ' km/h']];
     stats(x, 56, 1000, 968, items);
     if (!pw) profile(x, 56, 1236, 968, 70, s); else { x.fillStyle = '#9aa0a6'; x.font = `500 25px ${BAR}`; x.fillText(`FTP ${nf(r.ftp)} W`, 56, 1290); }
     x.fillStyle = '#6f757c'; x.font = `500 22px ${BAR}`; x.textAlign = 'right'; x.fillText('Hecho con Cota en una Stages SB20', 1024, 1328);
@@ -121,5 +134,33 @@
     }
     return out;
   }
-  self.CotaImg = { card, shots, moments, map };
+  /* ---------- Entreno objetivo (lo que tocaba hacer): 1080 × 1350 ---------- */
+  async function plan(p, ftp, sub) {
+    await fonts(); const [c, x] = canvas(1080, 1350), B = p.blocks || [], T = B.reduce((t, b) => t + b.s, 0) || 1, W = 968, X0 = 56;
+    x.fillStyle = BG; x.fillRect(0, 0, 1080, 1350); logo(x, 56, 52, 58);
+    x.fillStyle = '#fff'; x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.fillText(fitText(x, p.name || 'Entreno', 968, 70), 56, 205);
+    x.fillStyle = '#b3b3b3'; x.font = `500 28px ${BAR}`; x.fillText(sub || 'Entreno objetivo por potencia', 56, 250);
+    const Y0 = 290, H = 440, top = Math.max(125, ...B.map(b => (b.p || 0) + 12)), Y = q => Y0 + H - Math.min(q, top) / top * (H - 10); let a = 0;
+    x.fillStyle = '#15171a'; x.fillRect(X0, Y0, W, H); x.font = `700 26px ${COND}`; x.textAlign = 'center';
+    for (const b of B) {
+      const X = X0 + a / T * W, bw = b.s / T * W, y = Y(b.p || 0); x.fillStyle = b.hz ? '#c58af9' : zcol(b.p || 0); x.fillRect(X, y, Math.max(1, bw - (bw > 4 ? 2 : 0)), Y0 + H - y);
+      if (b.pos === 'pie' && bw > 2) { x.save(); x.beginPath(); x.rect(X, y, bw - 2, Y0 + H - y); x.clip(); x.strokeStyle = 'rgba(0,0,0,.35)'; x.lineWidth = 6; x.beginPath(); for (let k = -H; k < bw + H; k += 20) { x.moveTo(X + k, Y0 + H); x.lineTo(X + k + H, Y0); } x.stroke(); x.restore(); }
+      if (bw > 60) { x.fillStyle = '#fff'; x.fillText(b.hz ? 'Z' + b.hz : ftp ? nf(ftp * b.p / 100) + ' W' : nf(b.p) + ' %', X + bw / 2, Math.max(Y0 + 30, y - 10)); }
+      a += b.s; }
+    x.setLineDash([10, 8]); x.strokeStyle = 'rgba(255,255,255,.7)'; x.lineWidth = 2; x.beginPath(); x.moveTo(X0, Y(100)); x.lineTo(X0 + W, Y(100)); x.stroke(); x.setLineDash([]);
+    x.fillStyle = '#fff'; x.font = `600 22px ${BAR}`; x.textAlign = 'right'; x.fillText('FTP', X0 + W - 10, Y(100) - 8);
+    const pw = B.filter(b => !b.hz), avg = pw.reduce((t, b) => t + b.s * b.p, 0) / (pw.reduce((t, b) => t + b.s, 0) || 1), up = B.filter(b => b.pos === 'pie');
+    stats(x, 56, 795, 968, [['Duración', hms(T)], ['Bloques', nf(B.length)], ['Intensidad media', nf(avg) + ' %'], ftp ? ['Trabajo previsto', nf(pw.reduce((t, b) => t + b.s * b.p / 100 * ftp, 0) / 1000) + ' kJ'] : ['De pie', nf(up.length)]], 4, 52);
+    const L = B.length > 20 ? B.slice(0, 19) : B, two = L.length > 10, rows = two ? Math.ceil(L.length / 2) : L.length, lh = Math.min(46, 330 / Math.max(1, rows)), cw = two ? 484 : 968; let t0 = 0;
+    x.textAlign = 'left'; x.font = `600 ${Math.round(lh * .66)}px ${COND}`;
+    L.forEach((b, i) => { const cx = 56 + (two && i >= rows ? cw : 0), cy = 945 + (i % rows) * lh + lh * .7;
+      x.fillStyle = b.hz ? '#c58af9' : zcol(b.p || 0); x.fillRect(cx, cy - lh * .5, 8, lh * .6);
+      x.fillStyle = '#9aa0a6'; x.fillText(hms(t0), cx + 20, cy); x.fillStyle = '#fff';
+      x.fillText([hms(b.s), b.hz ? 'pulso en zona ' + b.hz : (ftp ? nf(ftp * b.p / 100) + ' W (' + nf(b.p) + ' %)' : nf(b.p) + ' %'), b.c ? b.c + ' rpm' : '', b.pos === 'pie' ? 'de pie' : ''].filter(Boolean).join(', '), cx + 20 + lh * 2.1, cy); t0 += b.s; });
+    if (B.length > L.length) { x.fillStyle = '#9aa0a6'; x.fillText(`Y ${B.length - L.length} bloques más`, 56 + (two ? cw : 0), 945 + rows * lh + lh * .7); }
+    x.fillStyle = '#6f757c'; x.font = `500 22px ${BAR}`; x.textAlign = 'right'; x.fillText('Hecho con Cota en una Stages SB20', 1024, 1328);
+    return blob(c, .92);
+  }
+
+  self.CotaImg = { card, shots, moments, map, plan };
 })();

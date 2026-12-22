@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <title>Cota, rutas GPX en la SB20</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6'/%3E%3Cpath d='M4 25 13 9l6 9 3-4 6 11z' fill='%23ffd60a'/%3E%3C/svg%3E">
@@ -85,7 +85,7 @@
 </section>
 
 <section id="ride" hidden>
-  <div id="top"><h2 id="rName"></h2><span class="num" id="vT">0:00</span><button class="tvb" id="bTv2" aria-label="Ver en TV" title="Ver en TV"><svg class="i" aria-hidden="true"><use href="#i-tv"/></svg></button><button id="bGo" class="main">Empezar</button><button id="bEnd">Terminar</button></div>
+  <div id="top"><h2 id="rName"></h2><span class="num" id="vT">0:00</span><button class="tvb" id="bTv2" aria-label="Ver en TV" title="Ver en TV"><svg class="i" aria-hidden="true"><use href="#i-tv"/></svg></button><button id="bCls" class="p" aria-pressed="false" title="Solo potencia, cadencia y tiempo del bloque, en grande (tecla K)">Clase</button><button id="bGo" class="main">Empezar</button><button id="bEnd">Terminar</button></div>
   <div id="lft">
     <div class="pw0"><span>Potencia, W</span><b id="vP">0</b><small id="vPa"></small></div>
     <div><span>Cadencia, rpm</span><b id="vC">0</b><small></small></div>
@@ -93,7 +93,7 @@
     <div><span>Velocidad, km/h</span><b id="vV">0</b><small id="vVa"></small></div>
     <div id="gear" class="gears" role="img" aria-label="Marcha puesta" hidden></div>
   </div>
-  <div id="mid"><div class="r" id="leaf"></div><div class="r" id="goog"></div><canvas class="r" id="rib" aria-hidden="true"></canvas><i class="r" id="dot" aria-hidden="true"></i><p class="r" id="satMsg" hidden></p><p class="r" id="lugar" hidden><svg class="i" aria-hidden="true"><use href="#i-pin"/></svg><span id="lugarN"></span></p><span class="r" id="mapCred" hidden title="Imágenes y nombres: PNOA y CartoCiudad, © Instituto Geográfico Nacional de España">© IGN</span><div id="cdn" class="p" aria-live="assertive" hidden><b id="cdnN"></b><span id="cdnT"></span></div><div id="posB" class="p" hidden></div><canvas class="r" id="map" role="img" aria-label="Trazado completo de la ruta"></canvas><button type="button" class="r" id="b3d" hidden title="Cambiar entre el mapa y el relieve 3D">3D</button><canvas class="p" id="pv" role="img" aria-label="Bloques del entreno y potencia real"></canvas><div id="msg" role="status" hidden></div><div id="grp" class="r" hidden aria-live="polite"></div></div>
+  <div id="mid"><div class="r" id="leaf"></div><div class="r" id="goog"></div><canvas class="r" id="rib" aria-hidden="true"></canvas><i class="r" id="dot" aria-hidden="true"></i><p class="r" id="satMsg" hidden></p><p class="r" id="lugar" hidden><svg class="i" aria-hidden="true"><use href="#i-pin"/></svg><span id="lugarN"></span></p><span class="r" id="mapCred" hidden title="Imágenes y nombres: PNOA y CartoCiudad, © Instituto Geográfico Nacional de España">© IGN</span><div id="cdn" class="p" aria-live="assertive" hidden><b id="cdnN"></b><span id="cdnT"></span></div><div id="posB" class="p" hidden></div><div id="posW" class="p" role="status" hidden></div><div id="cls" class="p" aria-live="off"><div id="kPB"><span id="kPl">Potencia, W</span><b id="kPv">0</b><small id="kPs"></small></div><div id="kCB"><span>Cadencia, rpm</span><b id="kCv">0</b><small id="kCs"></small></div><div id="kTB"><span id="kTl">Queda del bloque</span><b id="kTv">0:00</b><i class="bar" id="kBar"><i></i></i><small id="kTs"></small></div></div><canvas class="r" id="map" role="img" aria-label="Trazado completo de la ruta"></canvas><button type="button" class="r" id="b3d" hidden title="Cambiar entre el mapa y el relieve 3D">3D</button><canvas class="p" id="pv" role="img" aria-label="Bloques del entreno y potencia real"></canvas><div id="msg" role="status" hidden></div><div id="grp" class="r" hidden aria-live="polite"></div></div>
   <div id="rgt">
     <div class="g0 r"><span>Pendiente</span><b id="hG">0 %</b><span id="hE"></span></div>
     <div class="two r"><div><span>Recorrido</span><b id="kDone"></b></div><div><span>Te queda</span><b id="kLeft"></b></div></div>
@@ -102,7 +102,7 @@
     <div id="ghost" class="r"><span id="gL">Tu mejor marca</span><b id="gD"></b></div>
     <div class="p" id="pBk"><span id="pBkN"></span><em id="pPos" hidden></em></div>
     <div class="g0 p" id="pWB"><span>Objetivo</span><b id="pW"></b><span id="pPct"></span><span id="pHr" hidden></span></div>
-    <div class="g0 p" id="pLB"><span id="pL1">Queda del bloque</span><b id="pLeft"></b></div>
+    <div class="g0 p" id="pLB"><span id="pL1">Queda del bloque</span><b id="pLeft"></b><i id="pBar" class="bar" hidden><i></i></i></div>
     <div class="p" id="pCadB" hidden><span>Cadencia objetivo</span><b id="pCad"></b><span id="pCadH"></span></div>
     <div class="p" id="pTB"><span>Queda en total</span><b id="pTot"></b></div>
     <div class="p" id="pDB"><span>Distancia</span><b id="pD"></b></div>
@@ -172,6 +172,7 @@
   <fieldset><legend>Entrenar por potencia</legend>
     <label>Potencia y objetivo<select id="cPwU"><option value="w">En vatios</option><option value="pct">En % de tu FTP</option></select></label>
     <label>Música en las actividades de potencia<select id="cPwM"><option value="">Automático: Spotify si está conectado</option><option value="spotify">Spotify</option><option value="ia">Música de Cota (IA)</option></select></label>
+    <label class="row" style="flex-wrap:nowrap"><input type="checkbox" id="cCls"><span>Modo clase<small>Solo potencia, cadencia y tiempo del bloque, muy grandes. También con el botón «Clase» o la tecla K.</small></span></label>
     <label class="row" style="flex-wrap:nowrap"><input type="checkbox" id="cCdn"><span>Cuenta atrás al subir de bloque<small>Números del 5 al 1 antes de cambiar a un bloque más duro. Al bajar no sale.</small></span></label></fieldset>
   <fieldset><legend>TV y ruta</legend>
     <label>Diseño de TV en las rutas<select id="cLay"><option value="clasico">Clásico: datos, mapa y perfil</option><option value="cabina">Cabina: datos muy grandes</option><option value="paisaje">Paisaje: el mapa a pantalla completa</option><option value="mini">Minimalista: solo lo esencial y el perfil</option></select></label>
