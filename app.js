@@ -559,8 +559,9 @@ function openPower(plan, sim = false, prev = null, pct = 60) {
   ride = new C.PowerRide(plan ? plan.blocks : null, { rider: cfg.rider, bike: cfg.bike, ftp, pct, sim: demo, warp: demo ? +$('warp').value : 1, fcMax: cfg.fcMax || 185 });
   if (plan?.blocks.some(b => b.hz) && !cfg.fcMax) toast('Uso 185 ppm como pulso máximo. Pon el tuyo en tu perfil para que las zonas sean exactas.'); if (plan?.blocks.some(b => b.hz) && !sim && !hrm.ok) toast('Conecta el pulsómetro: en los bloques por pulso, la bici ajusta los vatios según tu pulso.');
   if (prev) { rec = prev; ride.samples = prev.samples; ride.pauses = prev.pauses || []; ride.d = last(prev.samples).d; ride.el = prev.el ?? prev.samples.length; ride.adj = prev.adj ?? ride.adj; const p = last(ride.pauses); if (!p || p[1] != null) ride.pauses.push([last(prev.samples).t + 1000, null]); }
-  else rec = { id: uid(), kind: 'power', name: plan ? plan.name : 'Entreno libre por potencia', plan: plan ? { name: plan.name, blocks: plan.blocks } : null, ftp, demo, state: 'live', start: 0, samples: ride.samples, pauses: ride.pauses, ...(plan?.ps ? { ps: plan.ps } : {}), ...(plan?.pp ? { pp: plan.pp } : {}), ...(plan?.sid ? { sid: plan.sid } : {}) };
+  else rec = { id: uid(), kind: 'power', name: plan ? plan.name : 'Entreno libre por potencia', plan: plan ? { name: plan.name, blocks: plan.blocks, ...(plan.sp ? { sp: plan.sp } : {}) } : null, ftp, demo, state: 'live', start: 0, samples: ride.samples, pauses: ride.pauses, ...(plan?.ps ? { ps: plan.ps } : {}), ...(plan?.pp ? { pp: plan.pp } : {}), ...(plan?.sid ? { sid: plan.sid } : {}) };
   $('home').hidden = true; $('ride').hidden = false; if (demo) live.gear = null; gearPlace(); gearPaint(); $('ride').className = 'pw'; $('warpL').hidden = !demo; $('bSkip').hidden = !plan; $('adjL').textContent = plan ? 'Intensidad' : 'Objetivo'; $('pL1').textContent = plan ? 'Queda del bloque' : 'Trabajo'; lastBlock = ride.block()?.i; $('rName').textContent = rec.name; if (!prev && plan?.test) rec.test = true;
+  const sp = plan?.sp && !demo ? plan.sp : ''; $('ride').classList.toggle('consp', !!sp); if (sp) { self.CotaSpot?.open(sp); for (const t of [100, 1200, 4000]) setTimeout(() => ride?.flat && panelFit(), t); } // el reproductor quita alto: se reajustan los números
   $('bGo').textContent = prev ? 'Continuar' : 'Empezar'; lastSent = null; musUi(); unzip();
 }
 let lastBlock = 0, audio = null;
@@ -571,13 +572,14 @@ let mix = null;
 const mixNow = () => { if (!mix || mix.ride !== ride) { const k = MUSIC_GENRES.map(g => g[0]).filter(g => g !== 'sorpresa'); mix = { ride, g: k.includes(cfg.genre) ? cfg.genre : k[Math.floor(Math.random() * k.length)], seed: Math.floor(Math.random() * 1e9) }; } return mix; };
 const onTv = () => cfg.tvSound && net.on && net.clients > 0;
 function musState() { // lo que necesita la TV para tocar
-  if (!cfg.music || !onTv() || !ride?.flat || ride.state === 'ready') return null; const m = mixNow(), b = ride.block(), w = ride.cfg.warp || 1, nx = b && ride.plan[b.i + 1], run = ride.state === 'riding' && !ride.auto;
+  if (!cfg.music || spOn() || !onTv() || !ride?.flat || ride.state === 'ready') return null; const m = mixNow(), b = ride.block(), w = ride.cfg.warp || 1, nx = b && ride.plan[b.i + 1], run = ride.state === 'riding' && !ride.auto;
   return { g: m.g, seed: m.seed, vol: cfg.vol / 100, run, pct: ride.pct(), key: b ? b.i : 0, nx: run && nx ? { p: nx.p * ride.adj / 100, in: Math.max(0, b.left / w - (Date.now() - ride.last) / 1000) } : null };
 }
-function djOn() { if (dj || !cfg.music || !ride?.flat || ride.state === 'ready' || onTv()) return; try { audio ||= new AudioContext(); audio.resume(); const m = mixNow(); dj = new Techno(audio, { genre: m.g, seed: m.seed }); dj.volume(cfg.vol / 100); } catch (e) { log('música: ' + e.message); toast('No se ha podido iniciar la música.'); } }
+const spOn = () => !!(rec?.plan?.sp && self.CotaSpot?.S.playing); // si suena la lista del entreno, la música de Cota calla
+function djOn() { if (dj || spOn() || !cfg.music || !ride?.flat || ride.state === 'ready' || onTv()) return; try { audio ||= new AudioContext(); audio.resume(); const m = mixNow(); dj = new Techno(audio, { genre: m.g, seed: m.seed }); dj.volume(cfg.vol / 100); } catch (e) { log('música: ' + e.message); toast('No se ha podido iniciar la música.'); } }
 function djOff() { if (!dj) return; const d = dj; dj = null; d.volume(0); setTimeout(() => d.vol.disconnect(), 400); }
 function djTick() {
-  if (dj && onTv()) djOff(); else if (!dj && cfg.music) djOn();
+  if (dj && (onTv() || spOn())) djOff(); else if (!dj && cfg.music) djOn();
   if (!dj || !ride?.flat) return; const on = ride.state === 'riding' && !ride.auto, b = ride.block(), w = ride.cfg.warp || 1, nx = b && ride.plan[b.i + 1]; if (dj._q !== on) { dj._q = on; dj.muffle(!on); dj.quietAt = Date.now(); }
   if (!on && Date.now() - dj.quietAt > 20000) return; // en pausa suena apagada y a los 20 segundos calla
   dj.advance(audio.currentTime + .8, { pct: ride.pct(), key: b ? b.i : 0, next: on && nx ? { p: nx.p * ride.adj / 100, in: Math.max(0, b.left / w - (Date.now() - ride.last) / 1000) } : null });
@@ -614,7 +616,7 @@ document.addEventListener('visibilitychange', wake);
 let lastSync = Date.now(); document.addEventListener('visibilitychange', async () => { // al volver a la pestaña, trae lo hecho en otro aparato
   if (document.visibilityState !== 'visible' || !user || PREVIEW || ride || $('home').hidden || document.querySelector('dialog[open]') || Date.now() - lastSync < 60000) return; lastSync = Date.now(); if (await sync().catch(() => false) && !ride && !$('home').hidden) home(); });
 function reading(now) {
-  if (demo && ride.flat) { const w = ride.auto ? ride.watts() / 2 : ride.watts(), p = Math.max(20, w + 9 * Math.sin(now / 700) + 6 * Math.sin(now / 260)), dt = Math.min(5, (now - (live.ht || now)) / 1000) * (ride.cfg.warp || 1); live.ht = now; live.hs ??= 95; live.hs += (62 + p / ride.cfg.ftp * 96 - live.hs) * Math.min(1, dt / 28); onPower(p, now); live.c = 88 + 3 * Math.sin(now / 1300); gearSet(C.gearFor(ride.v, live.c, 0, cfg.drive)); return { p, c: live.c, h: Math.round(live.hs + 2 * Math.sin(now / 5000)) }; }
+  if (demo && ride.flat) { const w = ride.auto ? ride.watts() / 2 : ride.watts(), p = Math.max(20, w + 9 * Math.sin(now / 700) + 6 * Math.sin(now / 260)), dt = Math.min(5, (now - (live.ht || now)) / 1000) * (ride.cfg.warp || 1); live.ht = now; live.hs ??= 95; live.hs += (62 + p / ride.cfg.ftp * 96 - live.hs) * Math.min(1, dt / 28); onPower(p, now); live.c = (ride.cadence() || 88) + 3 * Math.sin(now / 1300); gearSet(C.gearFor(ride.v, live.c, 0, cfg.drive)); return { p, c: live.c, h: Math.round(live.hs + 2 * Math.sin(now / 5000)) }; }
   if (demo) { const g = ride.route.gradeAt(ride.d), p = 170 + C.clamp(g, -6, 9) * 11 + 14 * Math.sin(now / 900) + 8 * Math.sin(now / 310); onPower(p, now); live.c = 86 - C.clamp(g, 0, 10) * 1.6 + 3 * Math.sin(now / 1300); if (now - live.gearAt > 1500) gearSet(C.gearFor(ride.v, live.c, g, cfg.drive)); return { p, c: live.c, h: Math.round(128 + p / 12 + 4 * Math.sin(now / 5000)) }; }
   /* La bici reparte los datos en avisos distintos y, al parar, puede seguir mandando unos y no otros. Cada dato caduca por su cuenta.
      Además, vatios y cadencia idénticos durante 6 segundos (10 si no hay vatios) son una lectura congelada: pedaleando siempre varían algo. */
@@ -667,8 +669,10 @@ const doneSegs = (s, ftp, run) => { const o = []; for (const q of s) { const l =
 function drawPower(set, kv, r, n) {
   const b = ride.block(), ftp = ride.cfg.ftp, w = ride.watts(), km = ride.d / 1000;
   set('pW', nf(w) + ' W'); set('pPct', nf(ride.pct()) + ' % de ' + nf(ftp) + ' W'); const ht = ride.hrTarget(); $('pHr').hidden = !ht; if (ht) { set('pHr', `Pulso ${ht.bpm} ppm, zona ${ht.z} (${ht.lo}-${ht.hi})`); const h = r.h; $('pHr').style.color = !h ? '' : h < ht.lo ? 'var(--soft)' : h > ht.hi ? 'var(--bad)' : 'var(--ok)'; }
-  if (b) { const nx = ride.plan[b.i + 1]; set('pLeft', hms(Math.ceil(b.left))); set('pNext', nx ? `${nf(nx.p * ride.adj / 100)} %, ${hms(nx.s)}` : 'Fin'); set('pTot', hms(Math.ceil(ride.length - ride.el))); }
+  if (b) { const nx = ride.plan[b.i + 1]; set('pLeft', hms(Math.ceil(b.left))); set('pNext', nx ? `${nf(nx.p * ride.adj / 100)} %, ${hms(nx.s)}` : 'Fin'); set('pNextC', nx?.c && nx.c !== ride.cadence() ? `a ${nx.c} rpm` : ''); set('pTot', hms(Math.ceil(ride.length - ride.el))); }
   else { kv('pLeft', nf(ride.samples.reduce((t, q) => t + q.p, 0) / 1000), 'kJ'); set('pNext', 'Libre'); set('pTot', 'Libre'); }
+  const ct = ride.cadence(), cc = Math.round(r.c || 0), cd = ct && cc >= 30 ? cc - ct : 0; $('pCadB').hidden = !ct; $('pDB').hidden = !!ct; // con cadencia marcada, ocupa el sitio de la distancia
+  set('pCad', ct ? ct + ' rpm' : ''); set('pCadH', !ct ? '' : cc < 30 ? '' : cd < -3 ? 'Sube la cadencia' : cd > 3 ? 'Baja la cadencia' : 'Bien'); $('pCad').style.color = !ct || cc < 30 ? '' : Math.abs(cd) > 3 ? 'var(--bad)' : 'var(--ok)';
   set('vT', hms(n)); kv('pD', nf(km, 2), 'km'); $('adjO').textContent = nf(ride.adj) + ' %';
   blocks($('pv'), pvSegs(), ftp, ride.samples, n); say(set, 'Pulsa Empezar');
 }
@@ -1132,23 +1136,24 @@ function freeCard() {
   const d = sheet(`<div style="padding-top:34px"><h2>Entreno libre</h2><p>Empieza con un porcentaje de tu FTP y cámbialo mientras pedaleas con los botones, las flechas del teclado o los botones del manillar.</p><label>Empezar al, %<input id="freePct" type="number" min="20" max="250" value="60" style="max-width:9em"></label><div class="row">${startBtns}</div></div>`);
   for (const b of d.querySelectorAll('[data-a]')) b.onclick = () => { const p = C.clamp(+$('freePct').value || 60, 20, 250); d.close(); openPower(null, b.dataset.a === 'sim', null, p); };
 }
+const rpmOf = b => { const c = b.map(q => q.c).filter(Boolean); if (!c.length) return ''; const a = Math.min(...c), z = Math.max(...c); return `<span><b>${a === z ? a : a + '-' + z}</b>rpm</span>`; };
 function planCard(p) {
-  const lib = p.id.startsWith('l-'), t = planTime(p.blocks), d = sheet(`<canvas></canvas><div><h2>${esc(p.name)}</h2><div class="facts"><span><b>${hm(t)}</b>${p.test ? 'como mucho' : ''}</span><span><b>${p.blocks.length}</b>bloques</span>${cfg.ftp ? `<span><b>${nf(Math.max(...p.blocks.map(b => b.p)) * cfg.ftp / 100)}</b>W en el más duro</span>` : ''}</div>${p.text ? `<p>${esc(p.text)}</p>` : ''}<div class="row">${startBtns}<button data-a="ed">${lib ? 'Copiar y editar' : 'Editar'}</button>${PREVIEW ? '' : '<button data-a="send">Enviar</button>'}${lib ? '' : '<button class="quiet" data-a="del">Borrar</button>'}</div></div>`);
+  const lib = p.id.startsWith('l-'), t = planTime(p.blocks), d = sheet(`<canvas></canvas><div><h2>${esc(p.name)}</h2><div class="facts"><span><b>${hm(t)}</b>${p.test ? 'como mucho' : ''}</span><span><b>${p.blocks.length}</b>bloques</span>${cfg.ftp ? `<span><b>${nf(Math.max(...p.blocks.map(b => b.p)) * cfg.ftp / 100)}</b>W en el más duro</span>` : ''}${rpmOf(p.blocks)}</div>${p.text ? `<p>${esc(p.text)}</p>` : ''}${p.sp ? `<p><a href="https://open.spotify.com/playlist/${encodeURIComponent(p.sp)}" target="_blank" rel="noopener">Abrir su lista en Spotify</a></p>` : ''}<div class="row">${startBtns}<button data-a="ed">${lib ? 'Copiar y editar' : 'Editar'}</button>${PREVIEW ? '' : '<button data-a="send">Enviar</button>'}${lib ? '' : '<button class="quiet" data-a="del">Borrar</button>'}</div></div>`);
   blocks(d.querySelector('canvas'), p.blocks, cfg.ftp || 1);
   for (const b of d.querySelectorAll('[data-a]')) b.onclick = async () => { const a = b.dataset.a; if (a === 'send') return shareOpen('plan', p, p.name); if (a === 'del') { if (await ask(`¿Borrar el entrenamiento «${p.name}»? Estará 30 días en la papelera.`)) { d.close(); await trash('plans', p.id); home(); } return; } d.close(); if (a === 'ed') return editPlan(p, lib); openPower(p, a === 'sim'); };
 }
 let ed = null;
 function editPlan(p, copy) {
-  ed = p && copy ? { id: uid(), created: Date.now(), blocks: p.blocks.map(b => ({ ...b })) } : p ? { ...p, blocks: p.blocks.map(b => ({ ...b })) } : { id: uid(), created: Date.now(), blocks: [{ s: 600, p: 55 }, ...Array.from({ length: 4 }, () => [{ s: 240, p: 105 }, { s: 180, p: 55 }]).flat(), { s: 600, p: 50 }] };
+  ed = p && copy ? { id: uid(), created: Date.now(), ...(p.sp ? { sp: p.sp } : {}), blocks: p.blocks.map(b => ({ ...b })) } : p ? { ...p, blocks: p.blocks.map(b => ({ ...b })) } : { id: uid(), created: Date.now(), blocks: [{ s: 600, p: 55 }, ...Array.from({ length: 4 }, () => [{ s: 240, p: 105 }, { s: 180, p: 55 }]).flat(), { s: 600, p: 50 }] };
   $('plTitle').textContent = p && !copy ? 'Editar entrenamiento' : 'Crear entrenamiento'; $('plName').value = p ? p.name : 'Series de 4 x 4 minutos'; $('plErr').hidden = true; $('dPlan').showModal(); rows();
 }
 function rows() {
   const box = $('plRows'); box.textContent = '';
   ed.blocks.forEach((b, i) => {
     const el = document.createElement('div'); el.className = 'blk';
-    el.innerHTML = `<label>Min<input type="number" min="0" max="300" value="${Math.floor(b.s / 60)}"></label><label>Seg<input type="number" min="0" max="59" value="${b.s % 60}"></label><label>% FTP<input type="number" min="20" max="250" value="${b.p}"></label><b></b><span class="row"><button title="Subir" aria-label="Subir el bloque ${i + 1}">▲</button><button title="Bajar" aria-label="Bajar el bloque ${i + 1}">▼</button><button title="Duplicar" aria-label="Duplicar el bloque ${i + 1}">⧉</button><button title="Quitar" aria-label="Quitar el bloque ${i + 1}">✕</button></span>`;
+    el.innerHTML = `<label>Min<input type="number" min="0" max="300" value="${Math.floor(b.s / 60)}"></label><label>Seg<input type="number" min="0" max="59" value="${b.s % 60}"></label><label>% FTP<input type="number" min="20" max="250" value="${b.p}"></label><label>Rpm<input type="number" min="40" max="130" placeholder="Libre" value="${b.c || ''}"></label><b></b><span class="row"><button title="Subir" aria-label="Subir el bloque ${i + 1}">▲</button><button title="Bajar" aria-label="Bajar el bloque ${i + 1}">▼</button><button title="Duplicar" aria-label="Duplicar el bloque ${i + 1}">⧉</button><button title="Quitar" aria-label="Quitar el bloque ${i + 1}">✕</button></span>`;
     const f = el.querySelectorAll('input'), w = el.querySelector('b'), watts = () => w.textContent = cfg.ftp ? nf(cfg.ftp * b.p / 100) + ' W' : ''; watts();
-    f.forEach(q => q.oninput = () => { b.s = Math.round(C.clamp(+f[0].value || 0, 0, 300) * 60 + C.clamp(+f[1].value || 0, 0, 59)); b.p = C.clamp(+f[2].value || 0, 0, 250); watts(); prev(); });
+    f.forEach(q => q.oninput = () => { b.s = Math.round(C.clamp(+f[0].value || 0, 0, 300) * 60 + C.clamp(+f[1].value || 0, 0, 59)); b.p = C.clamp(+f[2].value || 0, 0, 250); const c = Math.round(+f[3].value || 0); if (c >= 40 && c <= 130) b.c = c; else delete b.c; watts(); prev(); });
     const k = el.querySelectorAll('button'), B = ed.blocks, act = fn => () => { fn(); rows(); };
     k[0].onclick = act(() => i && B.splice(i - 1, 0, B.splice(i, 1)[0])); k[1].onclick = act(() => i < B.length - 1 && B.splice(i + 1, 0, B.splice(i, 1)[0])); k[2].onclick = act(() => B.splice(i, 0, { ...b })); k[3].onclick = act(() => B.splice(i, 1)); box.append(el);
   }); prev();
@@ -1185,7 +1190,7 @@ $('tvGo').onclick = async () => {
 /* TV por wifi: manda a la TV los mismos textos que se ven aquí, cuatro veces por segundo. */
 const DEV = uid(); // distingue esta ventana de otras con la misma cuenta
 const net = { on: false, clients: 0, busy: false, sent: null, tb: 0, t: 0 };
-const IDS = ['rName', 'vT', 'vP', 'vPa', 'vC', 'vH', 'vHa', 'vV', 'vVa', 'hG', 'hE', 'kDone', 'kLeft', 'uDone', 'uLeft', 'pW', 'pPct', 'pL1', 'pLeft', 'pNext', 'pTot', 'pD'];
+const IDS = ['rName', 'vT', 'vP', 'vPa', 'vC', 'vH', 'vHa', 'vV', 'vVa', 'hG', 'hE', 'kDone', 'kLeft', 'uDone', 'uLeft', 'pW', 'pPct', 'pL1', 'pLeft', 'pNext', 'pNextC', 'pTot', 'pD', 'pCad', 'pCadH'];
 const push = async (t, d) => { const r = await fetch('/api/tv/push?t=' + t, { method: 'POST', headers: { 'x-cota-dev': DEV }, body: JSON.stringify(d) }); if (r.ok) net.clients = (await r.json()).clients; };
 function tvShow(i) {
   net.on = i.on; net.clients = i.clients; $('tvOn').hidden = i.on; $('tvAddr').hidden = !i.on; if (!tvOn) for (const b of ['bTv', 'bTv2']) $(b).classList.toggle('lit', i.on && i.clients > 0); if (!i.on) return;

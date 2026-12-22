@@ -185,10 +185,10 @@
     const p = S.pls?.find(x => x.id === id), n = (p?.items || p?.tracks || {}).total || 0;
     S.player?.activateElement?.();
     await guard(async () => {
-      if (S.shuf) await api(`/me/player/shuffle?state=true&device_id=${dev}`, { method: 'PUT' }).catch(() => {});
+      await api(`/me/player/shuffle?state=${!!S.shuf}&device_id=${dev}`, { method: 'PUT' }).catch(() => {});
       await api(`/me/player/play?device_id=${dev}`, { method: 'PUT', body: { context_uri: 'spotify:playlist:' + id, ...(S.shuf && n > 1 ? { offset: { position: Math.floor(Math.random() * Math.min(n, 500)) } } : {}) } });
       S.pl = id; S.playing = true; keep();
-      if (S.shuf) await api(`/me/player/shuffle?state=true&device_id=${dev}`, { method: 'PUT' }).catch(() => {});
+      await api(`/me/player/shuffle?state=${!!S.shuf}&device_id=${dev}`, { method: 'PUT' }).catch(() => {});
       if (!local()) setTimeout(() => readState().catch(() => {}), 900);
     });
   }
@@ -265,7 +265,7 @@
   }
 
   /* ---------- Lo que usa la aplicación ---------- */
-  async function open() { S.open = true; if (!S.st) await status(); else setUi(); if (S.st?.connected) { start(); if (S.mode === 'connect') { devices().catch(() => {}); readState().catch(() => {}); } } }
+  async function open(pl) { S.open = true; if (pl) { if (!S.st) await status(); S.pl = pl; S.shuf = false; if (!S.playing) S.track = null; if ($('spPl')) $('spPl').value = S.pls?.some(p => p.id === pl) ? pl : ''; } if (!S.st) await status(); else setUi(); if (S.st?.connected) { start(); if (S.mode === 'connect') { devices().catch(() => {}); readState().catch(() => {}); } } }
   async function close() {
     S.open = false; S.tvWant = false; S.tvDev = ''; if (!S.playing) return;
     if (local()) { const p = S.player, v = S.vol / 100; for (let i = 1; i <= 10; i++) { await p.setVolume(v * (1 - i / 10)).catch(() => {}); await wait(90); } await p.pause().catch(() => {}); await p.setVolume(v).catch(() => {}); }

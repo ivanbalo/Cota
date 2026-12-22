@@ -102,15 +102,16 @@
     <div id="ghost" class="r"><span id="gL">Tu mejor marca</span><b id="gD"></b></div>
     <div class="g0 p"><span>Objetivo</span><b id="pW"></b><span id="pPct"></span><span id="pHr" hidden></span></div>
     <div class="p"><span id="pL1">Queda del bloque</span><b id="pLeft"></b></div>
-    <div class="p"><span>Después</span><b id="pNext"></b></div>
+    <div class="p"><span>Después</span><b id="pNext"></b><span id="pNextC"></span></div>
     <div class="p"><span>Queda en total</span><b id="pTot"></b></div>
-    <div class="p"><span>Distancia</span><b id="pD"></b></div>
+    <div class="p" id="pDB"><span>Distancia</span><b id="pD"></b></div>
+    <div class="p" id="pCadB" hidden><span>Cadencia objetivo</span><b id="pCad"></b><span id="pCadH"></span></div>
   </div>
   <canvas class="r" id="ahead" role="img" aria-label="Perfil de los próximos 2 kilómetros"></canvas>
   <canvas class="r" id="hrc" role="img" aria-label="Pulso de los últimos 10 minutos"></canvas>
   <canvas class="r" id="full" role="img" aria-label="Perfil completo"></canvas>
   <div id="ctl">
-    <div id="spot" class="r" role="group" aria-label="Spotify" hidden>
+    <div id="spot" role="group" aria-label="Spotify" hidden>
       <div id="spL"><img id="spArt" alt="" width="48" height="48" hidden><div id="spTx"><b id="spT">Spotify</b><small id="spA" aria-live="polite"></small></div></div>
       <div id="spCtl" hidden><button id="spPrev" class="ib" aria-label="Canción anterior"><svg class="i" aria-hidden="true"><use href="#i-prev"/></svg></button><button id="spPlay" class="ib" aria-label="Reproducir Spotify"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg></button><button id="spNext" class="ib" aria-label="Siguiente canción"><svg class="i" aria-hidden="true"><use href="#i-next"/></svg></button></div>
       <div id="spR"><span id="spCtl2" hidden><button id="spShuf" class="ib" aria-pressed="false" aria-label="Orden aleatorio" title="Orden aleatorio"><svg class="i" aria-hidden="true"><use href="#i-shuf"/></svg></button><input type="range" id="spVol" min="0" max="100" step="5" aria-label="Volumen de Spotify"></span>

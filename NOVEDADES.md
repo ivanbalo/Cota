@@ -1,4 +1,10 @@
-# Novedades de Cota, versión 32
+# Novedades de Cota, versión 33
+
+- **Cadencia objetivo.** Cada bloque de un entrenamiento por potencia puede llevar sus rpm. Mientras pedaleas ves la cadencia que toca, si tienes que subir o bajar y la del bloque siguiente. También en la TV.
+- **Cadencia en el editor.** Al crear o editar un entrenamiento, cada bloque tiene un campo «Rpm». Si lo dejas vacío, la cadencia es libre.
+- **Lista de Spotify de cada entrenamiento.** Un entrenamiento puede llevar su lista: la abres desde su ficha o la pones desde el reproductor, que ahora también sale en los entrenos por potencia que tienen lista.
+
+# Novedades de la versión 32
 
 - **Pulso alineado con el perfil.** El gráfico de pulso va en el mismo tramo y a la misma escala que el perfil: cada punto del pulso queda debajo del trozo de subida donde lo tuviste. Ahora también en la TV.
 - **Datos antes de empezar.** La cadencia, la potencia y el pulso se ven en cuanto llegan, sin esperar a pulsar Empezar. Si al pedalear no llegan datos de la bici, Cota lo avisa.

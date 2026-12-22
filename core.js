@@ -417,6 +417,7 @@ class PowerRide extends Ride {
   /* Bloques por pulso ({hz: zona 1-5}): la bici ajusta los vatios poco a poco para que el pulso quede en la zona. */
   hrTarget() { const b = this.block(); if (!b || !this.plan[b.i].hz) return null; const z = HRZ[this.plan[b.i].hz - 1], m = this.cfg.fcMax || 185; return { lo: Math.round(z[1] * m / 100), hi: Math.round(z[2] * m / 100), bpm: Math.round((z[1] + z[2]) / 2 * m / 100 * this.adj / 100), z: this.plan[b.i].hz }; }
   pct() { const t = this.hrTarget(); if (t) { const i = this.block().i; if (this.hb !== i) { const start = this.cfg.ftp * HRZ[t.z - 1][3] / 100; this.hw = this.hb == null || !this.hw ? start : (this.hw + start) / 2; this.hb = i; } return clamp(this.hw / this.cfg.ftp * 100, 0, 250); } return clamp(this.plan ? this.block().p * this.adj / 100 : this.adj, 0, 250); }
+  cadence() { const b = this.block(); return b && this.plan[b.i].c || 0; } // cadencia que pide el bloque, o 0
   watts() { return Math.round(clamp(this.cfg.ftp * this.pct() / 100, 0, 1500)); }
   adjust(n) { this.adj = clamp(this.adj + n, this.plan ? 50 : 20, this.plan ? 150 : 250); }
   skip() { if (!this.plan || this.state === 'ready') return; this.el = this.block().end; if (this.el >= this.length) this.state = this.samples.length ? 'done' : this.state; }

@@ -29,7 +29,7 @@ FILES['/manifest.webmanifest'] = ['manifest.webmanifest', 'application/manifest+
 const STORES = ['routes', 'rides', 'plans'];
 let CATALOGO = null; // se crea al arrancar, más abajo
 const TRAZA = process.env.COTA_TRAZADO || 'https://valhalla1.openstreetmap.de/route?json=', LUGAR = process.env.COTA_LUGARES || 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=es&q=';
-const VERSION = '32';
+const VERSION = '33';
 const states = new Map(), DAY = 864e5;
 class Fail extends Error { constructor(code, msg) { super(msg); this.code = code; } }
 /* Límite de intentos por ventana de tiempo. Detrás de un proxy, la dirección real es la última de X-Forwarded-For. */
@@ -70,9 +70,16 @@ function open(user) {
    Se ponen una sola vez en esa cuenta y nadie más los ve. */
 const SEEDS = new Map(); try { for (const f of fs.readdirSync(path.join(__dirname, 'semillas'))) if (/^[0-9a-f]{64}\.json$/.test(f)) SEEDS.set(f.slice(0, 64), JSON.parse(fs.readFileSync(path.join(__dirname, 'semillas', f), 'utf8'))); } catch {}
 const activeProgram = u => { const s = u.settings || {}; return (s.programs || []).find(p => p.id === s.progActive) || s.program || null; };
+function plantPacks(u, sd) { // paquetes de entrenamientos: van a «Entrenar por potencia» de esa cuenta, cada paquete una sola vez
+  for (const k of sd?.packs || []) {
+    if ((u.seeds || []).includes(k.id)) continue;
+    try { fs.mkdirSync(dirOf(u, 'plans'), { recursive: true, mode: 0o700 }); for (const p of k.plans) { const f = path.join(dirOf(u, 'plans'), p.id + '.json'); if (!fs.existsSync(f)) { fs.writeFileSync(f + '.tmp', JSON.stringify(p), { mode: 0o600 }); fs.renameSync(f + '.tmp', f); } } } catch (e) { console.error('Entrenamientos preparados:', e.message); continue; }
+    u.seeds = [...(u.seeds || []), k.id]; save(); console.log('Entrenamientos preparados añadidos a una cuenta:', k.id);
+  }
+}
 function plantSeeds(u) {
   const sd = SEEDS.size && u?.email && SEEDS.get(crypto.createHash('sha256').update(String(u.email).trim().toLowerCase()).digest('hex'));
-  if (!sd || (u.seeds || []).includes(sd.id)) return;
+  plantPacks(u, sd); if (!sd || (u.seeds || []).includes(sd.id)) return;
   u.settings ||= {}; if (sd.program) { const p = { id: 'semilla-' + sd.id, ...JSON.parse(JSON.stringify(sd.program)) }; u.settings.programs = [...(u.settings.programs || []).filter(x => x.id !== p.id), p]; u.settings.progActive = p.id; }
   u.seeds = [...(u.seeds || []), sd.id]; save(); console.log('Plan preparado añadido a una cuenta:', sd.id);
 }
