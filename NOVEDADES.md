@@ -1,4 +1,16 @@
-# Novedades de Cota, versión 29
+# Novedades de Cota, versión 30
+
+- **Reproductor de Spotify centrado.** Los mandos de anterior, pausa y siguiente van en el centro de la barra, con los iconos bien centrados.
+- **Tu pulso debajo del perfil.** El perfil de desnivel bajo el mapa ocupa menos y debajo sale tu pulso de los últimos 10 minutos, con el color de cada zona.
+- **Mapa más limpio.** Ya no sale el texto de Leaflet ni el del IGN en la ruta ni en la TV. Queda solo un «© IGN» pequeño, que pide la licencia de sus fotos.
+- **Nombres de pueblos y ciudades.** El satélite lleva encima los nombres de pueblos, ciudades y carreteras, y una etiqueta abajo dice por dónde pasas, también en la TV.
+- **Editar la lista de entrenos.** Con «Editar la lista» eliges varios entrenos y los borras de una vez.
+- **Imagen para compartir.** En el resumen, una imagen con el mapa y tus datos, como las de Strava, para descargarla o compartirla.
+- **Capturas del recorrido.** Tres imágenes de distintos momentos de la ruta con tus datos en ese punto. Strava no deja que otras aplicaciones suban fotos, así que al subir la actividad Cota te las ofrece para añadirlas desde la app de Strava.
+- **Filtros de distancia por tramos.** Menos de 30 km, de 30 a 50, de 50 a 70, de 70 a 100 y 100 km o más.
+- **Novedades al entrar.** La primera vez que entras tras una actualización, una ventana te cuenta lo nuevo.
+
+# Novedades de la versión 29
 
 - **Spotify suena en la TV mientras compartes.** Al compartir una ruta en la TV, la música pasa sola a ella y los mandos de Cota la manejan allí. La pantalla de Cota en la TV se apunta como altavoz de Spotify («Cota TV»); si esa TV no puede, Cota usa la app de Spotify de la TV; si tampoco, sigue en el ordenador y lo avisa. Al dejar de compartir vuelve al ordenador, y en el desplegable puedes elegir a mano dónde suena. Se quita en Ajustes, «Spotify en la TV».
 - **App de la TV Samsung 1.1.0:** hay que reinstalarla para que la TV pueda hacer de altavoz de Spotify (TV-SAMSUNG.md, pasos 1 y 6).

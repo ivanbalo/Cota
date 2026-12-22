@@ -22,14 +22,14 @@ const FILES = { '/': ['index.html', 'text/html; charset=utf-8'], '/core.js': ['c
   '/leaflet.js': ['leaflet/leaflet.js', 'text/javascript; charset=utf-8'], '/leaflet.css': ['leaflet/leaflet.css', 'text/css; charset=utf-8'] };
 FILES['/manual'] = ['manual.html', 'text/html; charset=utf-8']; FILES['/vuelo'] = ['vuelo.html', 'text/html; charset=utf-8'];
 for (const f of ['maplibre-gl.js', 'maplibre-gl.css']) FILES['/maplibre/' + f] = ['maplibre/' + f, f.endsWith('js') ? 'text/javascript; charset=utf-8' : 'text/css; charset=utf-8'];
-for (const f of ['app.js', 'music.js', 'app.css', 'rutas-asturias.js', 'zonas.js', 'mapa.js', 'planes.js', 'vuelo.js', 'spotify.js', 'sw.js']) FILES['/' + f] = [f, (f.endsWith('js') ? 'text/javascript' : 'text/css') + '; charset=utf-8'];
+for (const f of ['app.js', 'music.js', 'app.css', 'rutas-asturias.js', 'zonas.js', 'mapa.js', 'planes.js', 'vuelo.js', 'spotify.js', 'imagen.js', 'sw.js']) FILES['/' + f] = [f, (f.endsWith('js') ? 'text/javascript' : 'text/css') + '; charset=utf-8'];
 for (const f of ['barlow-latin-400-normal', 'barlow-latin-500-normal', 'barlow-latin-600-normal', 'barlow-condensed-latin-600-normal', 'barlow-condensed-latin-700-normal']) FILES[`/fuentes/${f}.woff2`] = [`fuentes/${f}.woff2`, 'font/woff2'];
 for (const f of ['icono-180.png', 'icono-192.png', 'icono-512.png']) FILES['/' + f] = ['iconos/' + f, 'image/png'];
 FILES['/manifest.webmanifest'] = ['manifest.webmanifest', 'application/manifest+json; charset=utf-8'];
 const STORES = ['routes', 'rides', 'plans'];
 let CATALOGO = null; // se crea al arrancar, más abajo
 const TRAZA = process.env.COTA_TRAZADO || 'https://valhalla1.openstreetmap.de/route?json=', LUGAR = process.env.COTA_LUGARES || 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=es&q=';
-const VERSION = '29';
+const VERSION = '30';
 const states = new Map(), DAY = 864e5;
 class Fail extends Error { constructor(code, msg) { super(msg); this.code = code; } }
 /* Límite de intentos por ventana de tiempo. Detrás de un proxy, la dirección real es la última de X-Forwarded-For. */
@@ -66,7 +66,15 @@ function open(user) {
   D.sessions[sha(t)] = { user: user.id, exp: Date.now() + 90 * DAY }; save();
   return { 'set-cookie': `cota=${t}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${90 * 86400}${SEC}` };
 }
-const pub = u => ({ id: u.id, email: u.email, name: alias(u), color: colorOf(u), first: D.users[0] === u, settings: u.settings || {}, strava: { configured: !!(u.strava?.clientId && u.strava?.clientSecret), connected: !!u.strava?.refresh, athlete: u.strava?.athlete || '', clientId: u.strava?.clientId || '', read: /read_all|activity:read/.test(u.strava?.scope || '') }, spotify: spotPub(u) });
+/* Planes preparados para una cuenta concreta (carpeta semillas, con el nombre de la huella SHA-256 de su correo).
+   Se ponen una sola vez en esa cuenta y nadie más los ve. */
+const SEEDS = new Map(); try { for (const f of fs.readdirSync(path.join(__dirname, 'semillas'))) if (/^[0-9a-f]{64}\.json$/.test(f)) SEEDS.set(f.slice(0, 64), JSON.parse(fs.readFileSync(path.join(__dirname, 'semillas', f), 'utf8'))); } catch {}
+function plantSeeds(u) {
+  const sd = SEEDS.size && u?.email && SEEDS.get(crypto.createHash('sha256').update(String(u.email).trim().toLowerCase()).digest('hex'));
+  if (!sd || (u.seeds || []).includes(sd.id)) return;
+  u.settings ||= {}; if (sd.program) u.settings.program = JSON.parse(JSON.stringify(sd.program)); u.seeds = [...(u.seeds || []), sd.id]; save(); console.log('Plan preparado añadido a una cuenta:', sd.id);
+}
+const pub = u => (plantSeeds(u), { id: u.id, email: u.email, name: alias(u), color: colorOf(u), first: D.users[0] === u, settings: u.settings || {}, strava: { configured: !!(u.strava?.clientId && u.strava?.clientSecret), connected: !!u.strava?.refresh, athlete: u.strava?.athlete || '', clientId: u.strava?.clientId || '', read: /read_all|activity:read/.test(u.strava?.scope || '') }, spotify: spotPub(u) });
 
 /* ---------- Strava, con las claves de cada usuario ---------- */
 async function token(u, params) {
@@ -152,7 +160,7 @@ async function challenge(req, res, p, post, wait) {
   pend.set(ticket, { ...p, code: sha(ticket + code), tries: 0, end: Date.now() + 9e5 }); send(res, 200, { ticket });
 }
 function create(p) {
-  const u = { id: crypto.randomBytes(8).toString('hex'), email: p.email, created: new Date().toISOString(), settings: {}, strava: {}, salt: p.salt, hash: p.hash };
+  const u = { id: crypto.randomBytes(8).toString('hex'), email: p.email, created: new Date().toISOString(), settings: { seenVer: +VERSION }, strava: {}, salt: p.salt, hash: p.hash };
   const adopt = !D.users.length && fs.existsSync(OLD); if (adopt) try { u.strava = JSON.parse(fs.readFileSync(OLD, 'utf8')); } catch {}
   D.users.push(u); save(); if (adopt && u.strava.clientId) fs.unlinkSync(OLD); return u; // ya está dentro de la cuenta
 }
@@ -283,7 +291,7 @@ const PRIVATE = {
     }
     if (['techno', 'bacalao', 'edm', 'euro', 'sorpresa'].includes(j.genre)) s.genre = j.genre;
     for (const k of ['auto', 'music', 'coast', 'tvSound', 'tvWait', 'tvNews', 'rankOn', 'mailWeek', 'spTv']) if (typeof j[k] === 'boolean') s[k] = j[k];
-    for (const [k, a, b] of [['fcMax', 100, 230], ['fcRep', 30, 110]]) if (Number.isFinite(j[k])) s[k] = Math.round(Math.min(b, Math.max(a, j[k]))); else if (j[k] === 0 || j[k] === null) delete s[k];
+    for (const [k, a, b] of [['fcMax', 100, 230], ['fcRep', 30, 110], ['seenVer', 0, 99999]]) if (Number.isFinite(j[k])) s[k] = Math.round(Math.min(b, Math.max(a, j[k]))); else if (j[k] === 0 || j[k] === null) delete s[k];
     if (typeof j.alias === 'string') { const a = j.alias.replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 30); if (a) s.alias = a; else delete s.alias; }
     if (typeof j.color === 'string' && /^#[0-9a-f]{6}$/i.test(j.color)) s.color = j.color;
     if (j.prof && typeof j.prof === 'object') s.prof = { win: [1000, 2000, 5000, 10000].includes(j.prof.win) ? j.prof.win : 2000, col: j.prof.col === 'alt' ? 'alt' : 'pend', km: j.prof.km !== false, rivals: j.prof.rivals !== false, ex: [1, 1.5, 2].includes(j.prof.ex) ? j.prof.ex : 1 };
@@ -510,6 +518,64 @@ Object.assign(PRIVATE, {
     } catch (e) { console.error('Spotify:', e.message); return out(false, 'error', 'Spotify no ha dado permiso. Vuelve a Cota para revisar la aplicación de Spotify.'); }
     out(true, 'ok', 'Spotify conectado. Ya puedes cerrar esta ventana.');
   },
+});
+
+/* ---------- Mapas para las imágenes y el lugar por el que pasas ----------
+   Las fotos de satélite y los nombres se piden aquí para que el navegador pueda dibujarlos en una imagen (mismo origen).
+   El lugar sale del servicio de direcciones del IGN (CartoCiudad) y se guarda por zonas de unos 500 m. */
+const TILE_SRC = {
+  orto: (z, x, y) => `https://www.ign.es/wmts/pnoa-ma?layer=OI.OrthoimageCoverage&style=default&tilematrixset=GoogleMapsCompatible&Service=WMTS&Request=GetTile&Version=1.0.0&Format=image/jpeg&TileMatrix=${z}&TileCol=${x}&TileRow=${y}`,
+  nombres: (z, x, y) => `https://www.ign.es/wmts/ign-base?layer=IGNBaseOrto&style=default&tilematrixset=GoogleMapsCompatible&Service=WMTS&Request=GetTile&Version=1.0.0&Format=image/png&TileMatrix=${z}&TileCol=${x}&TileRow=${y}`,
+  esri: (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`
+};
+if (process.env.COTA_TILES_MOCK) for (const k of Object.keys(TILE_SRC)) TILE_SRC[k] = (z, x, y) => `${process.env.COTA_TILES_MOCK}/${k}/${z}/${x}/${y}`; // pruebas
+const CARTO = process.env.COTA_CARTOCIUDAD || 'https://www.cartociudad.es';
+const tileCache = new Map(), placeCache = new Map();
+const lru = (m, k, v, max) => { m.delete(k); m.set(k, v); if (m.size > max) m.delete(m.keys().next().value); };
+Object.assign(PRIVATE, {
+  async 'GET /api/tile'(u, req, res, q) {
+    const l = q.get('l'), z = +q.get('z'), x = +q.get('x'), y = +q.get('y');
+    if (!TILE_SRC[l] || !Number.isInteger(z) || z < 3 || z > 19 || !Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= 2 ** z || y >= 2 ** z) throw new Fail(400, 'Tesela no válida.');
+    hit('tile ' + u.id, 900, 6e4); const k = `${l}/${z}/${x}/${y}`;
+    let t = tileCache.get(k);
+    if (!t) {
+      const r = await fetch(TILE_SRC[l](z, x, y), { headers: { 'user-agent': 'Cota/' + VERSION }, signal: AbortSignal.timeout(8000) }).catch(() => null);
+      if (!r || !r.ok) throw new Fail(502, 'No llega la imagen del mapa.');
+      t = { type: r.headers.get('content-type') || 'image/jpeg', b: Buffer.from(await r.arrayBuffer()) }; lru(tileCache, k, t, 1500);
+    }
+    res.writeHead(200, { 'content-type': t.type, 'cache-control': 'private, max-age=604800' }); res.end(t.b);
+  },
+  async 'GET /api/lugar'(u, req, res, q) {
+    const lat = +q.get('lat'), lon = +q.get('lon'); if (!isFinite(lat) || !isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) throw new Fail(400, 'Posición no válida.');
+    const k = Math.round(lat * 200) + ',' + Math.round(lon * 200); let p = placeCache.get(k);
+    if (p === undefined) {
+      hit('lugar ' + u.id, 120, 6e4);
+      const inSp = lat > 27 && lat < 44.5 && lon > -18.5 && lon < 4.6;
+      const j = inSp ? await fetch(`${CARTO}/geocoder/api/geocoder/reverseGeocode?lon=${lon.toFixed(5)}&lat=${lat.toFixed(5)}`, { signal: AbortSignal.timeout(5000) }).then(r => r.ok ? r.json() : { fail: 1 }).catch(() => ({ fail: 1 })) : null;
+      const name = j && (j.poblacion || j.muni) ? String(j.poblacion || j.muni).split('/')[0].trim() : '';
+      p = name ? { name, muni: j.muni || '', prov: j.province || '' } : null; if (!j?.fail) lru(placeCache, k, p, 20000);
+    }
+    send(res, 200, p || {});
+  },
+});
+
+/* Novedades: las de NOVEDADES.md desde la versión que vio la cuenta, para la ventana que sale al entrar tras una actualización */
+let NEWS = null;
+function newsList() {
+  if (NEWS) return NEWS; NEWS = [];
+  try {
+    let cur = null;
+    for (const l of fs.readFileSync(path.join(__dirname, 'NOVEDADES.md'), 'utf8').split('\n')) {
+      const h = /^#\s.*versi[oó]n\s+(\d+)/i.exec(l); if (h) { cur = { v: +h[1], items: [] }; NEWS.push(cur); continue; }
+      const it = /^-\s+(.*)$/.exec(l); if (!cur || !it) continue;
+      const m = /^\*\*(.+?)\*\*\s*(.*)$/.exec(it[1]), clean = t => t.replace(/\*\*|`/g, '').trim();
+      cur.items.push(m ? { t: clean(m[1]).replace(/\.$/, ''), d: clean(m[2]) } : { t: '', d: clean(it[1]) });
+    }
+  } catch {}
+  return NEWS;
+}
+Object.assign(PRIVATE, {
+  'GET /api/novedades'(u, req, res, q) { const from = +q.get('desde') || 0; send(res, 200, { version: +VERSION, list: newsList().filter(x => x.v > from && x.v <= +VERSION).slice(0, 3) }); },
 });
 
 /* Archivos de la aplicación, comprimidos y con ETag para que el móvil no los descargue cada vez. */

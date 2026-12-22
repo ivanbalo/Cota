@@ -19,7 +19,7 @@
 #cover{position:absolute;z-index:999;left:0;top:0;right:0;bottom:0;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:5vw}#cover h1{font:700 8vw/1 C,sans-serif;margin:0 0 2vh}#cover p{font-size:2.4vw;margin:0;color:#ccc}
 #tot{display:flex;flex-wrap:wrap;justify-content:center;margin-top:4vh}#tot div{width:20vw;padding:2vh 1vw;text-align:left}#tot b{font-size:3.8vw}
 #lost{position:absolute;z-index:1000;right:2vw;bottom:2vh;background:#e23b2e;padding:1vh 1.4vw}
-.leaflet-control-attribution span{display:inline;color:inherit}.leaflet-control-attribution{font-size:1vw!important}
+#lugar.hide{display:none}#lugar{display:flex;align-items:center;line-height:1.1;position:absolute;left:1.2vw;bottom:1.4vh;z-index:600;margin:0;background:rgba(0,0,0,.76);color:#fff;border-radius:99px;padding:.7vh 1.4vw .7vh 1.1vw;font-weight:600;font-family:"Barlow Condensed",sans-serif;font-size:2vw;white-space:nowrap;max-width:60%;overflow:hidden;text-overflow:ellipsis}#lugar:before{content:"";display:inline-block;width:.8vw;height:.8vw;border-radius:50%;background:#ffd60a;margin-right:.7vw;flex:none}#mapCred{position:absolute;right:.5vw;bottom:.3vh;z-index:600;font-size:.62vw;color:#fff;opacity:.4}
 #gear{position:absolute;z-index:1000;right:1.2vw;top:1.8vh;width:24vw;height:15vh;background:#202124;border-radius:8px}#gear i,#gear u{position:absolute;bottom:2vh;width:.35vw;margin-left:-.17vw;border-radius:1vw;background:#7e8498}#gear i.on{width:.95vw;margin-left:-.47vw;background:#2196f3}#gear u{background:#777;bottom:5vh;height:5vh}
 .pw.gr #cv{top:19vh;height:calc(100% - 19vh)}
 /* En vertical: móvil o tableta usados como segunda pantalla */
@@ -36,7 +36,7 @@ html.see #top{right:calc(3vw + max(11vw,150px))}html.see #top #vT{padding-right:
 <div id="snd" class="hide">Pulsa OK en el mando para oír la música</div>
 <div id="top"><b id="rName"></b><b id="vT">0:00</b></div>
 <div id="L"><div><span>Potencia, W</span><b id="vP">0</b><span id="vPa"></span></div><div><span>Cadencia, rpm</span><b id="vC">0</b><span></span></div><div><span>Pulso, ppm</span><b id="vH">--</b><span id="vHa"></span></div><div><span>Velocidad, km/h</span><b id="vV">0</b><span id="vVa"></span></div></div>
-<div id="mid"><div id="gear" class="hide"></div><div id="leaf" class="r"></div><div id="dot" class="r"></div><canvas id="mini" class="r"></canvas><canvas id="cv"></canvas><div id="msg" class="hide"><em id="msgT"></em></div><div id="oBox" class="r hide"></div></div>
+<div id="mid"><div id="gear" class="hide"></div><div id="leaf" class="r"></div><div id="dot" class="r"></div><canvas id="mini" class="r"></canvas><canvas id="cv"></canvas><div id="msg" class="hide"><em id="msgT"></em></div><div id="oBox" class="r hide"></div><p id="lugar" class="r hide"><span id="lugarN"></span></p><span id="mapCred" class="r">© IGN</span></div>
 <div id="R">
  <div class="r"><span>Pendiente</span><b id="hG"></b><span id="hE"></span></div><div class="two r"><div><span>Recorrido</span><b id="kDone"></b></div><div><span>Te queda</span><b id="kLeft"></b></div></div><div class="two r"><div><span>Subido</span><b id="uDone"></b></div><div><span>Por subir</span><b id="uLeft"></b></div></div>
  <div id="climb" class="r"><span id="c0"></span><b id="c1"></b><span id="c2"></span><div id="bar"><div id="barI"></div></div></div><div id="gBox" class="r hide"><span id="gL">Tu mejor marca</span><b id="gD"></b></div>
@@ -66,9 +66,10 @@ function trail(id,m,big){var k=ctx(id),x=k.x,c=Math.cos(R.lat[0]*Math.PI/180),a=
  var s=Math.min(k.w*.86/((b-a)*c||1e-9),k.h*.86/((f-e)||1e-9));function X(v){return k.w/2+(v-(a+b)/2)*c*s}function Y(v){return k.h/2-(v-(e+f)/2)*s}
  function line(to,st,w){x.strokeStyle=st;x.lineWidth=w;x.lineJoin='round';x.beginPath();for(var j=0;j<=to;j+=3)x.lineTo(X(R.lon[j]),Y(R.lat[j]));x.stroke()}
  line(R.n,'#fff',big?6:3);line(m/R.total*R.n,'#ffd60a',big?8:4);x.fillStyle='#ffd60a';x.strokeStyle='#000';x.lineWidth=4;x.beginPath();x.arc(X(at(R.lon,m)),Y(at(R.lat,m)),big?14:8,0,7);x.fill();x.stroke()}
-function openMap(){if(map){map.remove();map=null}mapFor=R.id;tiles=0;if(!R.spain||!window.L)return;
- map=L.map('leaf',{zoomControl:false,dragging:false,keyboard:false,fadeAnimation:false,zoomAnimation:false}).setView([at(R.lat,d),at(R.lon,d)],17);
- L.tileLayer(R.tiles,{maxNativeZoom:19,maxZoom:19,keepBuffer:3,attribution:'PNOA, © Instituto Geográfico Nacional de España'}).on('tileload',function(){tiles++}).addTo(map);
+function openMap(){if(map){map.remove();map=null}mapFor=R.id;tiles=0;show('mapCred',!!(R.spain&&window.L));if(!R.spain||!window.L)return;
+ map=L.map('leaf',{zoomControl:false,attributionControl:false,dragging:false,keyboard:false,fadeAnimation:false,zoomAnimation:false}).setView([at(R.lat,d),at(R.lon,d)],17);
+ L.tileLayer(R.tiles,{maxNativeZoom:19,maxZoom:19,keepBuffer:3}).on('tileload',function(){tiles++}).addTo(map);
+ L.tileLayer('https://www.ign.es/wmts/ign-base?layer=IGNBaseOrto&style=default&tilematrixset=GoogleMapsCompatible&Service=WMTS&Request=GetTile&Version=1.0.0&Format=image/png&TileMatrix={z}&TileCol={x}&TileRow={y}',{maxNativeZoom:19,maxZoom:19,keepBuffer:2,opacity:.95}).addTo(map);
  var p=[];for(var i=0;i<=R.n;i++)p.push([R.lat[i],R.lon[i]]);L.polyline(p,{color:'#000',weight:12,opacity:.6}).addTo(map);L.polyline(p,{color:'#ffd60a',weight:7}).addTo(map)}
 function blocks(){var k=ctx('cv'),x=k.x,t=0,top=125,i,a=0,s=B.segs;for(i=0;i<s.length;i++){t+=s[i][0];top=Math.max(top,s[i][1]+12)}function Y(p){return k.h-Math.min(p,top)/top*(k.h-10)}
  x.font='700 '+Math.round(k.h*.05)+'px C,sans-serif';x.textAlign='center';
@@ -144,7 +145,7 @@ function unit(i,v){var e=$(i),s=v.split(' ');if(e._v===v)return;e._v=v;e.textCon
 var KV={kDone:1,kLeft:1,uDone:1,uLeft:1,pD:1};
 function gear(v){var a=[],i,m,h='';if(v&&v.n)for(i=1;i<=v.of;i++)a.push([i===v.n,30+70*i/v.of]);else if(v&&v.rings.length){m=v.rings[v.rings.length-1];for(i=0;i<v.rings.length;i++)a.push([v.rings[i]===v.ft,v.rings[i]/m*100]);a.push(null);for(i=0;i<v.cogs.length;i++)a.push([v.cogs[i]===v.rt,v.cogs[i]/v.cogs[0]*100])}
  for(i=0;i<a.length;i++){var X='left:'+(6+88*i/(a.length-1)).toFixed(1)+'%';h+=a[i]?'<i class="'+(a[i][0]?'on':'')+'" style="'+X+';height:'+(a[i][1]*.72).toFixed(1)+'%"></i>':'<u style="'+X+'"></u>'}if(gear.h===h)return;gear.h=h;show('gear',a.length>0);$('gear').innerHTML=h;miniAt=-1}
-function state(q){coding=false;gear(q.gear);music(q.mus,q.bp);spWant(!!q.sp);var was=S;S=q;S.since=was&&was.mode===q.mode&&was.route===q.route?was.since:Date.now();for(var i in q.t)if(KV[i])unit(i,q.t[i]);else put(i,q.t[i]);
+function state(q){coding=false;gear(q.gear);music(q.mus,q.bp);spWant(!!q.sp);show('lugar',!!q.lugar&&q.mode==='ride');put('lugarN',q.lugar||'');var was=S;S=q;S.since=was&&was.mode===q.mode&&was.route===q.route?was.since:Date.now();for(var i in q.t)if(KV[i])unit(i,q.t[i]);else put(i,q.t[i]);
  show('msg',!!q.msg);put('msgT',q.msg||'');show('gBox',!!q.gTxt);put('gD',q.gTxt||'');put('gL',q.gName?'Contra '+q.gName:'Tu mejor marca');oth(q);$('gD').style.color=q.gOk?'#4cc268':'#ff6b5e';
  if(q.climb){put('c0',q.climb[0]||'');put('c1',q.climb[1]||'');put('c2',q.climb[2]||'');show('bar',q.climb[3]!=null);if(q.climb[3]!=null)$('barI').style.width=q.climb[3]+'%'}
  if(q.mode==='power'&&(!was||was.mode!=='power'))show('cv',true);

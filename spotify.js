@@ -52,7 +52,7 @@
     $('spGo').hidden = st.connected && !S.err.startsWith('!');
     $('spGo').textContent = st.connected ? 'Volver a iniciar sesión' : st.clientId ? 'Iniciar sesión con Spotify' : 'Conectar Spotify';
     $('spOpt').hidden = !(st.clientId && (!st.connected || S.err));
-    $('spCtl').hidden = $('spPl').hidden = !ready; $('spDev').hidden = !(ready && (S.mode === 'connect' || S.devs.length > 1));
+    $('spCtl').hidden = $('spCtl2').hidden = $('spPl').hidden = !ready; $('spDev').hidden = !(ready && (S.mode === 'connect' || S.devs.length > 1));
     const art = t?.album?.images?.slice().sort((a, b) => a.width - b.width).find(i => i.width >= 60) || t?.album?.images?.[0];
     $('spArt').hidden = !art; if (art && $('spArt').src !== art.url) $('spArt').src = art.url;
     $('spT').textContent = !st.connected ? 'Spotify' : t ? t.name : S.starting ? 'Preparando Spotify' : ready ? (S.pl ? 'Pulsa reproducir' : 'Elige una lista') : 'Spotify';

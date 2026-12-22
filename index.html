@@ -19,6 +19,7 @@
 <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
 <symbol id="i-tv" viewBox="0 0 24 24"><rect x="2.500" y="4.500" width="19" height="12.500" rx="1.500"/><path d="M8 20.500h8"/></symbol>
 <symbol id="i-mus" viewBox="0 0 24 24"><circle cx="7" cy="18" r="3"/><circle cx="17.500" cy="15.500" r="3"/><path d="M10 18V5.500L20.500 3v12.500"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6.500-6.300-6.500-11.200A6.500 6.500 0 0 1 18.500 9.800C18.500 14.700 12 21 12 21z"/><circle cx="12" cy="9.800" r="2.400"/></symbol>
 <symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z" fill="currentColor" stroke="none"/></symbol>
 <symbol id="i-next" viewBox="0 0 24 24"><path d="M6 5.500v13l9-6.500z" fill="currentColor"/><path d="M18 5.500v13"/></symbol><symbol id="i-prev" viewBox="0 0 24 24"><path d="M18 5.500v13l-9-6.500z" fill="currentColor"/><path d="M6 5.500v13"/></symbol>
 <symbol id="i-shuf" viewBox="0 0 24 24"><path d="M3 7h3.500c5 0 6 10 11 10H21M3 17h3.500c1.800 0 3-1.300 4-3M14 9.300c.9-1.300 2-2.300 3.500-2.300H21M18 4l3 3-3 3M18 14l3 3-3 3"/></symbol>
@@ -56,13 +57,13 @@
   <main>
     <p id="noBt" hidden></p>
     <section class="shelf" id="rutas"><header><h2>Rutas</h2><button id="bGpx"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Subir GPX</button><button id="bMk"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Crear ruta</button><button id="bImp"><svg class="i" aria-hidden="true"><use href="#i-up"/></svg>Importar de Strava</button><button class="arrow" data-d="-1" aria-label="Rutas anteriores"><svg class="i" aria-hidden="true"><use href="#i-l"/></svg></button><button class="arrow" data-d="1" aria-label="Más rutas"><svg class="i" aria-hidden="true"><use href="#i-r"/></svg></button></header>
-      <div id="filt" role="search"><label id="fTxL">Buscar<input id="fTx" type="search" placeholder="Angliru, Aller, Llanes" autocomplete="off"></label><label>País<select id="fPais"></select></label><label>Provincia<select id="fProv"></select></label><label>Distancia<select id="fKm"><option value="">Cualquiera</option><option value="0-30">Menos de 30 km</option><option value="0-50">Menos de 50 km</option><option value="0-70">Menos de 70 km</option><option value="70-99999">70 km o más</option></select></label><label>Desnivel<select id="fUp"><option value="">Cualquiera</option><option value="0-200">Menos de 200 m</option><option value="200-500">De 200 a 500 m</option><option value="500-1000">De 500 a 1.000 m</option><option value="1000-99999">1.000 m o más</option></select></label><p><span id="fN" role="status"></span><button id="fClear" class="quiet" hidden>Quitar filtros</button></p></div>
+      <div id="filt" role="search"><label id="fTxL">Buscar<input id="fTx" type="search" placeholder="Angliru, Aller, Llanes" autocomplete="off"></label><label>País<select id="fPais"></select></label><label>Provincia<select id="fProv"></select></label><label>Distancia<select id="fKm"><option value="">Cualquiera</option><option value="0-30">Menos de 30 km</option><option value="30-50">De 30 a 50 km</option><option value="50-70">De 50 a 70 km</option><option value="70-100">De 70 a 100 km</option><option value="100-99999">100 km o más</option></select></label><label>Desnivel<select id="fUp"><option value="">Cualquiera</option><option value="0-200">Menos de 200 m</option><option value="200-500">De 200 a 500 m</option><option value="500-1000">De 500 a 1.000 m</option><option value="1000-99999">1.000 m o más</option></select></label><p><span id="fN" role="status"></span><button id="fClear" class="quiet" hidden>Quitar filtros</button></p></div>
       <div class="rail" id="routes"></div></section>
     <section class="shelf" id="plan"><header><h2>Tu plan</h2><p id="planLine" class="soft"></p></header><div id="planBox"></div></section>
     <section class="shelf" id="potencia"><header><h2>Entrenar por potencia</h2><button id="bPlan"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Crear</button><button class="arrow" data-d="-1" aria-label="Entrenamientos anteriores"><svg class="i" aria-hidden="true"><use href="#i-l"/></svg></button><button class="arrow" data-d="1" aria-label="Más entrenamientos"><svg class="i" aria-hidden="true"><use href="#i-r"/></svg></button><p id="ftpLine" class="soft"></p></header><div class="rail" id="plans"></div></section>
     <section class="shelf" id="progreso"><header><h2>Progreso</h2></header>
       <div id="prog8"><div><h3>Esta semana</h3><div class="big" id="wk"></div><canvas id="weeks" role="img" aria-label="Horas de entreno de las últimas 8 semanas"></canvas></div><div><h3>Mejores potencias</h3><div class="recs" id="recs"></div><div id="ftpTip"></div><h3 id="ftpHT" hidden>Tu FTP</h3><canvas id="ftpH" hidden role="img" aria-label="Evolución de tu FTP"></canvas></div></div></section>
-    <section class="shelf" id="logBox" hidden><header><h2>Entrenos</h2></header><ul id="log"></ul></section>
+    <section class="shelf" id="logBox" hidden><header><h2>Entrenos</h2><button id="bLogEd" aria-pressed="false">Editar la lista</button></header><div id="logBar" class="row" hidden><label class="row" style="gap:10px;flex-wrap:nowrap"><input type="checkbox" id="logAll">Todos</label><span id="logN" class="soft" role="status"></span><button id="logDel" class="danger" disabled>Borrar</button><button id="logDone" class="quiet">Hecho</button></div><ul id="log"></ul></section>
   </main>
 </section>
 <input type="file" id="file" accept=".gpx,application/gpx+xml,text/xml" multiple hidden>
@@ -87,7 +88,7 @@
     <div><span>Velocidad, km/h</span><b id="vV">0</b><small id="vVa"></small></div>
     <div id="gear" class="gears" role="img" aria-label="Marcha puesta" hidden></div>
   </div>
-  <div id="mid"><div class="r" id="leaf"></div><div class="r" id="goog"></div><canvas class="r" id="rib" aria-hidden="true"></canvas><i class="r" id="dot" aria-hidden="true"></i><p class="r" id="satMsg" hidden></p><canvas class="r" id="map" role="img" aria-label="Trazado completo de la ruta"></canvas><canvas class="p" id="pv" role="img" aria-label="Bloques del entreno y potencia real"></canvas><div id="msg" role="status" hidden></div><div id="grp" class="r" hidden aria-live="polite"></div></div>
+  <div id="mid"><div class="r" id="leaf"></div><div class="r" id="goog"></div><canvas class="r" id="rib" aria-hidden="true"></canvas><i class="r" id="dot" aria-hidden="true"></i><p class="r" id="satMsg" hidden></p><p class="r" id="lugar" hidden><svg class="i" aria-hidden="true"><use href="#i-pin"/></svg><span id="lugarN"></span></p><span class="r" id="mapCred" hidden title="Imágenes y nombres: PNOA y CartoCiudad, © Instituto Geográfico Nacional de España">© IGN</span><canvas class="r" id="map" role="img" aria-label="Trazado completo de la ruta"></canvas><canvas class="p" id="pv" role="img" aria-label="Bloques del entreno y potencia real"></canvas><div id="msg" role="status" hidden></div><div id="grp" class="r" hidden aria-live="polite"></div></div>
   <div id="rgt">
     <div class="g0 r"><span>Pendiente</span><b id="hG">0 %</b><span id="hE"></span></div>
     <div class="two r"><div><span>Recorrido</span><b id="kDone"></b></div><div><span>Te queda</span><b id="kLeft"></b></div></div>
@@ -101,13 +102,15 @@
     <div class="p"><span>Distancia</span><b id="pD"></b></div>
   </div>
   <canvas class="r" id="ahead" role="img" aria-label="Perfil de los próximos 2 kilómetros"></canvas>
+  <canvas class="r" id="hrc" role="img" aria-label="Pulso de los últimos 10 minutos"></canvas>
   <canvas class="r" id="full" role="img" aria-label="Perfil completo"></canvas>
   <div id="ctl">
     <div id="spot" class="r" role="group" aria-label="Spotify" hidden>
-      <img id="spArt" alt="" width="48" height="48" hidden><div id="spTx"><b id="spT">Spotify</b><small id="spA" aria-live="polite"></small></div>
-      <div class="row" id="spCtl" hidden><button id="spPrev" class="ib" aria-label="Canción anterior"><svg class="i" aria-hidden="true"><use href="#i-prev"/></svg></button><button id="spPlay" class="ib" aria-label="Reproducir Spotify"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg></button><button id="spNext" class="ib" aria-label="Siguiente canción"><svg class="i" aria-hidden="true"><use href="#i-next"/></svg></button><button id="spShuf" class="ib" aria-pressed="false" aria-label="Orden aleatorio" title="Orden aleatorio"><svg class="i" aria-hidden="true"><use href="#i-shuf"/></svg></button><input type="range" id="spVol" min="0" max="100" step="5" aria-label="Volumen de Spotify"></div>
+      <div id="spL"><img id="spArt" alt="" width="48" height="48" hidden><div id="spTx"><b id="spT">Spotify</b><small id="spA" aria-live="polite"></small></div></div>
+      <div id="spCtl" hidden><button id="spPrev" class="ib" aria-label="Canción anterior"><svg class="i" aria-hidden="true"><use href="#i-prev"/></svg></button><button id="spPlay" class="ib" aria-label="Reproducir Spotify"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg></button><button id="spNext" class="ib" aria-label="Siguiente canción"><svg class="i" aria-hidden="true"><use href="#i-next"/></svg></button></div>
+      <div id="spR"><span id="spCtl2" hidden><button id="spShuf" class="ib" aria-pressed="false" aria-label="Orden aleatorio" title="Orden aleatorio"><svg class="i" aria-hidden="true"><use href="#i-shuf"/></svg></button><input type="range" id="spVol" min="0" max="100" step="5" aria-label="Volumen de Spotify"></span>
       <select id="spPl" aria-label="Lista de Spotify" hidden></select><select id="spDev" aria-label="Dónde suena Spotify" hidden></select>
-      <button id="spGo">Conectar Spotify</button><button id="spOpt" class="quiet" hidden>Cuenta</button>
+      <button id="spGo">Conectar Spotify</button><button id="spOpt" class="quiet" hidden>Cuenta</button></div>
     </div>
     <div class="row p" id="adj"><span id="adjL"></span><button data-n="-5">−5 %</button><button data-n="-1">−1 %</button><output id="adjO"></output><button data-n="1">+1 %</button><button data-n="5">+5 %</button><button id="bSkip">Saltar bloque</button></div>
     <div class="row p" id="mus"><button id="bMus" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-mus"/></svg>Música</button><input type="range" id="musV" min="0" max="100" step="5" aria-label="Volumen de la música"><select id="musG" aria-label="Estilo de música" style="width:auto"></select></div>
@@ -127,7 +130,7 @@
   <div class="big" id="tot"></div>
   <div id="send" class="stack">
     <label>Nombre de la actividad<input id="actName" maxlength="120"></label>
-    <div class="row"><button id="bUp" class="main">Subir a Strava</button><button id="bFit">Descargar archivo FIT</button><button id="bVuelo">Ver sobrevuelo</button></div>
+    <div class="row"><button id="bUp" class="main">Subir a Strava</button><button id="bFit">Descargar archivo FIT</button><button id="bVuelo">Ver sobrevuelo</button><button id="bImg">Imagen para compartir</button><button id="bShots">Capturas del recorrido</button></div>
     <p id="upMsg" role="status"></p>
   </div>
   <div id="segBox" class="stack" hidden><h2>Puertos y ranking</h2><div id="segs"></div></div>
@@ -225,6 +228,18 @@
   <p id="eStrava" class="err" hidden></p>
   <div class="row"><button class="main">Guardar y autorizar</button><button type="button" onclick="this.closest('dialog').close()">Cancelar</button></div>
 </form></dialog>
+<dialog id="dNews" aria-labelledby="newsT"><div class="stack">
+  <div class="row" style="flex-wrap:nowrap;gap:14px;align-items:center"><svg viewBox="0 0 32 32" width="52" height="52" aria-hidden="true" style="flex:none"><rect width="32" height="32" rx="6"/><path d="M4 25 13 9l6 9 3-4 6 11z" fill="#ffd60a"/></svg><div><p class="soft" style="margin:0">Cota se ha actualizado</p><h2 id="newsT" style="margin:0">Novedades</h2></div></div>
+  <div id="newsL" class="news"></div>
+  <div class="row"><button class="main" id="newsOk" autofocus>Entendido</button><a class="quiet" href="manual.html" target="_blank" rel="noopener">Abrir el manual</a></div>
+</div></dialog>
+<dialog id="dImg"><div class="stack">
+  <h2 id="imgT">Imagen para compartir</h2>
+  <p class="soft" id="imgP" style="margin:0"></p>
+  <div id="imgBox" class="imgs" aria-live="polite"></div>
+  <p id="imgS" role="status" style="margin:0"></p>
+  <div class="row"><button class="main" id="imgShare" hidden>Compartir</button><button id="imgDl" disabled>Descargar</button><button type="button" onclick="this.closest('dialog').close()">Cerrar</button></div>
+</div></dialog>
 <dialog id="dSpot"><div class="stack">
   <h2>Spotify</h2>
   <p id="spState" style="margin:0"></p>
@@ -304,6 +319,7 @@
 <script src="vuelo.js"></script>
 <script src="app.js"></script>
 <script src="spotify.js"></script>
+<script src="imagen.js"></script>
 <script src="mapa.js"></script>
 </body>
 </html>

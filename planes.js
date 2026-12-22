@@ -16,9 +16,13 @@ const T = {
   ss: { name: 'Sweet spot', key: true, text: 'Justo por debajo del umbral: mucho estímulo con una fatiga asumible.', blocks: l => [B(10, 55), ...rep(l > 2 ? 2 : 3, B([10, 12, 20, 20][l - 1], 88 + Math.min(l, 3)), B(4, 55)), B(6, 50)] },
   umbral: { name: 'Umbral', key: true, text: 'Bloques cerca de tu FTP para subirlo.', blocks: l => [B(12, 58), ...rep([3, 3, 2, 2][l - 1], B([8, 10, 15, 20][l - 1], 96 + Math.min(l, 3)), B(5, 55)), B(8, 50)] },
   vo2: { name: 'VO2 máx.', key: true, text: 'Series cortas y duras para subir el techo.', blocks: l => [B(12, 60), ...rep(4 + Math.min(l, 2), B(l > 2 ? 4 : 3, 112 + Math.min(l, 3) * 2), B(3, 50)), B(8, 50)] },
-  ruta: { name: 'Ruta larga', key: true, text: 'Una ruta con el desnivel de tu objetivo, a ritmo de marcha.' }
+  ruta: { name: 'Ruta larga', key: true, text: 'Una ruta con el desnivel de tu objetivo, a ritmo de marcha.' },
+  /* Spinning de un plan de maratón: complementa los días de carrera sin impacto */
+  spS: { name: 'Spinning suave', text: 'Zona 1 a 2, por debajo de 140 ppm. Sirve para recuperar la tirada larga del domingo.', blocks: (l, m) => [B(5, 50), B(Math.max(10, m - 10), 64), B(5, 50)] },
+  spM: { name: 'Spinning moderado', text: 'Zona 2 a 3, sin sprints: el jueves toca ritmo de maratón. Después, 25 minutos de fuerza: sentadilla, zancadas, gemelo y core.', blocks: (l, m) => { const mid = Math.max(12, m - 13), n = Math.max(1, Math.floor(mid / 12)); return [B(8, 55), ...rep(n, B(8, 80), B(4, 66)), ...(mid - 12 * n >= 1 ? [B(mid - 12 * n, 66)] : []), B(5, 50)]; } },
+  spMS: { name: 'Spinning muy suave', text: 'Zona 1, piernas sueltas. Si vas cargado, mejor descansa.', blocks: (l, m) => [B(5, 45), B(Math.max(10, m - 8), 55), B(3, 45)] }
 };
-const GOALS = { ftp: 'Subir el FTP', marcha: 'Preparar una marcha', volver: 'Volver tras un parón', fondo: 'Ganar fondo' };
+const GOALS = { ftp: 'Subir el FTP', marcha: 'Preparar una marcha', volver: 'Volver tras un parón', fondo: 'Ganar fondo', maraton: 'Maratón con spinning' };
 /* Sesiones de cada semana según el objetivo y los días, ordenadas: la última suele ser la larga */
 function week(goal, n, wi, deload, last) {
   const pick = (...a) => a[wi % a.length];

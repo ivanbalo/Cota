@@ -357,7 +357,8 @@ async function home() {
   filter();
   drawPlans(plans); progress(done.filter(r => !r.demo)); drawProgram(ok);
   $('logBox').hidden = !done.length; $('log').textContent = '';
-  for (const r of done) { const s = C.summarize(r.samples), li = document.createElement('li'); li.innerHTML = `<span><b>${esc(r.title || r.name)}</b><br><small>${new Date(r.start).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}${r.demo ? ', simulado' : ''}${r.strava ? ', en Strava' : ''}</small></span><span class="num">${nf(s.dist / 1000, 1)} km &nbsp;${hms(s.time)} &nbsp;${nf(s.avgP)} W</span><span class="row"><button>Ver</button><button class="quiet" aria-label="Borrar el entreno">${ico('i-x')}</button></span>`; const b = li.querySelectorAll('button'); b[0].onclick = () => summary(r); b[1].onclick = async () => { if (await ask('¿Borrar este entreno? No se puede deshacer.')) { await del('rides', r.id); home(); } }; $('log').append(li); }
+  logEdit(false);
+  for (const r of done) { const s = C.summarize(r.samples), li = document.createElement('li'); li.dataset.id = r.id; li.innerHTML = `<input type="checkbox" class="sel" aria-label="Elegir ${esc(r.title || r.name)}"><span><b>${esc(r.title || r.name)}</b><br><small>${new Date(r.start).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}${r.demo ? ', simulado' : ''}${r.strava ? ', en Strava' : ''}</small></span><span class="num">${nf(s.dist / 1000, 1)} km &nbsp;${hms(s.time)} &nbsp;${nf(s.avgP)} W</span><span class="row"><button>Ver</button><button class="quiet" aria-label="Borrar el entreno">${ico('i-x')}</button></span>`; const b = li.querySelectorAll('button'); b[0].onclick = () => summary(r); b[1].onclick = async () => { if (await ask('¿Borrar este entreno? No se puede deshacer.')) { await del('rides', r.id); home(); } }; li.querySelector('.sel').onchange = logCount; li.onclick = e => { if (!$('log').classList.contains('edit') || e.target.matches('.sel')) return; const k = li.querySelector('.sel'); k.checked = !k.checked; logCount(); }; $('log').append(li); }
 }
 function hero(routes, done, open) {
   const t = $('heroTx');
@@ -630,6 +631,7 @@ function draw(force) {
     if (pf.km !== false) for (let k = Math.ceil(a / st) * st; k < a + L; k += st) { const X = (k - a) / L * w; if (k < 0 || k > rt.total || X < 26 || X > w - 26) continue; x.fillText(nf(Math.abs(k) / 1000, st < 1000 ? 2 : 1).replace(/,?0+$/, '') + ' km', X, h - 9); }
     const puck = (m, col, R, name) => { if (m < a || m > a + L) return; const X = (m - a) / L * w, y = Y(rt.at(m).ele) - 3; x.fillStyle = col; x.strokeStyle = '#000'; x.lineWidth = 4; x.beginPath(); x.arc(X, y, R, 0, 7); x.fill(); x.stroke(); if (name) { x.font = '600 15px Barlow,sans-serif'; x.lineWidth = 4; x.strokeText(name, X, y - R - 6); x.fillStyle = '#fff'; x.fillText(name, X, y - R - 6); } };
     for (const o of mates) puck(o.d, o.color, 8, o.name); puck(d, '#ffd60a', 12); }
+  hrChart(n);
   { const [x, w, h] = ctx2($('full')); profile(x, w, 0, h, rt, 0, rt.total, 60, d); for (const o of mates) { x.fillStyle = o.color; x.fillRect(o.d / rt.total * w - 1.5, h * .25, 3, h * .75); } x.fillStyle = '#ffd60a'; x.fillRect(d / rt.total * w - 2, 0, 4, h); }
   if (sat.mode === 'rib') ribbon($('rib'), rt._shape ||= shape(rt, 420), { yaw: .25, cy: .64, size: .44, at: d / rt.total });
   drawMap($('map'), rt, d, mates); satMove(q, mates); grpList(d);
@@ -695,6 +697,7 @@ function grpList(d) {
 /* ---------- Satélite: Google Maps con tu clave, o la foto aérea del IGN ---------- */
 const sat = { leaf: null, goog: null, gline: null, mode: '', loading: null, bad: '' };
 const IGN = 'https://www.ign.es/wmts/pnoa-ma?layer=OI.OrthoimageCoverage&style=default&tilematrixset=GoogleMapsCompatible&Service=WMTS&Request=GetTile&Version=1.0.0&Format=image/jpeg&TileMatrix={z}&TileCol={x}&TileRow={y}';
+const IGN_NOMBRES = 'https://www.ign.es/wmts/ign-base?layer=IGNBaseOrto&style=default&tilematrixset=GoogleMapsCompatible&Service=WMTS&Request=GetTile&Version=1.0.0&Format=image/png&TileMatrix={z}&TileCol={x}&TileRow={y}';
 const inSpain = rt => [0, rt.n >> 1, rt.n].every(i => { const a = rt.lat[i], o = rt.lon[i]; return (a > 35.1 && a < 43.9 && o > -9.5 && o < 4.6) || (a > 27.5 && a < 29.6 && o > -18.3 && o < -13.3); });
 function loadGoogle(key) {
   if (self.google?.maps?.Map) return Promise.resolve();
@@ -702,39 +705,49 @@ function loadGoogle(key) {
 }
 self.gm_authFailure = () => { sat.bad = cfg.gkey; toast('Google ha rechazado la clave. Revisa en Ajustes que tenga activada Maps JavaScript API y la facturación.'); if (ride && !ride.flat) satOpen(ride.route); };
 async function satOpen(rt) {
-  const me = ride; sat.mode = ''; $('leaf').hidden = $('goog').hidden = $('dot').hidden = $('rib').hidden = true; const relief = t => { $('rib').hidden = false; sat.mode = 'rib'; m(t); draw(true); }; const m = t => { $('satMsg').hidden = !t; $('satMsg').textContent = t || ''; };
+  const me = ride; sat.mode = ''; $('mapCred').hidden = true; place.name = ''; place.at = null; $('lugar').hidden = true; $('leaf').hidden = $('goog').hidden = $('dot').hidden = $('rib').hidden = true; const relief = t => { $('rib').hidden = false; sat.mode = 'rib'; m(t); draw(true); }; const m = t => { $('satMsg').hidden = !t; $('satMsg').textContent = t || ''; };
   if (PREVIEW) return relief('Vista en relieve. El satélite se ve en la versión para el ordenador.');
   if (cfg.gkey && cfg.gkey !== sat.bad) try {
     m('Cargando Google Maps'); await loadGoogle(cfg.gkey); if (ride !== me || cfg.gkey === sat.bad) return;
     const q = rt.at(ride.d), c = { lat: q.lat, lng: q.lon }, path = Array.from(rt.lat, (a, i) => ({ lat: a, lng: rt.lon[i] })); $('goog').hidden = false;
-    sat.goog ||= new google.maps.Map($('goog'), { center: c, zoom: 18, mapTypeId: 'satellite', tilt: 0, gestureHandling: 'none', keyboardShortcuts: false, disableDefaultUI: true, zoomControl: true });
+    sat.goog ||= new google.maps.Map($('goog'), { center: c, zoom: 18, mapTypeId: 'hybrid', tilt: 0, gestureHandling: 'none', keyboardShortcuts: false, disableDefaultUI: true, zoomControl: true });
     sat.gline?.setMap(null); sat.gline = new google.maps.Polyline({ path, map: sat.goog, strokeColor: '#ffd60a', strokeWeight: 5, strokeOpacity: .85, clickable: false });
     sat.goog.setCenter(c); sat.mode = 'goog'; $('dot').hidden = false; return m('');
   } catch (e) { if (ride !== me) return; $('goog').hidden = true; toast(e.message); }
   if (!inSpain(rt)) return relief('Vista en relieve. Para ver el satélite fuera de España, añade una clave de Google Maps en Ajustes.');
   if (!self.L) return relief('No se ha podido cargar el mapa.');
   m(''); $('leaf').hidden = false; $('dot').hidden = false; sat.leaf?.remove(); sat.mk = new Map(); const q = rt.at(ride.d);
-  sat.leaf = L.map('leaf', { dragging: false, keyboard: false, boxZoom: false, scrollWheelZoom: 'center', doubleClickZoom: 'center', touchZoom: 'center', zoomControl: false, fadeAnimation: false }).setView([q.lat, q.lon], 17);
+  sat.leaf = L.map('leaf', { dragging: false, keyboard: false, boxZoom: false, scrollWheelZoom: 'center', doubleClickZoom: 'center', touchZoom: 'center', zoomControl: false, fadeAnimation: false, attributionControl: false }).setView([q.lat, q.lon], 17);
   L.control.zoom({ position: 'bottomright', zoomInTitle: 'Acercar', zoomOutTitle: 'Alejar' }).addTo(sat.leaf);
-  L.tileLayer(IGN, { maxNativeZoom: 19, maxZoom: 19, minZoom: 8, keepBuffer: 4, attribution: 'PNOA, © Instituto Geográfico Nacional de España' }).addTo(sat.leaf);
+  L.tileLayer(IGN, { maxNativeZoom: 19, maxZoom: 19, minZoom: 8, keepBuffer: 4 }).addTo(sat.leaf);
+  if (cfg.names !== false) L.tileLayer(IGN_NOMBRES, { maxNativeZoom: 19, maxZoom: 19, minZoom: 8, keepBuffer: 2, opacity: .95 }).addTo(sat.leaf); // nombres de pueblos, calles y carreteras
   const path = Array.from(rt.lat, (a, i) => [a, rt.lon[i]]); L.polyline(path, { color: '#000', weight: 9, opacity: .6, interactive: false }).addTo(sat.leaf); L.polyline(path, { color: '#ffd60a', weight: 5, interactive: false }).addTo(sat.leaf);
-  sat.mode = 'leaf';
+  sat.mode = 'leaf'; $('mapCred').hidden = false;
+}
+/* El pueblo o la ciudad por la que pasas, del servicio de direcciones del IGN (a través de Cota) */
+const place = { name: '', at: null, t: 0, busy: false };
+async function placeTick(q) {
+  if (PREVIEW || !ride || ride.flat || cfg.names === false || place.busy || q.lat == null) return;
+  const far = !place.at || Math.hypot((q.lat - place.at[0]) * 111e3, (q.lon - place.at[1]) * 111e3 * Math.cos(q.lat * Math.PI / 180)) > 300;
+  if (!far && Date.now() - place.t < 60e3) return; place.busy = true; place.t = Date.now(); place.at = [q.lat, q.lon];
+  try { const r = await fetch(`/api/lugar?lat=${q.lat.toFixed(5)}&lon=${q.lon.toFixed(5)}`), j = r.ok ? await r.json() : {}; if (j.name && j.name !== place.name) { place.name = j.name; $('lugarN').textContent = j.name; $('lugar').hidden = false; $('lugar').classList.remove('new'); void $('lugar').offsetWidth; $('lugar').classList.add('new'); } } catch {} finally { place.busy = false; }
 }
 function satMove(q, mates = []) {
+  placeTick(q);
   if (sat.mode === 'leaf') { sat.mk ||= new Map(); const seen = new Set(); for (const o of mates) { const p = ride.route.at(o.d); seen.add(o.id); let m = sat.mk.get(o.id); if (!m) { m = L.circleMarker([p.lat, p.lon], { radius: 9, color: '#000', weight: 3, fillColor: o.color, fillOpacity: 1, interactive: false }).bindTooltip(esc(o.name), { permanent: true, direction: 'top', offset: [0, -8], className: 'mate' }).addTo(sat.leaf); sat.mk.set(o.id, m); } m.setLatLng([p.lat, p.lon]); } for (const [k, m] of sat.mk) if (!seen.has(k)) { m.remove(); sat.mk.delete(k); } }
   if (sat.mode === 'goog') sat.goog.setCenter({ lat: q.lat, lng: q.lon });
   else if (sat.mode === 'leaf' && !sat.leaf._animatingZoom) { const s = sat.leaf.getSize(), e = $('leaf'); if (s.x !== e.clientWidth || s.y !== e.clientHeight) sat.leaf.invalidateSize({ animate: false }); sat.leaf.setView([q.lat, q.lon], sat.leaf.getZoom(), { animate: false }); }
 }
 
 /* ---------- Plan de entrenamiento ---------- */
-const GOALTX = { ftp: 'Series de sweet spot, umbral y VO2 máx., un test cada 4 semanas y una semana suave de cada cuatro.', marcha: 'Fondo, tempo y series, con una ruta larga cada semana que crece hasta la distancia y el desnivel de tu marcha. La última semana descansa más.', volver: 'Empieza solo con fondo y va metiendo tempo y sweet spot poco a poco, con varias sesiones guiadas por pulso.', fondo: 'Mucho fondo y algo de tempo, con una sesión larga el fin de semana.' };
+const GOALTX = { ftp: 'Series de sweet spot, umbral y VO2 máx., un test cada 4 semanas y una semana suave de cada cuatro.', marcha: 'Fondo, tempo y series, con una ruta larga cada semana que crece hasta la distancia y el desnivel de tu marcha. La última semana descansa más.', volver: 'Empieza solo con fondo y va metiendo tempo y sweet spot poco a poco, con varias sesiones guiadas por pulso.', fondo: 'Mucho fondo y algo de tempo, con una sesión larga el fin de semana.', maraton: 'Las sesiones de spinning de tu plan de maratón: suave el lunes, moderado con fuerza el miércoles y muy suave el viernes. Los días de correr no salen aquí.' };
 const today = () => Planes.ymd(Date.now());
 function drawProgram(routes) {
   const P = cfg.program, box = $('planBox'); box.textContent = ''; if (!self.Planes) return;
   if (!P) { $('planLine').textContent = 'Un calendario de sesiones para tu objetivo, que se reajusta si te saltas un día.'; box.innerHTML = `<div class="pgNo"><div><h3>Crea tu plan</h3><p class="soft">Elige objetivo, semanas y días, y Cota te dice qué toca cada día: series, fondo, pulso o una ruta.</p></div><button class="main">${ico('i-plus')}Crear un plan</button></div>`; box.querySelector('button').onclick = progNew; return; }
   const t = today(), msg = Planes.replan(P, t); if (msg.length) { saveCfg('program'); toast(msg.join(' ')); }
   const done = P.s.filter(x => x.done).length, tot = P.s.filter(x => !x.x || x.done).length, cur = Math.max(1, Math.min(P.weeks, Math.floor((Date.parse(t) - Date.parse(Planes.addDays(P.start, -Planes.dow(P.start)))) / 6048e5) + 1));
-  $('planLine').textContent = t > P.end ? `Plan terminado: ${done} de ${tot} sesiones hechas.` : `${Planes.GOALS[P.goal]}. Semana ${cur} de ${P.weeks}, ${done} de ${tot} sesiones hechas.`;
+  $('planLine').textContent = t > P.end ? `Plan terminado: ${done} de ${tot} sesiones hechas.` : `${P.title || Planes.GOALS[P.goal]}. Semana ${cur} de ${P.weeks}, ${done} de ${tot} sesiones hechas.`;
   const now = P.s.find(x => x.date === t && !x.x), next = P.s.find(x => x.date > t && !x.x && !x.done);
   const el = document.createElement('div'); el.className = 'pgNow';
   if (now && !now.done) {
@@ -750,11 +763,61 @@ function drawProgram(routes) {
   const act = document.createElement('div'); act.className = 'row'; act.innerHTML = '<button data-a="all">Ver el plan completo</button><button class="quiet" data-a="del">Borrar el plan</button>'; box.append(act);
   act.querySelector('[data-a=all]').onclick = () => progAll(routes); act.querySelector('[data-a=del]').onclick = async () => { if (await ask('¿Borrar tu plan? Los entrenos hechos se quedan.')) { cfg.program = null; saveCfg('program'); home(); } };
 }
+/* Pulso de los últimos 10 minutos bajo el perfil, con las zonas de color de fondo */
+const HRCOL = ['#5b6b7f', '#5aa6ff', '#4cc268', '#ffd60a', '#ff9f1c', '#ff5a4f'];
+function hrChart(n) {
+  const cv = $('hrc'); if (!cv || !cv.offsetParent) return; if (cv._n === n && n) return; cv._n = n;
+  const [x, w, h] = ctx2(cv), mx = cfg.fcMax || 185, W = 600, s = ride.samples.slice(-W), v = s.map(q => q.h || 0), have = v.filter(Boolean);
+  x.fillStyle = '#121212'; x.beginPath(); x.roundRect?.(0, 0, w, h, 8) ?? x.rect(0, 0, w, h); x.fill();
+  const lo = Math.max(40, Math.min(mx * .5, have.length ? Math.min(...have) - 8 : mx * .5)), hi = Math.max(mx, have.length ? Math.max(...have) + 4 : mx), Y = b => h - 6 - (b - lo) / (hi - lo) * (h - 26);
+  for (let z = 0; z < 5; z++) { const a = Math.max(lo, C.HRZ[z][1] * mx / 100), b = Math.min(hi, C.HRZ[z][2] * mx / 100); if (b <= a) continue; x.fillStyle = HRCOL[z + 1] + '1f'; x.fillRect(0, Y(b), w, Y(a) - Y(b)); }
+  x.font = '600 15px Barlow,sans-serif'; x.textBaseline = 'top'; x.fillStyle = '#9aa0a6'; x.textAlign = 'left'; x.fillText('Pulso, últimos 10 min', 12, 6);
+  if (!have.length) { x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#9aa0a6'; x.fillText(ride.samples.length ? 'Sin pulso: conecta el pulsómetro para verlo aquí' : 'Aquí verás tu pulso cuando empieces', w / 2, h / 2 + 6); return; }
+  const off = W - s.length, X = i => (off + i) / (W - 1) * (w - 8) + 4; x.lineWidth = 3; x.lineJoin = 'round';
+  for (let i = 1; i < s.length; i++) { if (!v[i] || !v[i - 1]) continue; x.strokeStyle = HRCOL[C.hrZoneOf(v[i], mx)]; x.beginPath(); x.moveTo(X(i - 1), Y(v[i - 1])); x.lineTo(X(i), Y(v[i])); x.stroke(); }
+  const cur = v[v.length - 1] || have[have.length - 1], z = C.hrZoneOf(cur, mx); x.textAlign = 'right'; x.fillStyle = HRCOL[z]; x.font = '700 17px "Barlow Condensed",sans-serif'; x.fillText(`${cur} ppm${z ? ', Z' + z : ''}`, w - 12, 5);
+}
+/* Lista de entrenos: modo edición para borrar varios a la vez */
+function logEdit(on) { $('log').classList.toggle('edit', on); $('logBar').hidden = !on; $('bLogEd').setAttribute('aria-pressed', on); $('bLogEd').textContent = on ? 'Terminar de editar' : 'Editar la lista'; for (const k of $('log').querySelectorAll('.sel')) k.checked = false; $('logAll').checked = false; logCount(); }
+function logCount() { const all = [...$('log').querySelectorAll('.sel')], n = all.filter(k => k.checked).length; for (const k of all) k.closest('li').classList.toggle('on', k.checked); $('logN').textContent = n ? `${n} ${n === 1 ? 'elegido' : 'elegidos'}` : 'Elige los entrenos que quieres borrar'; $('logDel').disabled = !n; $('logDel').textContent = n ? `Borrar ${n}` : 'Borrar'; $('logAll').checked = n > 0 && n === all.length; }
+$('bLogEd').onclick = () => logEdit(!$('log').classList.contains('edit'));
+$('logDone').onclick = () => logEdit(false);
+$('logAll').onchange = e => { for (const k of $('log').querySelectorAll('.sel')) k.checked = e.target.checked; logCount(); };
+$('logDel').onclick = async () => { const ids = [...$('log').querySelectorAll('.sel:checked')].map(k => k.closest('li').dataset.id), n = ids.length; if (!n || !await ask(`¿Borrar ${n === 1 ? 'este entreno' : `estos ${n} entrenos`}? No se puede deshacer.`)) return; for (const id of ids) await del('rides', id).catch(() => {}); toast(n === 1 ? 'Entreno borrado.' : `${n} entrenos borrados.`); home(); };
+/* Imagen para compartir y capturas del recorrido */
+const imgName = (r, k) => `cota-${new Date(r.start).toLocaleDateString('sv')}-${plain(r.title || r.name).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'entreno'}${k}.jpg`;
+const IMGS = new WeakMap(); // imágenes ya hechas, solo en memoria (no se guardan con el entreno)
+async function imgDialog(kind) {
+  const r = cur; if (!r || !self.CotaImg) return; const one = kind === 'card', box = $('imgBox');
+  $('imgT').textContent = one ? 'Imagen para compartir' : 'Capturas del recorrido';
+  $('imgP').textContent = one ? 'Tu mapa con el resumen del entreno, lista para Instagram, WhatsApp o Strava.' : 'Tres momentos de la ruta con el mapa y tus datos en ese punto. Strava no deja que otras aplicaciones añadan fotos: guárdalas y añádelas desde la app de Strava, en «Editar actividad».';
+  box.className = 'imgs' + (one ? ' one' : ''); box.innerHTML = '<div class="wait">Preparando la imagen…</div>'; $('imgS').textContent = ''; $('imgDl').disabled = true; $('imgShare').hidden = true; if (!$('dImg').open) $('dImg').showModal();
+  const memo = IMGS.get(r) || {}; IMGS.set(r, memo); let list; try { list = memo[kind] ||= one ? [{ blob: await CotaImg.card(r), label: '' }] : await CotaImg.shots(r); } catch (e) { console.error(e); list = []; }
+  if (!list.length || list.some(i => !i.blob)) { delete memo[kind]; box.innerHTML = '<div class="wait">No se ha podido preparar la imagen.</div>'; return; }
+  const files = list.map((it, i) => new File([it.blob], imgName(r, one ? '' : '-captura-' + (i + 1)), { type: 'image/jpeg' }));
+  box.innerHTML = ''; list.forEach((it, i) => { const f = document.createElement('figure'), im = document.createElement('img'); im.src = URL.createObjectURL(it.blob); im.alt = one ? 'Imagen con el mapa y el resumen del entreno' : it.label; f.append(im); if (it.label) { const c = document.createElement('figcaption'); c.textContent = it.label; f.append(c); } box.append(f); });
+  $('imgDl').disabled = false; $('imgDl').textContent = files.length > 1 ? `Descargar las ${files.length}` : 'Descargar';
+  $('imgDl').onclick = () => files.forEach((f, i) => setTimeout(() => { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.append(a); a.click(); a.remove(); }, i * 400));
+  const can = !!navigator.canShare?.({ files }); $('imgShare').hidden = !can; $('imgShare').onclick = () => navigator.share({ files, title: r.title || r.name }).catch(() => {});
+  $('imgS').textContent = can ? 'En el móvil, «Compartir» te deja guardarlas en Fotos o mandarlas a Strava, Instagram o WhatsApp.' : '';
+}
+$('bImg').onclick = () => imgDialog('card'); $('bShots').onclick = () => imgDialog('shots');
+/* Novedades: la primera vez que entras tras una actualización */
+async function newsCheck() {
+  if (PREVIEW || OFF || !SRV.version) return; const v = +SRV.version, seen = +cfg.seenVer || 0; if (!v || seen >= v) return;
+  try {
+    const j = await (await fetch('/api/novedades?desde=' + (seen || v - 1))).json(); if (!j.list?.length) { cfg.seenVer = v; return saveCfg('seenVer'); }
+    $('newsT').textContent = j.list.length > 1 ? `Novedades de las versiones ${j.list[j.list.length - 1].v} a ${j.list[0].v}` : `Novedades de la versión ${j.list[0].v}`;
+    $('newsL').innerHTML = j.list.map(x => `${j.list.length > 1 ? `<h3>Versión ${x.v}</h3>` : ''}<ul>${x.items.map(i => `<li><p style="margin:0">${i.t ? `<b>${esc(i.t)}</b>` : ''}<span>${esc(i.d)}</span></p></li>`).join('')}</ul>`).join('');
+    const done = () => { cfg.seenVer = v; saveCfg('seenVer'); }; $('newsOk').onclick = () => $('dNews').close(); $('dNews').onclose = done;
+    if (!document.querySelector('dialog[open]')) $('dNews').showModal(); else done();
+  } catch {}
+}
 /* Ruta para una sesión de ruta larga: la que más se parezca en distancia y desnivel */
 const pickRoute = (routes, x) => routes.map(r => { const rt = build(r); return { r, k: Math.abs(rt.total / 1000 - x.km) / x.km + Math.abs(rt.gain - x.up) / Math.max(300, x.up) }; }).sort((a, b) => a.k - b.k)[0]?.r || null;
 function progAll(routes) {
   const P = cfg.program, t = today(), by = {}; for (const x of P.s) { const w = Math.floor((Date.parse(x.date) - Date.parse(Planes.addDays(P.start, -Planes.dow(P.start)))) / 6048e5); (by[w] ||= []).push(x); }
-  sheet(`<div style="padding-top:34px"><h2>${esc(Planes.GOALS[P.goal])}</h2><p class="soft">${P.weeks} semanas, del ${esc(Planes.fecha(P.s[0]?.date || P.start))} al ${esc(Planes.fecha(P.end))}. ${esc(GOALTX[P.goal])}</p>${Object.entries(by).map(([w, l]) => `<h3 style="margin-top:18px">Semana ${+w + 1}${l.every(x => ['z2', 'rec', 'tempo', 'z2hr'].includes(x.t)) && P.goal !== 'volver' && +w < P.weeks - 1 && +w % 4 === 3 ? ', descarga' : ''}</h3><ul class="pgL">${l.map(x => `<li class="${x.done ? 'ok' : x.x ? 'skip' : x.date === t ? 'today' : ''}"><span>${esc(Planes.fecha(x.date))}</span><b>${esc(Planes.nameOf(x))}</b><small>${x.done ? 'Hecha' : x.x ? 'Saltada' : x.t === 'ruta' ? '' : x.m + ' min'}</small></li>`).join('')}</ul>`).join('')}</div>`);
+  sheet(`<div style="padding-top:34px"><h2>${esc(P.title || Planes.GOALS[P.goal])}</h2><p class="soft">${P.weeks} semanas, del ${esc(Planes.fecha(P.s[0]?.date || P.start))} al ${esc(Planes.fecha(P.end))}. ${esc(GOALTX[P.goal])}</p>${Object.entries(by).map(([w, l]) => `<h3 style="margin-top:18px">Semana ${+w + 1}${l.every(x => ['z2', 'rec', 'tempo', 'z2hr'].includes(x.t)) && P.goal !== 'volver' && +w < P.weeks - 1 && +w % 4 === 3 ? ', descarga' : ''}</h3><ul class="pgL">${l.map(x => `<li class="${x.done ? 'ok' : x.x ? 'skip' : x.date === t ? 'today' : ''}"><span>${esc(Planes.fecha(x.date))}</span><b>${esc(Planes.nameOf(x))}</b><small>${x.done ? 'Hecha' : x.x ? 'Saltada' : x.t === 'ruta' ? '' : x.m + ' min'}</small></li>`).join('')}</ul>`).join('')}</div>`);
 }
 function progNew() {
   $('pgDays').innerHTML = Planes.DIAS.map((d, i) => `<label class="chip"><input type="checkbox" value="${i}" ${[1, 3, 5].includes(i) ? 'checked' : ''}><span>${d[0].toUpperCase() + d.slice(1, 3)}</span></label>`).join('');
@@ -908,7 +971,7 @@ function tvState1() {
   if ($('sum').hidden === false) return { mode: 'sum', title: $('sTitle').textContent, tot: [...$('tot').children].slice(0, 12).map(e => [e.children[0].textContent, e.children[1].textContent]) };
   if (!ride) return { mode: 'home', espera: cfg.tvWait, news: cfg.tvNews, vol: cfg.vol / 100 };
   const t = {}, gear = gearNow(); for (const i of IDS) t[i] = $(i).textContent; const o = { mode: ride.flat ? 'power' : 'ride', t, gear, msg: $('msg').hidden ? '' : $('msg').textContent, bp: net.bp || 0, sp: !ride.flat && self.CotaSpot?.tvFlag?.() ? 1 : 0 }; if (ride.flat) return { ...o, mus: musState() };
-  const k = $('climb').children, n = ride.samples.length; return { ...o, route: rec.id, d: ride.d, v: ride.v * (ride.cfg.warp || 1), moving: ride.state === 'riding' && !ride.auto, climb: [...k].filter(e => e.tagName !== 'DIV').map(e => e.textContent).concat(['', '']).slice(0, 3).concat($('climb').querySelector('i') ? parseInt($('climb').querySelector('i').style.width) : null), ghost: ghost && n ? ghost[Math.min(n, ghost.length) - 1].d : null, oth: others(n).filter(o => o.id !== 'g').map(o => [Math.round(o.d), o.color, o.name]), gName: rival ? rival.name : '', gTxt: $('ghost').hidden ? '' : $('gD').textContent, gOk: $('gD').style.color.includes('ok') };
+  const k = $('climb').children, n = ride.samples.length; return { ...o, lugar: place.name, route: rec.id, d: ride.d, v: ride.v * (ride.cfg.warp || 1), moving: ride.state === 'riding' && !ride.auto, climb: [...k].filter(e => e.tagName !== 'DIV').map(e => e.textContent).concat(['', '']).slice(0, 3).concat($('climb').querySelector('i') ? parseInt($('climb').querySelector('i').style.width) : null), ghost: ghost && n ? ghost[Math.min(n, ghost.length) - 1].d : null, oth: others(n).filter(o => o.id !== 'g').map(o => [Math.round(o.d), o.color, o.name]), gName: rival ? rival.name : '', gTxt: $('ghost').hidden ? '' : $('gD').textContent, gOk: $('gD').style.color.includes('ok') };
 }
 function tvRoute() {
   const rt = ride.route, n = Math.min(3000, rt.n), r = (a, k) => Array.from({ length: n + 1 }, (_, i) => +rt.at(rt.total * i / n)[a].toFixed(k));
@@ -978,7 +1041,7 @@ async function summary(r) {
       x.textAlign = 'left'; x.fillStyle = '#fff'; x.fillText(`${name}, ${unit}`, L, y0 - 8); x.strokeStyle = col; x.lineWidth = 2; x.beginPath(); let pen = false; v.forEach((q, i) => { if (q == null) { pen = false; return; } x[pen ? 'lineTo' : 'moveTo'](L + (w - L - 12) * i / Math.max(1, v.length - 1), Y(q)); pen = true; }); x.stroke(); };
     const ph = hr ? (h - 2 * T - B) / 2 : h - T - B; pane('p', '#ffd60a', T, ph, 'W', 'Potencia'); if (hr) pane('h', '#ff5a4d', 2 * T + ph, ph, 'ppm', 'Pulso'); x.fillStyle = '#adadad'; x.textAlign = 'left'; x.fillText('0:00', L, h - 6); x.textAlign = 'right'; x.fillText(hms(N), w - 12, h - 6); }
   upState(); segSection(r); ftpBox(r);
-  $('bVuelo').hidden = pw || !s.some(x => x.lat != null) || PREVIEW;
+  $('bVuelo').hidden = pw || !s.some(x => x.lat != null) || PREVIEW; $('bShots').hidden = pw || !s.some(x => x.lat != null);
   $('bVuelo').onclick = async () => { const route = r.rkey ? await routeByKey(r.rkey) : null; let rt; try { rt = route ? build(route) : C.buildRoute(s.filter(x => x.lat != null).map(x => [x.lat, x.lon, x.e]), cfg); } catch { return toast('No se puede dibujar este recorrido.'); } const o = route ? rt : rt; openVuelo({ rt: o, name: r.title || r.name, sub: `${new Date(r.start).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })} · ${nf(m.dist / 1000, 1)} km · ${hms(m.time)}`, samples: s[0]?.o?.d > 25 ? null : s, climbs: o._cl ||= C.climbs(o), file: 'sobrevuelo-' + new Date(r.start).toLocaleDateString('sv') }); };
 }
 function tip(r) { // zonas y, si ha sido un test, el FTP nuevo
@@ -988,7 +1051,7 @@ function tip(r) { // zonas y, si ha sido un test, el FTP nuevo
 }
 function upState() {
   const r = cur; if (!r) return; const m = $('upMsg'); m.className = ''; $('bUp').hidden = !!r.strava || r.demo || !strava; $('bUp').disabled = false;
-  if (r.strava) m.innerHTML = `Subida a Strava. <a href="https://www.strava.com/activities/${encodeURIComponent(r.strava)}" target="_blank" rel="noopener">Ver la actividad</a>`;
+  if (r.strava) { m.innerHTML = `Subida a Strava. <a href="https://www.strava.com/activities/${encodeURIComponent(r.strava)}" target="_blank" rel="noopener">Ver la actividad</a>` + (r.kind !== 'power' && r.samples.some(x => x.lat != null) ? `<br>Strava no deja que otras aplicaciones añadan fotos, así que Cota te prepara 3 capturas del recorrido para añadirlas desde la app de Strava. <button class="quiet" data-a="shots">Ver las capturas</button>` : ''); m.querySelector('[data-a=shots]')?.addEventListener('click', () => imgDialog('shots')); }
   else if (r.demo) m.textContent = 'Es una simulación con datos inventados, por eso no se puede subir.';
   else if (!strava) m.innerHTML = 'Descarga el archivo y súbelo en <a href="https://www.strava.com/upload/select" target="_blank" rel="noopener">strava.com/upload/select</a>. Incluye la potencia, la cadencia, la velocidad, el pulso y, en las rutas, el mapa.';
   else m.textContent = strava.connected ? '' : 'Al pulsar Subir te pediremos que conectes tu cuenta.';
@@ -1003,7 +1066,7 @@ $('bFit').onclick = async () => { const name = fitName();
 $('bUp').onclick = async () => {
   const r = cur, m = $('upMsg'); await keepName(); if (!strava.connected) return connectStrava();
   $('bUp').disabled = true; m.className = ''; m.textContent = 'Subiendo. Strava suele tardar unos segundos en procesarla.';
-  try { const q = await fetch('/api/strava/upload', { method: 'POST', body: C.encodeTcx(r.samples), headers: { 'x-ride-indoor': r.kind === 'power' ? '1' : '0', 'x-ride-id': r.id, 'x-ride-name': encodeURIComponent(r.title) } }), j = await q.json(); if (!q.ok) { if (q.status === 401) { strava.connected = false; stravaUi(); } throw new Error(j.error); } r.strava = j.activityId; await put('rides', r); if (cur === r) upState(); }
+  try { const q = await fetch('/api/strava/upload', { method: 'POST', body: C.encodeTcx(r.samples), headers: { 'x-ride-indoor': r.kind === 'power' ? '1' : '0', 'x-ride-id': r.id, 'x-ride-name': encodeURIComponent(r.title) } }), j = await q.json(); if (!q.ok) { if (q.status === 401) { strava.connected = false; stravaUi(); } throw new Error(j.error); } r.strava = j.activityId; await put('rides', r); if (cur === r) { upState(); if (r.kind !== 'power' && r.samples.some(x => x.lat != null)) imgDialog('shots'); } }
   catch (e) { if (cur !== r) return toast(e.message); m.className = 'err'; m.textContent = e instanceof TypeError ? noSrv() : e.message; $('bUp').disabled = false; }
 };
 function stravaUi() { const on = !!strava?.connected; $('sStrava').textContent = on ? 'Strava' : PREVIEW ? 'Strava' : 'Conectar Strava'; $('bStrava').className = 'pill' + (on ? ' on' : ''); $('bStrava').title = PREVIEW ? 'Disponible en la versión para el ordenador' : on ? `Conectado como ${strava.athlete || 'tu cuenta'}. Pulsa para desconectar.` : 'Conectar Strava'; }
@@ -1055,7 +1118,7 @@ async function enter(u) {
   user = u; try { Object.assign(cfg, JSON.parse(localStorage.getItem('cota-' + u.id) || (u.first && localStorage.getItem('cota')) || '{}')); } catch {}
   Object.assign(cfg, u.settings); cfg.drive = driveFix(cfg.drive); cfg.prof = { win: 2000, col: 'pend', km: true, rivals: true, ex: 1, ...(cfg.prof || {}) }; if (!PREVIEW) try { localStorage.setItem('cota-me', JSON.stringify({ ...u, settings: undefined })); localStorage.setItem('cota-srv', JSON.stringify(SRV)); } catch {} strava = u.strava; dbP = openDb('cota-' + u.id); $('who').textContent = PREVIEW ? 'Versión de prueba' : u.email; $('ini').textContent = (u.email[0] || 'C').toUpperCase(); avatar(); $('bOut').hidden = PREVIEW; $('bPerfil').hidden = PREVIEW;
   if (u.first && !PREVIEW) await adopt().catch(e => log('migración: ' + e.message));
-  stravaUi(); const news = OFF ? false : await sync().catch(e => log('copia: ' + e.message)); if (!OFF) flush(); await firstRun(); await home(); bike.auto(); hrm.auto(); if (!PREVIEW) tvAsk('').catch(() => {}); if (news) log('datos recuperados del disco');
+  stravaUi(); const news = OFF ? false : await sync().catch(e => log('copia: ' + e.message)); if (!OFF) flush(); await firstRun(); await home(); newsCheck(); bike.auto(); hrm.auto(); if (!PREVIEW) tvAsk('').catch(() => {}); if (news) log('datos recuperados del disco');
 }
 async function adopt() { // pasa a la primera cuenta las rutas y entrenos guardados antes de que hubiera cuentas
   if (localStorage.getItem('cota-mig') || !(await indexedDB.databases?.() || []).some(d => d.name === 'cota')) return;
