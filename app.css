@@ -212,3 +212,8 @@ button.danger:not(:disabled){background:#5c1712;color:#fff;border-color:#7a2019}
 
 /* Ventana de novedades */
 #dNews{width:min(640px,94vw)}.news{display:grid;gap:14px;max-height:56vh;overflow:auto}.news h3{margin:6px 0 0;font-size:17px;color:#b3b3b3;font-weight:600}.news ul{list-style:none;margin:0;padding:0;display:grid;gap:12px}.news li{display:grid;grid-template-columns:10px minmax(0,1fr);gap:12px}.news li::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--cap);margin-top:8px}.news b{display:block;font-size:18px}.news span{color:#d0d0d0;font-size:16px;line-height:1.45}
+
+/* Actividades de mis planes, dentro de Entrenar por potencia */
+#mp{margin-top:18px}.mpH{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:0 var(--pad) 12px}.mpH h3{margin:0 auto 0 0;font-size:22px}.mpH select{width:auto;max-width:360px;margin:0}.mpH p{flex:0 0 100%;order:9;margin:0}
+.mpc small .st{font-weight:600;color:var(--cap);margin-left:4px}.mpc.ok small .st{color:var(--ok)}.mpc.past:not(.ok){opacity:.62}.mpc.hoy{box-shadow:inset 0 0 0 2px var(--cap)}
+@media(max-width:700px){.mpH .arrow{display:none}.mpH select{flex:1 1 100%;max-width:none}}

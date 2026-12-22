@@ -29,7 +29,7 @@ FILES['/manifest.webmanifest'] = ['manifest.webmanifest', 'application/manifest+
 const STORES = ['routes', 'rides', 'plans'];
 let CATALOGO = null; // se crea al arrancar, más abajo
 const TRAZA = process.env.COTA_TRAZADO || 'https://valhalla1.openstreetmap.de/route?json=', LUGAR = process.env.COTA_LUGARES || 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=es&q=';
-const VERSION = '30';
+const VERSION = '31';
 const states = new Map(), DAY = 864e5;
 class Fail extends Error { constructor(code, msg) { super(msg); this.code = code; } }
 /* Límite de intentos por ventana de tiempo. Detrás de un proxy, la dirección real es la última de X-Forwarded-For. */
@@ -69,10 +69,12 @@ function open(user) {
 /* Planes preparados para una cuenta concreta (carpeta semillas, con el nombre de la huella SHA-256 de su correo).
    Se ponen una sola vez en esa cuenta y nadie más los ve. */
 const SEEDS = new Map(); try { for (const f of fs.readdirSync(path.join(__dirname, 'semillas'))) if (/^[0-9a-f]{64}\.json$/.test(f)) SEEDS.set(f.slice(0, 64), JSON.parse(fs.readFileSync(path.join(__dirname, 'semillas', f), 'utf8'))); } catch {}
+const activeProgram = u => { const s = u.settings || {}; return (s.programs || []).find(p => p.id === s.progActive) || s.program || null; };
 function plantSeeds(u) {
   const sd = SEEDS.size && u?.email && SEEDS.get(crypto.createHash('sha256').update(String(u.email).trim().toLowerCase()).digest('hex'));
   if (!sd || (u.seeds || []).includes(sd.id)) return;
-  u.settings ||= {}; if (sd.program) u.settings.program = JSON.parse(JSON.stringify(sd.program)); u.seeds = [...(u.seeds || []), sd.id]; save(); console.log('Plan preparado añadido a una cuenta:', sd.id);
+  u.settings ||= {}; if (sd.program) { const p = { id: 'semilla-' + sd.id, ...JSON.parse(JSON.stringify(sd.program)) }; u.settings.programs = [...(u.settings.programs || []).filter(x => x.id !== p.id), p]; u.settings.progActive = p.id; }
+  u.seeds = [...(u.seeds || []), sd.id]; save(); console.log('Plan preparado añadido a una cuenta:', sd.id);
 }
 const pub = u => (plantSeeds(u), { id: u.id, email: u.email, name: alias(u), color: colorOf(u), first: D.users[0] === u, settings: u.settings || {}, strava: { configured: !!(u.strava?.clientId && u.strava?.clientSecret), connected: !!u.strava?.refresh, athlete: u.strava?.athlete || '', clientId: u.strava?.clientId || '', read: /read_all|activity:read/.test(u.strava?.scope || '') }, spotify: spotPub(u) });
 
@@ -283,7 +285,7 @@ const PRIVATE = {
   'GET /api/data'(u, req, res) { const o = { deleted: readGone(u), t: {} }; for (const st of STORES) { try { o[st] = fs.readdirSync(dirOf(u, st)).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5)); } catch { o[st] = []; } for (const id of o[st]) try { o.t[st + '/' + id] = Math.round(fs.statSync(path.join(dirOf(u, st), id + '.json')).mtimeMs); } catch {} } send(res, 200, o); },
   'POST /api/logout'(u, req, res) { delete D.sessions[sha(cookieOf(req))]; save(); send(res, 200, { ok: true }, { 'set-cookie': 'cota=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0' + SEC }); },
   async 'POST /api/settings'(u, req, res) {
-    const j = await json(req, 6e4), s = u.settings = u.settings || {};
+    const j = await json(req, 4e5), s = u.settings = u.settings || {};
     for (const [k, a, b] of [['rider', 30, 200], ['bike', 4, 30], ['maxGrade', 5, 20], ['difficulty', 0, 100], ['ftp', 0, 600], ['vol', 0, 100]]) if (Number.isFinite(j[k])) s[k] = Math.min(b, Math.max(a, j[k]));
     if (j.drive && typeof j.drive === 'object') { // desarrollo: lo que se escribe a mano (rings, cogs) y lo aprendido de la bici (f, r)
       const ok = t => Number.isInteger(t) && t >= 8 && t <= 80, list = a => (Array.isArray(a) ? a : []).filter(ok).slice(0, 14), map = m => Object.fromEntries(Object.entries(m && typeof m === 'object' ? m : {}).filter(([k, t]) => /^t?\d{1,2}$/.test(k) && ok(t)).slice(0, 14));
@@ -296,6 +298,11 @@ const PRIVATE = {
     if (typeof j.color === 'string' && /^#[0-9a-f]{6}$/i.test(j.color)) s.color = j.color;
     if (j.prof && typeof j.prof === 'object') s.prof = { win: [1000, 2000, 5000, 10000].includes(j.prof.win) ? j.prof.win : 2000, col: j.prof.col === 'alt' ? 'alt' : 'pend', km: j.prof.km !== false, rivals: j.prof.rivals !== false, ex: [1, 1.5, 2].includes(j.prof.ex) ? j.prof.ex : 1 };
     if (Array.isArray(j.ftpLog)) s.ftpLog = j.ftpLog.filter(x => Array.isArray(x) && typeof x[0] === 'string' && /^\d{4}-\d\d-\d\d$/.test(x[0]) && Number.isFinite(x[1]) && x[1] > 0 && x[1] <= 600).slice(-100).map(x => [x[0], Math.round(x[1])]);
+    if (j.programs === null) delete s.programs; else if (Array.isArray(j.programs)) { // varios planes por cuenta, cada uno con sus actividades
+      const okP = p => p && typeof p === 'object' && typeof p.id === 'string' && p.id.length <= 40 && Array.isArray(p.s) && p.s.length <= 400;
+      const list = j.programs.filter(okP).slice(0, 20); if (JSON.stringify(list).length < 380000) s.programs = list;
+    }
+    if (j.progActive === null) delete s.progActive; else if (typeof j.progActive === 'string' && j.progActive.length <= 40) s.progActive = j.progActive;
     if (j.program === null) delete s.program; else if (j.program && typeof j.program === 'object' && Array.isArray(j.program.s) && JSON.stringify(j.program).length < 24000) s.program = j.program;
     if (['suave', 'media', 'fuerte'].includes(j.smooth)) s.smooth = j.smooth;
     if (typeof j.gkey === 'string' && /^[\w-]{0,100}$/.test(j.gkey)) s.gkey = j.gkey;
@@ -435,7 +442,7 @@ function weekly(u, nowYmd) {
   const mon = Planes.addDays(nowYmd, -Planes.dow(nowYmd)), from = Planes.addDays(mon, -7), day = r => madrid(r.start).ymd, rides = ridesOf(u), wk = rides.filter(r => day(r) >= from && day(r) < mon), before = rides.filter(r => day(r) < from);
   const ftp = u.settings?.ftp || 0; let t = 0, km = 0, up = 0, tss = 0; for (const r of wk) { const m = Core.summarize(r.samples); t += m.time; km += m.dist / 1000; up += m.up; tss += Core.load(m, r.ftp || ftp); }
   const recs = []; for (const [sec, name] of [[5, '5 segundos'], [60, '1 minuto'], [300, '5 minutos'], [1200, '20 minutos']]) { const b = Math.max(0, ...wk.map(r => Core.best(r.samples, sec) || 0)), a = Math.max(0, ...before.map(r => Core.best(r.samples, sec) || 0)); if (b && b > a && before.length) recs.push(`${name}: ${Math.round(b)} W (antes ${Math.round(a)} W)`); }
-  const p = u.settings?.program, next = p ? p.s.filter(x => !x.x && !x.done && x.date >= nowYmd && x.date < Planes.addDays(mon, 7)) : [];
+  const p = activeProgram(u), next = p ? p.s.filter(x => !x.x && !x.done && x.date >= nowYmd && x.date < Planes.addDays(mon, 7)) : [];
   const sug = next.length ? next.map(x => `${Planes.fecha(x.date)}: ${Planes.nameOf(x)} (${x.m} min)`) : [tss < 150 ? 'Esta semana suma dos o tres sesiones de fondo de una hora para coger ritmo.' : tss > 450 ? 'Has cargado mucho: empieza la semana con una recuperación y deja las series para el miércoles.' : 'Buena semana. Repite la estructura y añade una sesión de sweet spot.'];
   return { n: wk.length, t, km, up, tss: Math.round(tss), recs, sug, plan: !!next.length, from, to: Planes.addDays(mon, -1) };
 }
@@ -444,7 +451,7 @@ setInterval(async () => {
   if (!mail.ready() || process.env.COTA_RESUMEN === '0') return; const m = madrid(); if (process.env.COTA_RESUMEN_FORZAR !== '1' && (m.wd !== 'Mon' || m.h < 8)) return; // la variable solo sirve para probarlo
   for (const u of D.users) {
     if (u.settings?.mailWeek === false || u.weekly === m.ymd) continue; u.weekly = m.ymd; save();
-    if (!ridesOf(u).some(r => Date.now() - r.start < 28 * DAY) && !u.settings?.program) continue; // sin entrenos en un mes, no se molesta
+    if (!ridesOf(u).some(r => Date.now() - r.start < 28 * DAY) && !activeProgram(u)) continue; // sin entrenos en un mes, no se molesta
     try { await sendWeekly(u, m.ymd); } catch (e) { console.error('Resumen semanal: ' + e.message); }
   }
 }, Number(process.env.COTA_RESUMEN_CADA) || 9e5).unref();

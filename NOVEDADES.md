@@ -1,4 +1,10 @@
-# Novedades de Cota, versión 30
+# Novedades de Cota, versión 31
+
+- **Actividades de tus planes en Entrenar por potencia.** Debajo de los entrenamientos ves las actividades de tu plan en orden de fecha, con sus bloques y su duración, y puedes empezar o simular cualquiera el día que quieras.
+- **Varios planes por cuenta.** Crea los planes que quieras, vacíos o hechos por Cota, y elige cuál ves. Uno de ellos es «Tu plan», el que sale en el inicio y en el correo semanal.
+- **Añadir, cambiar y quitar actividades.** En cada plan eliges el día y el entrenamiento: una sesión tipo con los minutos que quieras, uno de tus entrenamientos o uno de la biblioteca.
+
+# Novedades de la versión 30
 
 - **Reproductor de Spotify centrado.** Los mandos de anterior, pausa y siguiente van en el centro de la barra, con los iconos bien centrados.
 - **Tu pulso debajo del perfil.** El perfil de desnivel bajo el mapa ocupa menos y debajo sale tu pulso de los últimos 10 minutos, con el color de cada zona.

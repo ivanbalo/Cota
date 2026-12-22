@@ -355,7 +355,7 @@ async function home() {
   const add = document.createElement('button'); add.className = 'card add'; add.innerHTML = ico('i-plus') + '<span>Subir GPX<br><small>o arrastra aquí los archivos</small></span>'; add.onclick = () => $('file').click(); box.append(add);
   if (!routes.length) { const ex = document.createElement('button'); ex.className = 'card add'; ex.innerHTML = ico('i-play') + '<span>Añadir la ruta<br>Gijón - Noreña</span>'; ex.onclick = async () => { await put('routes', example()); home(); }; box.append(ex); }
   filter();
-  drawPlans(plans); progress(done.filter(r => !r.demo)); drawProgram(ok);
+  drawPlans(plans); progress(done.filter(r => !r.demo)); drawProgram(ok); drawMyPlans(plans);
   $('logBox').hidden = !done.length; $('log').textContent = '';
   logEdit(false);
   for (const r of done) { const s = C.summarize(r.samples), li = document.createElement('li'); li.dataset.id = r.id; li.innerHTML = `<input type="checkbox" class="sel" aria-label="Elegir ${esc(r.title || r.name)}"><span><b>${esc(r.title || r.name)}</b><br><small>${new Date(r.start).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}${r.demo ? ', simulado' : ''}${r.strava ? ', en Strava' : ''}</small></span><span class="num">${nf(s.dist / 1000, 1)} km &nbsp;${hms(s.time)} &nbsp;${nf(s.avgP)} W</span><span class="row"><button>Ver</button><button class="quiet" aria-label="Borrar el entreno">${ico('i-x')}</button></span>`; const b = li.querySelectorAll('button'); b[0].onclick = () => summary(r); b[1].onclick = async () => { if (await ask('¿Borrar este entreno? No se puede deshacer.')) { await del('rides', r.id); home(); } }; li.querySelector('.sel').onchange = logCount; li.onclick = e => { if (!$('log').classList.contains('edit') || e.target.matches('.sel')) return; const k = li.querySelector('.sel'); k.checked = !k.checked; logCount(); }; $('log').append(li); }
@@ -469,7 +469,7 @@ function progress(done) {
   $('ftpTip').innerHTML = f > cfg.ftp ? `<p style="margin-bottom:12px">Tu mejor marca de 20 minutos apunta a un FTP de ${f} W.</p><button class="main">Usar ${f} W</button>` : ''; const b = $('ftpTip').querySelector('button'); if (b) b.onclick = () => useFtp(f);
 }
 function useFtp(w) { cfg.ftp = w; const t = new Date().toISOString().slice(0, 10); cfg.ftpLog = (cfg.ftpLog || []).filter(x => x[0] !== t).concat([[t, w]]).slice(-100); saveCfg('ftp'); saveCfg('ftpLog'); toast(`FTP actualizado a ${w} W.`); if (!$('home').hidden) home(); }
-for (const b of document.querySelectorAll('.arrow')) b.onclick = () => { const q = b.closest('.shelf').querySelector('.rail'); q.scrollBy({ left: b.dataset.d * q.clientWidth * .8, behavior: still.matches ? 'auto' : 'smooth' }); };
+for (const b of document.querySelectorAll('.arrow')) b.onclick = () => { const q = b.dataset.rail ? $(b.dataset.rail) : b.closest('.shelf').querySelector('.rail'); q.scrollBy({ left: b.dataset.d * q.clientWidth * .8, behavior: still.matches ? 'auto' : 'smooth' }); };
 addEventListener('scroll', () => $('bar').classList.toggle('solid', scrollY > 60), { passive: true });
 $('bGpx').onclick = () => $('file').click(); $('bPlan').onclick = () => editPlan();
 async function addFiles(fs) {
@@ -495,7 +495,7 @@ function openPower(plan, sim = false, prev = null, pct = 60) {
   ride = new C.PowerRide(plan ? plan.blocks : null, { rider: cfg.rider, bike: cfg.bike, ftp, pct, sim: demo, warp: demo ? +$('warp').value : 1, fcMax: cfg.fcMax || 185 });
   if (plan?.blocks.some(b => b.hz) && !cfg.fcMax) toast('Uso 185 ppm como pulso máximo. Pon el tuyo en tu perfil para que las zonas sean exactas.'); if (plan?.blocks.some(b => b.hz) && !sim && !hrm.ok) toast('Conecta el pulsómetro: en los bloques por pulso, la bici ajusta los vatios según tu pulso.');
   if (prev) { rec = prev; ride.samples = prev.samples; ride.pauses = prev.pauses || []; ride.d = last(prev.samples).d; ride.el = prev.el ?? prev.samples.length; ride.adj = prev.adj ?? ride.adj; const p = last(ride.pauses); if (!p || p[1] != null) ride.pauses.push([last(prev.samples).t + 1000, null]); }
-  else rec = { id: uid(), kind: 'power', name: plan ? plan.name : 'Entreno libre por potencia', plan: plan ? { name: plan.name, blocks: plan.blocks } : null, ftp, demo, state: 'live', start: 0, samples: ride.samples, pauses: ride.pauses, ...(plan?.ps ? { ps: plan.ps } : {}) };
+  else rec = { id: uid(), kind: 'power', name: plan ? plan.name : 'Entreno libre por potencia', plan: plan ? { name: plan.name, blocks: plan.blocks } : null, ftp, demo, state: 'live', start: 0, samples: ride.samples, pauses: ride.pauses, ...(plan?.ps ? { ps: plan.ps } : {}), ...(plan?.pp ? { pp: plan.pp } : {}), ...(plan?.sid ? { sid: plan.sid } : {}) };
   $('home').hidden = true; $('ride').hidden = false; if (demo) live.gear = null; gearPlace(); gearPaint(); $('ride').className = 'pw'; $('warpL').hidden = !demo; $('bSkip').hidden = !plan; $('adjL').textContent = plan ? 'Intensidad' : 'Objetivo'; $('pL1').textContent = plan ? 'Queda del bloque' : 'Trabajo'; lastBlock = ride.block()?.i; $('rName').textContent = rec.name; if (!prev && plan?.test) rec.test = true;
   $('bGo').textContent = prev ? 'Continuar' : 'Empezar'; lastSent = null; musUi(); unzip();
 }
@@ -740,12 +740,14 @@ function satMove(q, mates = []) {
 }
 
 /* ---------- Plan de entrenamiento ---------- */
-const GOALTX = { ftp: 'Series de sweet spot, umbral y VO2 máx., un test cada 4 semanas y una semana suave de cada cuatro.', marcha: 'Fondo, tempo y series, con una ruta larga cada semana que crece hasta la distancia y el desnivel de tu marcha. La última semana descansa más.', volver: 'Empieza solo con fondo y va metiendo tempo y sweet spot poco a poco, con varias sesiones guiadas por pulso.', fondo: 'Mucho fondo y algo de tempo, con una sesión larga el fin de semana.', maraton: 'Las sesiones de spinning de tu plan de maratón: suave el lunes, moderado con fuerza el miércoles y muy suave el viernes. Los días de correr no salen aquí.' };
+const GOALTX = { ftp: 'Series de sweet spot, umbral y VO2 máx., un test cada 4 semanas y una semana suave de cada cuatro.', marcha: 'Fondo, tempo y series, con una ruta larga cada semana que crece hasta la distancia y el desnivel de tu marcha. La última semana descansa más.', volver: 'Empieza solo con fondo y va metiendo tempo y sweet spot poco a poco, con varias sesiones guiadas por pulso.', fondo: 'Mucho fondo y algo de tempo, con una sesión larga el fin de semana.', maraton: 'Las sesiones de spinning de tu plan de maratón: suave el lunes, moderado con fuerza el miércoles y muy suave el viernes. Los días de correr no salen aquí.', propio: 'Las actividades que has ido añadiendo, cada una en su día.' };
+/* Planes de la cuenta: varios, cada uno con sus actividades. El activo es «Tu plan» del inicio y el del correo semanal */
+const progs = () => cfg.programs ||= [], prog = () => progs().find(p => p.id === cfg.progActive) || null, saveProgs = () => { saveCfg('programs'); saveCfg('progActive'); };
 const today = () => Planes.ymd(Date.now());
 function drawProgram(routes) {
-  const P = cfg.program, box = $('planBox'); box.textContent = ''; if (!self.Planes) return;
+  const P = prog(), box = $('planBox'); box.textContent = ''; if (!self.Planes) return;
   if (!P) { $('planLine').textContent = 'Un calendario de sesiones para tu objetivo, que se reajusta si te saltas un día.'; box.innerHTML = `<div class="pgNo"><div><h3>Crea tu plan</h3><p class="soft">Elige objetivo, semanas y días, y Cota te dice qué toca cada día: series, fondo, pulso o una ruta.</p></div><button class="main">${ico('i-plus')}Crear un plan</button></div>`; box.querySelector('button').onclick = progNew; return; }
-  const t = today(), msg = Planes.replan(P, t); if (msg.length) { saveCfg('program'); toast(msg.join(' ')); }
+  const t = today(), msg = Planes.replan(P, t); if (msg.length) { saveProgs(); toast(msg.join(' ')); }
   const done = P.s.filter(x => x.done).length, tot = P.s.filter(x => !x.x || x.done).length, cur = Math.max(1, Math.min(P.weeks, Math.floor((Date.parse(t) - Date.parse(Planes.addDays(P.start, -Planes.dow(P.start)))) / 6048e5) + 1));
   $('planLine').textContent = t > P.end ? `Plan terminado: ${done} de ${tot} sesiones hechas.` : `${P.title || Planes.GOALS[P.goal]}. Semana ${cur} de ${P.weeks}, ${done} de ${tot} sesiones hechas.`;
   const now = P.s.find(x => x.date === t && !x.x), next = P.s.find(x => x.date > t && !x.x && !x.done);
@@ -753,7 +755,7 @@ function drawProgram(routes) {
   if (now && !now.done) {
     const r = now.t === 'ruta' ? pickRoute(routes, now) : null, b = Planes.blocksFor(now);
     el.innerHTML = `<div><small>Hoy toca</small><h3>${esc(Planes.nameOf(now))}</h3><p class="soft">${now.t === 'ruta' ? (r ? `Propuesta: ${esc(r.name)}, ${nf(build(r).total / 1000, 1)} km y ${nf(build(r).gain)} m.` : 'Elige una ruta con esa distancia.') : `${hm(planTime(b))}. ${esc(Planes.textOf(now))}`}${now.moved ? ` Movida desde el ${esc(Planes.fecha(now.moved))}.` : ''}</p><div class="row">${PREVIEW ? '' : `<button class="main" data-a="go">${ico('i-play')}Empezar</button>`}<button data-a="sim">Simular</button>${r ? '<button data-a="card">Ver ruta</button>' : ''}</div></div>${b ? '<canvas></canvas>' : ''}`;
-    for (const k of el.querySelectorAll('[data-a]')) k.onclick = () => { const a = k.dataset.a; if (r) { if (a === 'card') return routeCard(r); return openRide(r, a === 'sim', null, 0, { ps: now.date }); } openPower({ name: Planes.nameOf(now), blocks: b, ps: now.date, test: now.t === 'test' || undefined }, a === 'sim'); };
+    for (const k of el.querySelectorAll('[data-a]')) k.onclick = () => { const a = k.dataset.a; if (r) { if (a === 'card') return routeCard(r); return openRide(r, a === 'sim', null, 0, { ps: now.date }); } openPower({ name: Planes.nameOf(now), blocks: b, ps: now.date, pp: P.id, sid: now.id, test: now.t === 'test' || undefined }, a === 'sim'); };
   } else el.innerHTML = `<div><small>Hoy</small><h3>${now?.done ? 'Sesión hecha' : 'Descanso'}</h3><p class="soft">${next ? `La próxima: ${esc(Planes.fecha(next.date))}, ${esc(Planes.nameOf(next).replace(/\.$/, ''))}.` : 'No quedan sesiones.'}</p></div>`;
   box.append(el); if (now && !now.done && el.querySelector('canvas')) blocks(el.querySelector('canvas'), Planes.blocksFor(now), cfg.ftp || 1);
   const mon = Planes.addDays(t, -Planes.dow(t)), wk = document.createElement('ol'); wk.className = 'pgWk'; wk.setAttribute('aria-label', 'Esta semana');
@@ -761,7 +763,7 @@ function drawProgram(routes) {
     wk.insertAdjacentHTML('beforeend', `<li class="${st}${d === t ? ' hoy' : ''}"><small>${Planes.DIAS[i].slice(0, 3)} ${+d.slice(8)}</small><b>${x ? esc(Planes.nameOf(x).replace(/^Ruta de unos /, 'Ruta ')) : d < P.start ? '<span>Antes del plan</span>' : d > P.end ? '<span>Plan terminado</span>' : 'Descanso'}</b><span>${!x ? '' : x.done ? 'Hecha' : x.x ? 'Saltada' : x.t === 'ruta' ? x.km + ' km' : x.m + ' min'}</span></li>`); }
   box.append(wk);
   const act = document.createElement('div'); act.className = 'row'; act.innerHTML = '<button data-a="all">Ver el plan completo</button><button class="quiet" data-a="del">Borrar el plan</button>'; box.append(act);
-  act.querySelector('[data-a=all]').onclick = () => progAll(routes); act.querySelector('[data-a=del]').onclick = async () => { if (await ask('¿Borrar tu plan? Los entrenos hechos se quedan.')) { cfg.program = null; saveCfg('program'); home(); } };
+  act.querySelector('[data-a=all]').onclick = () => progAll(routes); act.querySelector('[data-a=del]').onclick = async () => { if (await ask('¿Borrar tu plan? Los entrenos hechos se quedan.')) { delProg(P.id); home(); } };
 }
 /* Pulso de los últimos 10 minutos bajo el perfil, con las zonas de color de fondo */
 const HRCOL = ['#5b6b7f', '#5aa6ff', '#4cc268', '#ffd60a', '#ff9f1c', '#ff5a4f'];
@@ -813,10 +815,99 @@ async function newsCheck() {
     if (!document.querySelector('dialog[open]')) $('dNews').showModal(); else done();
   } catch {}
 }
+/* ---------- Mis planes: actividades de cada plan dentro de «Entrenar por potencia» ---------- */
+function progMigrate() { // de un solo plan (cfg.program) a varios (cfg.programs); cada actividad con su id
+  let ch = false;
+  if (cfg.program && typeof cfg.program === 'object' && Array.isArray(cfg.program.s)) { const p = { id: uid(), ...cfg.program }; progs().push(p); if (!prog()) cfg.progActive = p.id; cfg.program = null; ch = true; }
+  for (const p of progs()) for (const x of p.s || []) if (!x.id) { x.id = uid(); ch = true; }
+  if (cfg.progActive && !prog()) { cfg.progActive = progs()[0]?.id || null; ch = true; }
+  if (ch && !PREVIEW) { saveCfg('program'); saveProgs(); }
+}
+function delProg(id) { cfg.programs = progs().filter(p => p.id !== id); if (cfg.progActive === id) cfg.progActive = cfg.programs[0]?.id || null; if (mp.sel === id) mp.sel = null; saveProgs(); }
+const mp = { sel: null, plans: [] }; let newPlanCtx = null;
+const mpPlan = () => progs().find(p => p.id === mp.sel) || prog() || progs()[0] || null;
+const fechaL = s => { const d = new Date(s + 'T12:00'); return d.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, ''); };
+function planSpan(P) { const d = P.s.map(x => x.date).sort(); if (!d.length) return; P.start = d[0] < (P.start || d[0]) ? d[0] : P.start || d[0]; P.end = d[d.length - 1] > (P.end || '') ? d[d.length - 1] : P.end; P.weeks = Math.max(1, Math.ceil((Date.parse(P.end) - Date.parse(Planes.addDays(P.start, -Planes.dow(P.start)))) / 6048e5)); }
+function drawMyPlans(plans) {
+  mp.plans = plans || mp.plans; const L = progs(), P = mpPlan(), box = $('mpRail'), t = today(); box.textContent = ''; mp.sel = P?.id || null;
+  $('mpSel').innerHTML = L.map(p => `<option value="${esc(p.id)}">${esc(p.title || Planes.GOALS[p.goal] || 'Plan')}${p.id === cfg.progActive ? ' (tu plan)' : ''}</option>`).join(''); $('mpSel').value = P?.id || ''; $('mpSel').hidden = !L.length;
+  $('mpAdd').hidden = $('mpOpt').hidden = !P;
+  if (!P) { $('mpLine').textContent = 'Crea un plan y mete en él los entrenamientos por potencia de cada día.'; const el = document.createElement('button'); el.className = 'card add'; el.innerHTML = ico('i-plus') + '<span>Crear un plan<br><small>vacío o hecho por Cota</small></span>'; el.onclick = newPlan; box.append(el); return; }
+  const s = P.s.slice().sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0), done = s.filter(x => x.done).length;
+  $('mpLine').textContent = s.length ? `${s.length} ${s.length === 1 ? 'actividad' : 'actividades'}, ${done} ${done === 1 ? 'hecha' : 'hechas'}${P.id === cfg.progActive ? '. Es «Tu plan» del inicio.' : '.'}` : 'Este plan aún no tiene actividades.';
+  let first = null;
+  for (const x of s) {
+    const b = Planes.blocksFor(x), st = x.done ? 'Hecha' : x.date === t ? 'Hoy' : x.x || x.date < t ? 'Sin hacer' : '', el = document.createElement('button');
+    el.className = 'card mpc' + (x.done ? ' ok' : x.date === t ? ' hoy' : x.date < t ? ' past' : ''); el.dataset.id = x.id;
+    el.innerHTML = `${b ? '<canvas></canvas>' : ''}<div><h3>${esc(Planes.nameOf(x))}</h3><small>${esc(fechaL(x.date))}${x.t === 'ruta' ? '' : ', ' + hm(planTime(b))}${st ? ` <b class="st">${st}</b>` : ''}</small></div>`;
+    el.onclick = () => actCard(P, x); box.append(el); if (b) blocks(el.querySelector('canvas'), b, cfg.ftp || 1); if (!first && !x.done && x.date >= t) first = el;
+  }
+  const add = document.createElement('button'); add.className = 'card add'; add.innerHTML = ico('i-plus') + '<span>Añadir actividad</span>'; add.onclick = () => actDialog(P); box.append(add);
+  requestAnimationFrame(() => { if (first) box.scrollLeft = Math.max(0, first.offsetLeft - box.offsetLeft - 20); });
+}
+$('mpSel').onchange = e => { mp.sel = e.target.value; drawMyPlans(); };
+$('mpAdd').onclick = () => actDialog(mpPlan()); $('mpNew').onclick = () => newPlan();
+$('mpOpt').onclick = () => {
+  const P = mpPlan(); if (!P) return; const active = P.id === cfg.progActive;
+  const d = sheet(`<div style="padding-top:34px"><h2>Opciones del plan</h2><label>Nombre<input id="mpName" maxlength="60" value="${esc(P.title || Planes.GOALS[P.goal] || 'Plan')}"></label><p class="soft">${active ? 'Es «Tu plan»: sale en el inicio y en el correo semanal.' : 'Solo uno de tus planes sale en el inicio y en el correo semanal.'}</p><div class="row"><button class="main" data-a="save">Guardar el nombre</button>${active ? '' : '<button data-a="act">Usarlo como «Tu plan»</button>'}<button data-a="all">Ver por semanas</button><button class="quiet danger" data-a="del">Borrar el plan</button></div></div>`);
+  for (const b of d.querySelectorAll('[data-a]')) b.onclick = async () => {
+    const a = b.dataset.a;
+    if (a === 'save') { const n = $('mpName').value.trim(); if (n) { P.title = n; saveProgs(); toast('Nombre guardado.'); } d.close(); return home(); }
+    if (a === 'act') { cfg.progActive = P.id; saveProgs(); d.close(); toast('Ahora es «Tu plan».'); return home(); }
+    if (a === 'all') { d.close(); return progAll(null, P); }
+    if (a === 'del' && await ask(`¿Borrar el plan «${P.title || Planes.GOALS[P.goal]}» con sus ${P.s.length} actividades? Los entrenos que hiciste se quedan.`)) { d.close(); delProg(P.id); toast('Plan borrado.'); home(); }
+  };
+};
+function actCard(P, x) {
+  const b = Planes.blocksFor(x), t = today(), d = sheet(`${b ? '<canvas></canvas>' : ''}<div><p class="soft" style="margin:0">${esc(P.title || Planes.GOALS[P.goal] || 'Plan')}</p><h2>${esc(Planes.nameOf(x))}</h2><div class="facts"><span><b>${esc(fechaL(x.date))}</b>${x.date === t ? 'hoy' : ''}</span>${b ? `<span><b>${hm(planTime(b))}</b>duración</span><span><b>${b.length}</b>bloques</span>` : ''}</div>${Planes.textOf(x) ? `<p>${esc(Planes.textOf(x))}</p>` : ''}${x.done ? '<p class="soft">Hecha.</p>' : ''}<div class="row">${x.t === 'ruta' ? '' : startBtns}<button data-a="ed">Cambiar</button><button class="quiet" data-a="del">Quitar del plan</button></div></div>`);
+  if (b) blocks(d.querySelector('canvas'), b, cfg.ftp || 1);
+  for (const k of d.querySelectorAll('[data-a]')) k.onclick = async () => {
+    const a = k.dataset.a;
+    if (a === 'ed') { d.close(); return actDialog(P, x); }
+    if (a === 'del') { if (!await ask(`¿Quitar «${Planes.nameOf(x)}» del ${fechaL(x.date)}?`)) return; P.s = P.s.filter(q => q !== x); saveProgs(); d.close(); return home(); }
+    d.close(); openPower({ name: Planes.nameOf(x), blocks: b, ps: x.date, pp: P.id, sid: x.id, test: x.t === 'test' || undefined }, a === 'sim');
+  };
+}
+/* Añadir o cambiar una actividad: una sesión tipo (con sus minutos), uno de tus entrenamientos o uno de la biblioteca */
+const ACT_T = ['spS', 'spM', 'spMS', 'rec', 'z2', 'z2hr', 'largo', 'tempo', 'tempohr', 'ss', 'umbral', 'vo2', 'test'];
+let actCtx = null;
+function actPick() { const v = $('actW').value, [k, id] = [v.slice(0, 1), v.slice(2)]; if (k === 't') return { t: id }; const w = k === 'p' ? mp.plans.find(p => p.id === id) : LIB.find(p => p.id === id); return w ? { w } : null; }
+function actShow() {
+  const q = actPick(), fixed = !q || !!q.w || q.t === 'test'; $('actML').hidden = fixed;
+  const b = !q ? null : q.w ? q.w.blocks : Planes.blocksFor({ t: q.t, l: 2, m: +$('actM').value || 45 });
+  $('actInfo').textContent = !q ? '' : `${hm(planTime(b))}. ${q.w ? q.w.text || '' : Planes.T[q.t].text}`; if (b) blocks($('actCv'), b, cfg.ftp || 1);
+}
+function actDialog(P, x) {
+  if (!P) return newPlan(); actCtx = { P, x }; const L = progs(), t = today();
+  $('actT').textContent = x ? 'Cambiar actividad' : 'Añadir actividad'; $('actDel').hidden = !x; $('actErr').hidden = true;
+  $('actPlan').innerHTML = L.map(p => `<option value="${esc(p.id)}">${esc(p.title || Planes.GOALS[p.goal] || 'Plan')}</option>`).join(''); $('actPlan').value = P.id; $('actPlan').disabled = !!x;
+  const mine = mp.plans.slice().sort((a, b) => b.created - a.created);
+  $('actW').innerHTML = `<optgroup label="Sesiones tipo (eliges los minutos)">${ACT_T.map(k => `<option value="t:${k}">${esc(Planes.T[k].name)}</option>`).join('')}</optgroup>${mine.length ? `<optgroup label="Tus entrenamientos">${mine.map(p => `<option value="p:${esc(p.id)}">${esc(p.name)}</option>`).join('')}</optgroup>` : ''}<optgroup label="Biblioteca de Cota">${LIB.map(p => `<option value="l:${esc(p.id)}">${esc(p.name)}</option>`).join('')}</optgroup>`;
+  if (x) { $('actW').value = x.t && !x.b ? 't:' + x.t : x.src || ''; if (!$('actW').value) { const o = new Option(Planes.nameOf(x) + ' (actual)', 'x:'); $('actW').prepend(o); $('actW').value = 'x:'; } $('actDate').value = x.date; $('actM').value = x.m || 45; }
+  else { let d = t; while (P.s.some(q => q.date === d)) d = Planes.addDays(d, 1); $('actDate').value = d; $('actW').value = 't:' + (P.goal === 'maraton' ? 'spS' : 'z2'); $('actM').value = 45; }
+  $('dAct').returnValue = ''; $('dAct').showModal(); actShow();
+}
+$('actW').onchange = actShow; $('actM').oninput = actShow;
+$('actDel').onclick = async () => { const { P, x } = actCtx || {}; if (!x || !await ask(`¿Quitar «${Planes.nameOf(x)}» del plan?`)) return; P.s = P.s.filter(q => q !== x); saveProgs(); $('dAct').close(); home(); };
+$('fAct').onsubmit = e => {
+  e.preventDefault(); const { x } = actCtx || {}, P = progs().find(p => p.id === $('actPlan').value) || actCtx.P, date = $('actDate').value, v = $('actW').value, q = actPick(), m = Math.max(15, Math.min(240, +$('actM').value || 45));
+  if (!/^\d{4}-\d\d-\d\d$/.test(date)) { $('actErr').textContent = 'Elige un día.'; $('actErr').hidden = false; return; }
+  const n = x || { id: uid() }; n.date = date;
+  if (v !== 'x:') { for (const k of ['t', 'b', 'name', 'text', 'src', 'm', 'l']) delete n[k]; if (q.t) Object.assign(n, { t: q.t, l: 2, m: q.t === 'test' ? 31 : m }); else Object.assign(n, { name: q.w.name, text: q.w.text || '', b: q.w.blocks.map(b => ({ ...b })), m: Math.round(planTime(q.w.blocks) / 60), src: v }); }
+  delete n.x; if (!x) P.s.push(n); P.s.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0); planSpan(P); mp.sel = P.id; saveProgs();
+  $('dAct').close(); toast(x ? 'Actividad cambiada.' : `Añadida al plan el ${fechaL(date)}.`); home();
+};
+function newPlan() { $('npName').value = 'Mi plan'; $('npAct').checked = !prog(); for (const r of document.querySelectorAll('[name=npK]')) r.checked = r.value === 'vacio'; $('dNewP').returnValue = ''; $('dNewP').showModal(); }
+$('dNewP').onclose = () => {
+  if ($('dNewP').returnValue !== 'ok') return; const name = $('npName').value.trim() || 'Mi plan', active = $('npAct').checked, kind = document.querySelector('[name=npK]:checked')?.value;
+  if (kind === 'cota') { newPlanCtx = { name, active }; return progNew(); }
+  const p = { id: uid(), title: name, goal: 'propio', weeks: 1, days: [], min: 45, start: today(), end: today(), s: [] }; progs().push(p); if (active || !prog()) cfg.progActive = p.id; mp.sel = p.id; saveProgs();
+  toast('Plan creado. Añade sus actividades.'); home().then(() => { $('mp').scrollIntoView({ block: 'center' }); actDialog(p); });
+};
 /* Ruta para una sesión de ruta larga: la que más se parezca en distancia y desnivel */
 const pickRoute = (routes, x) => routes.map(r => { const rt = build(r); return { r, k: Math.abs(rt.total / 1000 - x.km) / x.km + Math.abs(rt.gain - x.up) / Math.max(300, x.up) }; }).sort((a, b) => a.k - b.k)[0]?.r || null;
-function progAll(routes) {
-  const P = cfg.program, t = today(), by = {}; for (const x of P.s) { const w = Math.floor((Date.parse(x.date) - Date.parse(Planes.addDays(P.start, -Planes.dow(P.start)))) / 6048e5); (by[w] ||= []).push(x); }
+function progAll(routes, P = prog()) {
+  const t = today(), by = {}; for (const x of P.s) { const w = Math.floor((Date.parse(x.date) - Date.parse(Planes.addDays(P.start, -Planes.dow(P.start)))) / 6048e5); (by[w] ||= []).push(x); }
   sheet(`<div style="padding-top:34px"><h2>${esc(P.title || Planes.GOALS[P.goal])}</h2><p class="soft">${P.weeks} semanas, del ${esc(Planes.fecha(P.s[0]?.date || P.start))} al ${esc(Planes.fecha(P.end))}. ${esc(GOALTX[P.goal])}</p>${Object.entries(by).map(([w, l]) => `<h3 style="margin-top:18px">Semana ${+w + 1}${l.every(x => ['z2', 'rec', 'tempo', 'z2hr'].includes(x.t)) && P.goal !== 'volver' && +w < P.weeks - 1 && +w % 4 === 3 ? ', descarga' : ''}</h3><ul class="pgL">${l.map(x => `<li class="${x.done ? 'ok' : x.x ? 'skip' : x.date === t ? 'today' : ''}"><span>${esc(Planes.fecha(x.date))}</span><b>${esc(Planes.nameOf(x))}</b><small>${x.done ? 'Hecha' : x.x ? 'Saltada' : x.t === 'ruta' ? '' : x.m + ' min'}</small></li>`).join('')}</ul>`).join('')}</div>`);
 }
 function progNew() {
@@ -825,9 +916,11 @@ function progNew() {
 }
 $('dProg').onclose = () => {
   if ($('dProg').returnValue !== 'ok') return;
-  try { cfg.program = Planes.gen({ goal: $('pgGoal').value, weeks: +$('pgW').value, days: [...$('pgDays').querySelectorAll('input:checked')].map(i => +i.value), min: +$('pgMin').value, start: $('pgStart').value || today(), km: +$('pgKm').value, up: +$('pgUp').value }); }
+  let p; try { p = Planes.gen({ goal: $('pgGoal').value, weeks: +$('pgW').value, days: [...$('pgDays').querySelectorAll('input:checked')].map(i => +i.value), min: +$('pgMin').value, start: $('pgStart').value || today(), km: +$('pgKm').value, up: +$('pgUp').value }); }
   catch (e) { toast(e.message); return progNew(); }
-  saveCfg('program'); toast('Plan creado. Lo tienes en «Tu plan».'); home().then(() => $('plan').scrollIntoView());
+  const ctx = newPlanCtx || { active: true }; newPlanCtx = null; p = { id: uid(), ...(ctx.name ? { title: ctx.name } : {}), ...p }; for (const x of p.s) x.id = uid();
+  progs().push(p); if (ctx.active || !prog()) cfg.progActive = p.id; mp.sel = p.id; saveProgs();
+  toast(cfg.progActive === p.id ? 'Plan creado. Lo tienes en «Tu plan» y en «Entrenar por potencia».' : 'Plan creado. Lo tienes en «Entrenar por potencia».'); home().then(() => $(cfg.progActive === p.id ? 'plan' : 'mp').scrollIntoView());
 };
 /* Evolución del FTP: cada vez que lo cambias queda apuntado */
 function ftpChart() {
@@ -1016,9 +1109,9 @@ async function segSection(r) {
   $('segs').innerHTML = `<div class="segT"><small>Tramo</small><small>Tiempo</small><small>Potencia</small><small>Tus marcas</small><small>Ranking</small>${rows.map(([a, t, w, m, p]) => `<span>${esc(a)}</span><b>${hms(t)}</b><span>${nf(w)} W</span><span>${m || '<small>--</small>'}</span>${p}`).join('')}</div>${r.demo ? '<p class="soft">Las simulaciones no cuentan para el ranking ni para tus marcas.</p>' : ''}`;
 }
 function planMark(r) {
-  const P = cfg.program; if (r.demo || !P || !self.Planes) return; const day = Planes.ymd(r.start || Date.now()), min = r.samples.length / 60;
-  const x = P.s.find(q => !q.x && !q.done && (r.ps ? q.date === r.ps : q.date === day && min >= (q.m || 30) * .6)); if (!x) return;
-  x.done = r.id; saveCfg('program'); toast('Sesión del plan hecha. ¡Bien!');
+  const P = r.pp ? progs().find(p => p.id === r.pp) : prog(); if (r.demo || !P || !self.Planes) return; const day = Planes.ymd(r.start || Date.now()), min = r.samples.length / 60;
+  const x = (r.sid && P.s.find(q => q.id === r.sid && !q.done)) || P.s.find(q => !q.x && !q.done && (r.ps ? q.date === r.ps : q.date === day && min >= (q.m || 30) * .6)); if (!x) return;
+  x.done = r.id; delete x.x; saveProgs(); toast('Actividad del plan hecha. ¡Bien!');
 }
 /* FTP: si el entreno apunta a uno más alto, se propone */
 function ftpBox(r) {
@@ -1116,7 +1209,7 @@ $('bOut').onclick = async () => { bike.stop(); hrm.stop(); if (OFF) return toast
 async function enter(u) {
   noBt();
   user = u; try { Object.assign(cfg, JSON.parse(localStorage.getItem('cota-' + u.id) || (u.first && localStorage.getItem('cota')) || '{}')); } catch {}
-  Object.assign(cfg, u.settings); cfg.drive = driveFix(cfg.drive); cfg.prof = { win: 2000, col: 'pend', km: true, rivals: true, ex: 1, ...(cfg.prof || {}) }; if (!PREVIEW) try { localStorage.setItem('cota-me', JSON.stringify({ ...u, settings: undefined })); localStorage.setItem('cota-srv', JSON.stringify(SRV)); } catch {} strava = u.strava; dbP = openDb('cota-' + u.id); $('who').textContent = PREVIEW ? 'Versión de prueba' : u.email; $('ini').textContent = (u.email[0] || 'C').toUpperCase(); avatar(); $('bOut').hidden = PREVIEW; $('bPerfil').hidden = PREVIEW;
+  Object.assign(cfg, u.settings); progMigrate(); cfg.drive = driveFix(cfg.drive); cfg.prof = { win: 2000, col: 'pend', km: true, rivals: true, ex: 1, ...(cfg.prof || {}) }; if (!PREVIEW) try { localStorage.setItem('cota-me', JSON.stringify({ ...u, settings: undefined })); localStorage.setItem('cota-srv', JSON.stringify(SRV)); } catch {} strava = u.strava; dbP = openDb('cota-' + u.id); $('who').textContent = PREVIEW ? 'Versión de prueba' : u.email; $('ini').textContent = (u.email[0] || 'C').toUpperCase(); avatar(); $('bOut').hidden = PREVIEW; $('bPerfil').hidden = PREVIEW;
   if (u.first && !PREVIEW) await adopt().catch(e => log('migración: ' + e.message));
   stravaUi(); const news = OFF ? false : await sync().catch(e => log('copia: ' + e.message)); if (!OFF) flush(); await firstRun(); await home(); newsCheck(); bike.auto(); hrm.auto(); if (!PREVIEW) tvAsk('').catch(() => {}); if (news) log('datos recuperados del disco');
 }

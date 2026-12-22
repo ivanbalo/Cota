@@ -22,7 +22,7 @@ const T = {
   spM: { name: 'Spinning moderado', text: 'Zona 2 a 3, sin sprints: el jueves toca ritmo de maratón. Después, 25 minutos de fuerza: sentadilla, zancadas, gemelo y core.', blocks: (l, m) => { const mid = Math.max(12, m - 13), n = Math.max(1, Math.floor(mid / 12)); return [B(8, 55), ...rep(n, B(8, 80), B(4, 66)), ...(mid - 12 * n >= 1 ? [B(mid - 12 * n, 66)] : []), B(5, 50)]; } },
   spMS: { name: 'Spinning muy suave', text: 'Zona 1, piernas sueltas. Si vas cargado, mejor descansa.', blocks: (l, m) => [B(5, 45), B(Math.max(10, m - 8), 55), B(3, 45)] }
 };
-const GOALS = { ftp: 'Subir el FTP', marcha: 'Preparar una marcha', volver: 'Volver tras un parón', fondo: 'Ganar fondo', maraton: 'Maratón con spinning' };
+const GOALS = { ftp: 'Subir el FTP', marcha: 'Preparar una marcha', volver: 'Volver tras un parón', fondo: 'Ganar fondo', maraton: 'Maratón con spinning', propio: 'Plan propio' };
 /* Sesiones de cada semana según el objetivo y los días, ordenadas: la última suele ser la larga */
 function week(goal, n, wi, deload, last) {
   const pick = (...a) => a[wi % a.length];
@@ -59,9 +59,10 @@ function gen(o) {
   }
   return { goal, weeks, days, min, start: st, end: addDays(mon, weeks * 7 - 1), km: o.km || 0, up: o.up || 0, s };
 }
-const blocksFor = x => T[x.t]?.blocks ? T[x.t].blocks(x.l || 1, x.m || 60) : null;
-const nameOf = x => x.t === 'ruta' ? `Ruta de unos ${x.km} km y ${x.up} m` : T[x.t]?.name || 'Sesión';
-const textOf = x => T[x.t]?.text || '';
+/* Una sesión es una plantilla (t) con sus minutos, o un entrenamiento con sus propios bloques (b) que se añade a mano */
+const blocksFor = x => Array.isArray(x.b) && x.b.length ? x.b : T[x.t]?.blocks ? T[x.t].blocks(x.l || 1, x.m || 60) : null;
+const nameOf = x => x.name || (x.t === 'ruta' ? `Ruta de unos ${x.km} km y ${x.up} m` : T[x.t]?.name || 'Sesión');
+const textOf = x => x.text ?? T[x.t]?.text ?? '';
 /* Reajuste: lo que quedó sin hacer antes de hoy. Si era una sesión clave y queda un día libre esta semana, se mueve allí; si no, se da por saltada. */
 function replan(p, today) {
   const msg = [], busy = new Set(p.s.filter(x => !x.x).map(x => x.date));
