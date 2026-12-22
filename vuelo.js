@@ -14,7 +14,9 @@ const hms = s => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const inSpain = (a, o) => (a > 35.1 && a < 43.9 && o > -9.5 && o < 4.6) || (a > 27.5 && a < 29.6 && o > -18.3 && o < -13.3);
 const bearing = (a, b) => { const y = Math.sin((b[1] - a[1]) * RAD) * Math.cos(b[0] * RAD), x = Math.cos(a[0] * RAD) * Math.sin(b[0] * RAD) - Math.sin(a[0] * RAD) * Math.cos(b[0] * RAD) * Math.cos((b[1] - a[1]) * RAD); return Math.atan2(y, x) / RAD; };
-const CSS = `.vu{position:fixed;inset:0;z-index:50;background:#000;color:#fff;font:400 16px/1.4 Barlow,system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+const CSS = `.vu.v916{background:#111}.vu.v916 .vm{position:absolute;box-shadow:0 0 0 2px #ffd60a}
+.vu.live{position:absolute;z-index:2}.vu.live .vc,.vu.live .vplay,.vu.live .vb,.vu.live .vt,.vu.live .vend,.vu.live .vmsg{display:none!important}.vu.live .maplibregl-ctrl-attrib{font-size:10px}
+.vu{position:fixed;inset:0;z-index:50;background:#000;color:#fff;font:400 16px/1.4 Barlow,system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
 .vu .vm{position:absolute;inset:0}.vu .vm canvas{outline:none}
 .vu .vt{position:absolute;left:max(24px,env(safe-area-inset-left));top:max(20px,env(safe-area-inset-top));max-width:min(620px,70vw);pointer-events:none;text-shadow:0 2px 14px #000c;transition:opacity .6s,transform .6s}
 .vu .vt h1{font:700 clamp(30px,5vw,64px)/.95 "Barlow Condensed",sans-serif;margin:0 0 8px;letter-spacing:-.01em}.vu .vt p{margin:0;color:#e6e6e6;font-weight:500;font-size:clamp(15px,1.6vw,20px)}
@@ -48,9 +50,9 @@ class Vuelo {
     if (!document.getElementById('vuCss')) { const s = document.createElement('style'); s.id = 'vuCss'; s.textContent = CSS; document.head.append(s); }
     this.o = o; this.rt = o.rt; this.speed = 1; this.f = 0; this.state = 'intro'; this.alive = true; this.t0 = 0; this.paused = false; this.wait = 0;
     const rt = this.rt, mid = rt.at(rt.total / 2);
-    this.el = document.createElement('div'); this.el.className = 'vu'; this.el.setAttribute('role', 'dialog'); this.el.setAttribute('aria-label', 'Sobrevuelo de ' + o.name);
+    this.el = document.createElement('div'); this.el.className = o.live ? 'vu live' : 'vu'; this.el.setAttribute('role', 'dialog'); this.el.setAttribute('aria-label', 'Sobrevuelo de ' + o.name);
     this.el.innerHTML = `<div class="vm"></div><div class="vt in"><h1>${esc(o.name)}</h1><p>${esc(o.sub || '')}</p></div>
-      <div class="vc"><button data-a="speed" aria-label="Velocidad del sobrevuelo">x1</button><button data-a="rec" aria-label="Grabar un vídeo del sobrevuelo"><span>Vídeo</span>⏺</button>${o.share ? '<button data-a="share" aria-label="Copiar el enlace"><span>Compartir</span>↗</button>' : ''}${o.noClose ? '' : `<button data-a="x" aria-label="Cerrar el sobrevuelo">${ICO.x}</button>`}</div>
+      <div class="vc"><button data-a="speed" aria-label="Velocidad del sobrevuelo">x1</button><button data-a="rec" aria-label="Grabar un vídeo del sobrevuelo"><span>Vídeo</span>⏺</button><button data-a="rec9" aria-label="Grabar un vídeo vertical para Instagram o TikTok"><span>Vertical 9:16</span>⏺</button>${o.share ? '<button data-a="share" aria-label="Copiar el enlace"><span>Compartir</span>↗</button>' : ''}${o.noClose ? '' : `<button data-a="x" aria-label="Cerrar el sobrevuelo">${ICO.x}</button>`}</div>
       <button class="vplay" aria-label="Reproducir">${ICO.play}</button><div class="vend" aria-live="polite"></div>
       <div class="vb"><div class="vr"></div><canvas class="vp" role="slider" aria-label="Avance del sobrevuelo" tabindex="0"></canvas></div>`;
     box.append(this.el); this.q = s => this.el.querySelector(s);
@@ -115,6 +117,7 @@ class Vuelo {
   frame(t) {
     const dt = this.last ? Math.min(.25, (t - this.last) / 1000) : 0; this.last = t; if (!this.ready) return;
     if (!this.map.isStyleLoaded()) return;
+    if (this.o.live) return this.liveFrame(t, dt);
     const busy = !this.map.areTilesLoaded(); this.wait = busy ? this.wait + dt : 0;
     // si faltan fotos, el tiempo va más despacio para que no se vea borroso (al grabar, se para del todo un rato)
     const kt = this.paused ? 0 : (busy ? (this.rec ? (this.wait < 3 ? 0 : .3) : (this.wait < .6 ? 1 : .55)) : 1) * this.speed; this.kk = this.paused ? 0 : (this.kk ?? kt) + (kt - (this.kk ?? kt)) * clamp(dt * 2.5, 0, 1); const k = this.kk; this.T = (this.T || 0) + dt * k;
@@ -127,7 +130,14 @@ class Vuelo {
     const i = this.f * this.N, k0 = Math.min(this.N - 1, Math.floor(i)), fr = i - k0, a = this.P[k0], b = this.P[k0 + 1]; this.yo.setLngLat([lerp(a[1], b[1], fr), lerp(a[0], b[0], fr)]);
     if (this.lf == null || (Math.abs(this.f - this.lf) > .0015 && t - (this.lt || 0) > 120) || (this.f !== this.lf && (this.f === 0 || this.f === 1))) { this.lf = this.f; this.lt = t; this.map.setPaintProperty('r-hecho', 'line-gradient', this.grad(this.f, 1)); this.map.setPaintProperty('r-brillo', 'line-gradient', this.grad(this.f, .55)); }
     if (t - (this.ld || 0) > 120 || this.f === 1) { this.ld = t; this.readouts(this.f); this.profile(); }
-    if (this.rec) this.paint();
+    if (this.rec) this.v9 ? this.paint9() : this.paint();
+  }
+  /* En directo, durante la ruta: la cámara va detrás de ti, en el punto por el que pedaleas */
+  goTo(f) { this.liveF = clamp(f, 0, 1); }
+  liveFrame(t, dt) {
+    const f = this.liveF ?? 0, ff = this.ff == null ? f : this.ff + (f - this.ff) * clamp(dt * 3, 0, 1); this.ff = ff; this.f = ff; // suaviza los saltos de un dato a otro
+    this.map.jumpTo(this.chase(ff * this.N, dt)); const i = ff * this.N, k0 = Math.min(this.N - 1, Math.floor(i)), fr = i - k0, a = this.P[k0], b = this.P[k0 + 1]; this.yo.setLngLat([lerp(a[1], b[1], fr), lerp(a[0], b[0], fr)]);
+    if (this.lf == null || (Math.abs(ff - this.lf) > .001 && t - (this.lt || 0) > 400)) { this.lf = ff; this.lt = t; this.map.setPaintProperty('r-hecho', 'line-gradient', this.grad(ff, 1)); this.map.setPaintProperty('r-brillo', 'line-gradient', this.grad(ff, .55)); }
   }
   /* Datos de abajo: lo recorrido, la altitud y la pendiente; con un entreno, además el tiempo, la potencia y la velocidad */
   readouts(f) {
@@ -169,25 +179,47 @@ class Vuelo {
     cv.onkeydown = e => { const n = { ArrowRight: .02, ArrowLeft: -.02, PageUp: .1, PageDown: -.1 }[e.key]; if (n) { e.preventDefault(); this.seek(this.f + n); } };
     this.q('.vplay').onclick = () => { if (this.done) this.restart(); else { this.paused = false; this.q('.vplay').classList.remove('sh'); } };
     this.q('.vm').onclick = () => { if (this.rec || this.done) return; this.paused = !this.paused; this.q('.vplay').classList.toggle('sh', this.paused); this.q('.vplay').setAttribute('aria-label', this.paused ? 'Seguir' : 'Pausar'); };
-    this.key = e => { if (e.key === 'Escape' && !this.o.noClose) this.close(); else if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); this.q('.vm').click(); } }; addEventListener('keydown', this.key);
+    this.key = e => { if (this.o.live) return; if (e.key === 'Escape' && !this.o.noClose) this.close(); else if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); this.q('.vm').click(); } }; addEventListener('keydown', this.key);
     this.el.querySelector('.vc').onclick = e => { const b = e.target.closest('button'); if (!b) return; const a = b.dataset.a;
       if (a === 'x') this.close();
       else if (a === 'speed') { this.speed = this.speed === 1 ? 2 : this.speed === 2 ? .5 : 1; b.textContent = 'x' + nf(this.speed, this.speed % 1 ? 1 : 0); }
-      else if (a === 'rec') this.rec ? this.stopRec() : this.startRec(b);
+      else if (a === 'rec' || a === 'rec9') this.rec ? this.stopRec() : this.startRec(b, a === 'rec9');
       else if (a === 'share') this.o.share(); };
     this.rz = () => { this.pc = null; this.profile(); }; addEventListener('resize', this.rz);
   }
   /* Vídeo: el mapa y los datos se pintan juntos en otro lienzo, que se graba. Antes se recorre la ruta una vez para cargar las fotos. */
-  async startRec(btn) {
+  async startRec(btn, v9) {
     if (!root.MediaRecorder) return this.say('Este navegador no puede grabar vídeo.', 3000);
     const types = ['video/mp4;codecs=avc1.4d002a', 'video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'], type = types.find(t => MediaRecorder.isTypeSupported(t)); if (!type) return this.say('Este navegador no puede grabar vídeo.', 3000);
+    this.v9 = !!v9; if (v9) this.box916(true); // vertical: el mapa se pinta en una caja 9:16 para que el encuadre sea el de verdad
     this.paused = true; const keep = this.T || 0; await this.preload(); this.T = keep;
-    const mc = this.map.getCanvas(), c = this.rc = document.createElement('canvas'); c.width = mc.width; c.height = mc.height; if (c.width > 1920) { c.height = Math.round(c.height * 1920 / c.width); c.width = 1920; }
+    const mc = this.map.getCanvas(), c = this.rc = document.createElement('canvas'); if (v9) { c.width = 1080; c.height = 1920; this.logo ||= await new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = '/icono-512.png'; }); } else { c.width = mc.width; c.height = mc.height; if (c.width > 1920) { c.height = Math.round(c.height * 1920 / c.width); c.width = 1920; } }
     this.chunks = []; this.mr = new MediaRecorder(c.captureStream(30), { mimeType: type, videoBitsPerSecond: 8e6 }); this.mr.ondataavailable = e => e.data.size && this.chunks.push(e.data);
-    this.mr.onstop = () => { const b = new Blob(this.chunks, { type: type.split(';')[0] }), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = (this.o.file || 'sobrevuelo') + (type.includes('mp4') ? '.mp4' : '.webm'); this.el.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 30000); this.say('Vídeo guardado en tus descargas.', 3000); this.o.onVideo?.(b); };
-    this.restart(); this.rec = true; btn.classList.add('on'); btn.innerHTML = '<span>Grabando</span>⏹'; this.mr.start(500);
+    this.mr.onstop = () => { const b = new Blob(this.chunks, { type: type.split(';')[0] }), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = (this.o.file || 'sobrevuelo') + (this.v9 ? '-vertical' : '') + (type.includes('mp4') ? '.mp4' : '.webm'); this.el.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 30000); this.say('Vídeo guardado en tus descargas.', 3000); this.o.onVideo?.(b); };
+    this.restart(); this.rec = true; this.r0 = performance.now(); this.recBtn = btn; this.recHtml = btn.innerHTML; btn.classList.add('on'); btn.innerHTML = '<span>Grabando</span>⏹'; this.mr.start(500);
   }
-  stopRec() { if (!this.rec) return; this.rec = false; this.mr?.stop(); const b = this.el.querySelector('[data-a=rec]'); b.classList.remove('on'); b.innerHTML = '<span>Vídeo</span>⏺'; }
+  stopRec() { if (!this.rec) return; this.rec = false; if (this.v9) { this.paint9(true); setTimeout(() => this.mr?.stop(), 2600); } else this.mr?.stop(); const b = this.recBtn; if (b) { b.classList.remove('on'); b.innerHTML = this.recHtml; } if (this.v9) setTimeout(() => this.box916(false), 2700); }
+  box916(on) { const e = this.q('.vm'); if (!on) { e.removeAttribute('style'); this.el.classList.remove('v916'); } else { const cw = this.el.clientWidth, ch = this.el.clientHeight, W = Math.min(cw, ch * 9 / 16), H = W * 16 / 9; Object.assign(e.style, { left: (cw - W) / 2 + 'px', top: (ch - H) / 2 + 'px', width: W + 'px', height: H + 'px', right: 'auto', bottom: 'auto' }); this.el.classList.add('v916'); } this.map.resize(); this.pc = null; this.profile(); }
+  /* Fotograma del vídeo vertical: logo de Cota que se difumina, el mapa, los datos de la ruta encima y el perfil */
+  paint9(end) {
+    const c = this.rc, x = c.getContext('2d'), W = 1080, H = 1920, t = (performance.now() - this.r0) / 1000, mc = this.map.getCanvas(); if (end) this.endAt ||= performance.now();
+    const sw = mc.width, sh = mc.height, k = Math.max(W / sw, H / sh); x.fillStyle = '#000'; x.fillRect(0, 0, W, H); x.drawImage(mc, (W - sw * k) / 2, (H - sh * k) / 2, sw * k, sh * k);
+    const top = x.createLinearGradient(0, 0, 0, 420); top.addColorStop(0, 'rgba(0,0,0,.75)'); top.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = top; x.fillRect(0, 0, W, 420);
+    const bot = x.createLinearGradient(0, H - 820, 0, H); bot.addColorStop(0, 'rgba(0,0,0,0)'); bot.addColorStop(.35, 'rgba(0,0,0,.72)'); bot.addColorStop(1, 'rgba(0,0,0,.9)'); x.fillStyle = bot; x.fillRect(0, H - 820, W, 820);
+    for (const e of this.el.querySelectorAll('.vyo')) { const er = this.q('.vm').getBoundingClientRect(), r = e.getBoundingClientRect(), s = sw * k / er.width; x.beginPath(); x.arc((W - sw * k) / 2 + (r.left + r.width / 2 - er.left) * s, (H - sh * k) / 2 + (r.top + r.height / 2 - er.top) * s, 18, 0, 7); x.fillStyle = '#ffd60a'; x.fill(); x.lineWidth = 6; x.strokeStyle = '#000'; x.stroke(); }
+    x.textBaseline = 'alphabetic'; x.shadowColor = 'rgba(0,0,0,.8)'; x.shadowBlur = 16; x.fillStyle = '#fff'; x.font = '700 84px "Barlow Condensed",sans-serif';
+    const name = this.o.name.length > 26 ? this.o.name.slice(0, 25) + '…' : this.o.name; x.fillText(name, 60, 170); x.font = '500 34px Barlow,sans-serif'; x.fillStyle = '#e6e6e6'; x.fillText((this.o.sub || '').slice(0, 52), 60, 222); x.shadowBlur = 0;
+    const rt = this.rt, d = rt.total * this.f, q = rt.at(d), s = this.sample(d), it = [['Distancia', nf(d / 1000, 1), 'km'], ['Desnivel', nf(q.up), 'm'], ['Pendiente', nf(rt.gradeAt(d), 1), '%']];
+    if (s) it.push(['Velocidad', nf((s.v || 0) * 3.6, 1), 'km/h'], ['Potencia', nf(s.p || 0), 'W'], s.h ? ['Pulso', nf(s.h), 'ppm'] : ['Tiempo', hms(s.i), '']); else it.push(['Altitud', nf(q.ele), 'm']);
+    const cols = 3, cw = (W - 120) / cols; it.forEach(([a, b, u], i) => { const X = 60 + (i % cols) * cw, Y = H - 560 + Math.floor(i / cols) * 170; x.font = '600 30px Barlow,sans-serif'; x.fillStyle = '#cfcfcf'; x.fillText(a, X, Y); x.font = '700 92px "Barlow Condensed",sans-serif'; x.fillStyle = i ? '#fff' : '#ffd60a'; x.fillText(b, X, Y + 88); const bw = x.measureText(b).width; x.font = '700 38px "Barlow Condensed",sans-serif'; x.fillStyle = '#cfcfcf'; x.fillText(u, X + bw + 8, Y + 88); });
+    { const pv = this.q('.vp'); x.drawImage(pv, 60, H - 230, W - 120, 150); }
+    x.font = '700 40px "Barlow Condensed",sans-serif'; x.fillStyle = '#ffd60a'; x.textAlign = 'right'; x.fillText('Cota', W - 60, H - 40); x.textAlign = 'left';
+    const intro = t < 2.6 ? 1 - smooth(clamp((t - 1.3) / 1.3, 0, 1)) : 0, outro = this.endAt ? smooth(clamp((performance.now() - this.endAt) / 1200, 0, 1)) : 0, a = Math.max(intro, outro); // entrada y salida con el logo
+    if (a > 0) { x.fillStyle = `rgba(0,0,0,${a})`; x.fillRect(0, 0, W, H); const la = outro ? outro : clamp(t / .5, 0, 1) * (1 - smooth(clamp((t - 1.1) / 1.1, 0, 1))), sc = 1 + (outro ? 0 : t * .04);
+      x.globalAlpha = la; if (this.logo) { const L = 360 * sc; x.drawImage(this.logo, (W - L) / 2, H / 2 - L / 2 - 90, L, L); } x.fillStyle = '#fff'; x.textAlign = 'center'; x.font = `700 ${Math.round(120 * sc)}px "Barlow Condensed",sans-serif`; x.fillText('Cota', W / 2, H / 2 + 220);
+      if (outro) { x.font = '600 44px Barlow,sans-serif'; x.fillStyle = '#ffd60a'; x.fillText(`${nf(rt.total / 1000, 1)} km · ${nf(rt.gain)} m de desnivel`, W / 2, H / 2 + 300); } x.textAlign = 'left'; x.globalAlpha = 1; }
+    if (end && performance.now() - this.endAt < 2500) requestAnimationFrame(() => this.paint9(true)); else if (end) this.endAt = 0;
+  }
   async preload() {
     const m = this.map, n = 16; for (let i = 0; i <= n && this.alive; i++) { this.say(`Preparando el vídeo, ${Math.round(i / n * 100)} %`); this.cb = null; m.jumpTo(this.chase(this.N * i / n, 1)); await new Promise(ok => { const t = setTimeout(ok, 2000); m.once('idle', () => { clearTimeout(t); ok(); }); }); }
     m.jumpTo(this.ov); await new Promise(ok => { const t = setTimeout(ok, 2500); m.once('idle', () => { clearTimeout(t); ok(); }); }); this.say(''); this.paused = false;

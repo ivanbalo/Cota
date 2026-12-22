@@ -29,7 +29,7 @@ FILES['/manifest.webmanifest'] = ['manifest.webmanifest', 'application/manifest+
 const STORES = ['routes', 'rides', 'plans'];
 let CATALOGO = null; // se crea al arrancar, más abajo
 const TRAZA = process.env.COTA_TRAZADO || 'https://valhalla1.openstreetmap.de/route?json=', LUGAR = process.env.COTA_LUGARES || 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=es&q=';
-const VERSION = '31';
+const VERSION = '32';
 const states = new Map(), DAY = 864e5;
 class Fail extends Error { constructor(code, msg) { super(msg); this.code = code; } }
 /* Límite de intentos por ventana de tiempo. Detrás de un proxy, la dirección real es la última de X-Forwarded-For. */
@@ -169,8 +169,22 @@ function create(p) {
 function kick(u) { for (const t of [D.sessions, D.tvs || {}]) for (const k in t) if (t[k].user === u.id) delete t[k]; save(); }
 /* ---------- Copia en disco de rutas, entrenos y entrenamientos: datos/<cuenta>/<tipo>/<id>.json ---------- */
 const dirOf = (u, st) => path.join(DIR, u.id, st), gone = u => path.join(DIR, u.id, 'borrados.json');
+const writeFileGone = (u, l) => fs.writeFileSync(gone(u), JSON.stringify(l), { mode: 0o600 });
 const readGone = u => { try { return JSON.parse(fs.readFileSync(gone(u), 'utf8')); } catch { return []; } };
 const used = u => { let n = 0; for (const st of STORES) try { for (const f of fs.readdirSync(dirOf(u, st))) n += fs.statSync(path.join(dirOf(u, st), f)).size; } catch {} return n; };
+/* Papelera: lo borrado se guarda 30 días en datos/<cuenta>/papelera/<tipo>/<id>.json y se puede recuperar */
+const TRASH_DAYS = 30, trDir = (u, st) => path.join(DIR, u.id, 'papelera', st), trIdx = u => path.join(DIR, u.id, 'papelera', 'indice.json');
+const readTr = u => { try { return JSON.parse(fs.readFileSync(trIdx(u), 'utf8')); } catch { return []; } };
+const writeTr = (u, l) => { fs.mkdirSync(path.dirname(trIdx(u)), { recursive: true, mode: 0o700 }); fs.writeFileSync(trIdx(u), JSON.stringify(l), { mode: 0o600 }); };
+function trPurge(u) { const now = Date.now(), l = readTr(u), keep = []; for (const x of l) { if (now - x.at > TRASH_DAYS * 864e5) fs.rmSync(path.join(trDir(u, x.st), x.id + '.json'), { force: true }); else keep.push(x); } if (keep.length !== l.length) writeTr(u, keep); return keep; }
+function trLabel(st, j) { const s = j.samples; return { name: String(j.title || j.name || (st === 'rides' ? 'Entreno' : st === 'routes' ? 'Ruta' : 'Entrenamiento')).slice(0, 80), date: st === 'rides' && j.start ? j.start : null, km: st === 'rides' && s?.length ? Math.round((s[s.length - 1].d - (s[0].o?.d ?? 0)) / 100) / 10 : st === 'routes' && Array.isArray(j.pts) ? null : null, min: st === 'rides' && s?.length ? Math.round(s.length / 60) : st === 'plans' && Array.isArray(j.blocks) ? Math.round(j.blocks.reduce((a, b) => a + (b.s || 0), 0) / 60) : null }; }
+function toTrash(u, st, id, buf) { // buf: lo que manda el navegador; si no, lo que hay en disco
+  const f = path.join(dirOf(u, st), id + '.json'); let b = buf; if (!b && fs.existsSync(f)) b = fs.readFileSync(f); fs.rmSync(f, { force: true });
+  fs.mkdirSync(path.join(DIR, u.id), { recursive: true, mode: 0o700 }); fs.writeFileSync(gone(u), JSON.stringify([...new Set([...readGone(u), id])].slice(-5000)), { mode: 0o600 });
+  if (!b) return; let j; try { j = JSON.parse(b.toString()); } catch { return; } if (!j || j.id !== id) return;
+  fs.mkdirSync(trDir(u, st), { recursive: true, mode: 0o700 }); fs.writeFileSync(path.join(trDir(u, st), id + '.json'), b, { mode: 0o600 });
+  writeTr(u, [...trPurge(u).filter(x => !(x.st === st && x.id === id)), { st, id, at: Date.now(), ...trLabel(st, j) }].slice(-2000));
+}
 async function data(u, req, res, st, id) {
   const f = path.join(dirOf(u, st), id + '.json');
   if (req.method === 'GET') { if (!fs.existsSync(f)) throw new Fail(404, 'No encontrado.'); res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); return fs.createReadStream(f).pipe(res); }
@@ -179,7 +193,7 @@ async function data(u, req, res, st, id) {
     const b = await body(req, 60e6); let j; try { j = JSON.parse(b.toString()); } catch { throw new Fail(400, 'Datos no válidos.'); } if (!j || j.id !== id) throw new Fail(400, 'Datos no válidos.');
     fs.mkdirSync(dirOf(u, st), { recursive: true, mode: 0o700 }); fs.writeFileSync(f + '.tmp', b, { mode: 0o600 }); fs.renameSync(f + '.tmp', f); return send(res, 200, { ok: true, t: Math.round(fs.statSync(f).mtimeMs) });
   }
-  if (req.method === 'DELETE') { fs.rmSync(f, { force: true }); fs.mkdirSync(path.join(DIR, u.id), { recursive: true, mode: 0o700 }); fs.writeFileSync(gone(u), JSON.stringify([...new Set([...readGone(u), id])].slice(-5000)), { mode: 0o600 }); return send(res, 200, { ok: true }); }
+  if (req.method === 'DELETE') { const b = req.headers['content-length'] > 0 ? await body(req, 60e6) : null; toTrash(u, st, id, b && b.length ? b : null); return send(res, 200, { ok: true }); }
   throw new Fail(405, 'No permitido.');
 }
 /* ---------- TV por wifi ----------
@@ -282,6 +296,31 @@ const PRIVATE = {
     const t = await r.text(); if (t.length > 8e6 || !/^\s*[[{]/.test(t)) throw new Fail(502, 'El servicio de mapas no responde. Prueba dentro de un momento.'); send(res, r.status < 500 ? 200 : 502, JSON.parse(t));
   },
   'GET /api/me': (u, req, res) => send(res, 200, pub(u)),
+  /* Compartir con otra cuenta: una ruta, un entrenamiento por potencia o un plan entero. Le llega a su buzón y lo acepta con un toque.
+     La respuesta es la misma tanto si el correo tiene cuenta como si no, para no desvelar quién usa Cota. */
+  async 'POST /api/compartir'(u, req, res) {
+    hit('share ' + u.id, 30, 36e5, 'Has enviado muchas cosas en poco tiempo. Prueba dentro de un rato.'); const j = await json(req, 3e6), to = normMail(j.email), kind = j.kind;
+    if (!['route', 'plan', 'program'].includes(kind) || !j.data || typeof j.data !== 'object') throw new Fail(400, 'Datos no válidos.'); if (to === u.email) throw new Fail(400, 'Ese es tu propio correo.');
+    const data = JSON.stringify(j.data); if (data.length > 25e5) throw new Fail(413, 'Es demasiado grande para enviarlo.');
+    const name = String(j.data.title || j.data.name || '').replace(/[\u0000-\u001f<>]/g, '').slice(0, 80) || 'Sin nombre', r = D.users.find(x => x.email === to);
+    if (r) { const f = path.join(DIR, r.id, 'buzon.json'); let l = []; try { l = JSON.parse(fs.readFileSync(f, 'utf8')); } catch {} const from = (u.settings?.alias || u.email.split('@')[0]).slice(0, 40);
+      l = [...l.filter(x => Date.now() - x.at < 60 * 864e5), { id: crypto.randomBytes(6).toString('hex'), from, fromMail: u.email, kind, name, at: Date.now(), data: j.data }].slice(-30); fs.mkdirSync(path.dirname(f), { recursive: true, mode: 0o700 }); fs.writeFileSync(f, JSON.stringify(l), { mode: 0o600 });
+      if (mail.ready() && r.settings?.mailShare !== false) mail.shared(r.email, from, { route: 'una ruta', plan: 'un entrenamiento', program: 'un plan' }[kind], name, WEB ? BASE.origin : '').catch(e => console.error('correo compartir:', e.message)); }
+    send(res, 200, { ok: true });
+  },
+  'GET /api/buzon'(u, req, res) { let l = []; try { l = JSON.parse(fs.readFileSync(path.join(DIR, u.id, 'buzon.json'), 'utf8')); } catch {} send(res, 200, { items: l.map(({ data, ...x }) => ({ ...x, km: data?.km ?? null, weeks: Array.isArray(data?.s) ? data.s.length : null })) }); },
+  async 'POST /api/buzon'(u, req, res) { // { id, a: 'aceptar' | 'rechazar' }
+    const j = await json(req), f = path.join(DIR, u.id, 'buzon.json'); let l = []; try { l = JSON.parse(fs.readFileSync(f, 'utf8')); } catch {} const x = l.find(q => q.id === j.id); if (!x) throw new Fail(404, 'Ya no está en tu buzón.');
+    fs.writeFileSync(f, JSON.stringify(l.filter(q => q !== x)), { mode: 0o600 }); send(res, 200, j.a === 'aceptar' ? { ok: true, kind: x.kind, data: x.data, from: x.from } : { ok: true });
+  },
+  'GET /api/papelera'(u, req, res) { send(res, 200, { days: TRASH_DAYS, items: trPurge(u).slice().reverse().map(x => ({ ...x, left: Math.max(0, Math.ceil((x.at + TRASH_DAYS * 864e5 - Date.now()) / 864e5)) })) }); },
+  async 'POST /api/papelera'(u, req, res) { // { st, id, a: 'recuperar' | 'borrar' }
+    const j = await json(req), l = readTr(u), x = l.find(q => q.st === j.st && q.id === j.id); if (!x || !STORES.includes(x.st) || !/^[\w-]{1,40}$/.test(x.id)) throw new Fail(404, 'Ya no está en la papelera.');
+    const f = path.join(trDir(u, x.st), x.id + '.json');
+    if (j.a === 'recuperar') { if (!fs.existsSync(f)) throw new Fail(404, 'Ya no está en la papelera.'); fs.mkdirSync(dirOf(u, x.st), { recursive: true, mode: 0o700 }); fs.renameSync(f, path.join(dirOf(u, x.st), x.id + '.json')); writeFileGone(u, readGone(u).filter(i => i !== x.id)); }
+    else if (j.a === 'borrar') fs.rmSync(f, { force: true }); else throw new Fail(400, 'Datos no válidos.');
+    writeTr(u, l.filter(q => q !== x)); send(res, 200, { ok: true, st: x.st, id: x.id });
+  },
   'GET /api/data'(u, req, res) { const o = { deleted: readGone(u), t: {} }; for (const st of STORES) { try { o[st] = fs.readdirSync(dirOf(u, st)).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5)); } catch { o[st] = []; } for (const id of o[st]) try { o.t[st + '/' + id] = Math.round(fs.statSync(path.join(dirOf(u, st), id + '.json')).mtimeMs); } catch {} } send(res, 200, o); },
   'POST /api/logout'(u, req, res) { delete D.sessions[sha(cookieOf(req))]; save(); send(res, 200, { ok: true }, { 'set-cookie': 'cota=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0' + SEC }); },
   async 'POST /api/settings'(u, req, res) {
@@ -304,6 +343,17 @@ const PRIVATE = {
     }
     if (j.progActive === null) delete s.progActive; else if (typeof j.progActive === 'string' && j.progActive.length <= 40) s.progActive = j.progActive;
     if (j.program === null) delete s.program; else if (j.program && typeof j.program === 'object' && Array.isArray(j.program.s) && JSON.stringify(j.program).length < 24000) s.program = j.program;
+    if (Array.isArray(j.segs)) { // segmentos propios: un tramo de una ruta y tu mejor tiempo en él
+      const okS = g => g && typeof g === 'object' && typeof g.id === 'string' && g.id.length <= 40 && typeof g.k === 'string' && g.k.length <= 80 && Number.isFinite(g.a) && Number.isFinite(g.b) && g.b > g.a;
+      const list = j.segs.filter(okS).slice(0, 300).map(g => ({ id: g.id, k: g.k, n: String(g.n || '').replace(/[\u0000-\u001f<>]/g, '').slice(0, 60) || 'Segmento', a: Math.round(g.a), b: Math.round(g.b), r: g.r && Number.isFinite(g.r.t) ? { t: +g.r.t, w: Math.round(+g.r.w || 0), at: String(g.r.at || '').slice(0, 30), id: String(g.r.id || '').slice(0, 60) } : undefined }));
+      if (JSON.stringify(list).length < 90000) s.segs = list;
+    }
+    if (j.panel && typeof j.panel === 'object') { // datos que se ven durante la ruta y su tamaño
+      const F = ['p', 'p3', 'p10', 'wkg', 'c', 'h', 'v', 'g', 'ele', 'np', 'kj', 'pct'];
+      s.panel = { f: (Array.isArray(j.panel.f) ? j.panel.f : []).filter(k => F.includes(k)).filter((k, i, a) => a.indexOf(k) === i).slice(0, 6), size: ['s', 'm', 'l'].includes(j.panel.size) ? j.panel.size : 'm' };
+    }
+    if (['clasico', 'cabina', 'paisaje', 'mini'].includes(j.tvLay)) s.tvLay = j.tvLay;
+    for (const k of ['celeb', 'live3d']) if (typeof j[k] === 'boolean') s[k] = j[k];
     if (['suave', 'media', 'fuerte'].includes(j.smooth)) s.smooth = j.smooth;
     if (typeof j.gkey === 'string' && /^[\w-]{0,100}$/.test(j.gkey)) s.gkey = j.gkey;
     save(); send(res, 200, { ok: true });

@@ -1,4 +1,18 @@
-# Novedades de Cota, versión 31
+# Novedades de Cota, versión 32
+
+- **Pulso alineado con el perfil.** El gráfico de pulso va en el mismo tramo y a la misma escala que el perfil: cada punto del pulso queda debajo del trozo de subida donde lo tuviste. Ahora también en la TV.
+- **Datos antes de empezar.** La cadencia, la potencia y el pulso se ven en cuanto llegan, sin esperar a pulsar Empezar. Si al pedalear no llegan datos de la bici, Cota lo avisa.
+- **Segmentos propios.** Marca un tramo de cualquier ruta y Cota te cronometra y guarda tu récord cada vez que pasas.
+- **Datos a tu gusto.** Elige hasta seis datos (potencia de 3 o 10 s, W/kg, pendiente, energía…), su orden y su tamaño. La TV muestra los mismos.
+- **Relieve 3D en directo.** El mapa en 3D del sobrevuelo, pero mientras pedaleas. Botón «3D» en el mapa.
+- **Diseños de la TV.** Clásico, cabina con datos muy grandes, paisaje con el mapa a pantalla completa o minimalista.
+- **Celebraciones.** Confeti al batir un récord, coronar un puerto o completar una semana del plan.
+- **Calendario.** Tus entrenos del mes con su carga, y tu forma, fatiga y frescura día a día.
+- **Papelera de 30 días.** Lo que borras se puede recuperar durante un mes.
+- **Vídeo vertical del sobrevuelo.** En 9:16, listo para Instagram o TikTok, con tus datos encima y el logo de Cota al empezar y al terminar.
+- **Enviar rutas y planes.** Manda una ruta, un entrenamiento o un plan entero a otra persona de Cota, que lo añade con un toque.
+
+# Novedades de la versión 31
 
 - **Actividades de tus planes en Entrenar por potencia.** Debajo de los entrenamientos ves las actividades de tu plan en orden de fecha, con sus bloques y su duración, y puedes empezar o simular cualquiera el día que quieras.
 - **Varios planes por cuenta.** Crea los planes que quieras, vacíos o hechos por Cota, y elige cuál ves. Uno de ellos es «Tu plan», el que sale en el inicio y en el correo semanal.

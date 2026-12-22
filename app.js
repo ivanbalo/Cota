@@ -9,10 +9,11 @@ let SRV = { web: false, mail: false, invite: false }; // qué servidor hay detr�
 const noSrv = () => SRV.casa ? 'No hay conexión con Cota. Comprueba que sigue encendido el ordenador donde está.' : SRV.web ? 'No hay conexión con Cota. Comprueba internet y prueba de nuevo.' : 'No se encuentra el servidor de Cota. Vuelve a abrir «iniciar» y deja abierta la ventana negra.';
 let toastT; const toast = m => { $('toast').textContent = m; $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(() => $('toast').hidden = true, 5000); };
 
-const ask = t => new Promise(ok => { const d = $('dAsk'); $('askT').textContent = t; d.returnValue = ''; d.onclose = () => ok(d.returnValue === 'ok'); d.showModal(); });
+const askText = (t, v = '') => new Promise(ok => { const d = $('dAsk'), i = $('askI'); $('askT').textContent = t; i.hidden = false; i.value = v; d.returnValue = ''; d.onclose = () => { i.hidden = true; ok(d.returnValue === 'ok' ? i.value.trim() : null); }; d.showModal(); i.focus(); i.select(); });
+const ask = t => new Promise(ok => { const d = $('dAsk'); $('askI').hidden = true; $('askT').textContent = t; d.returnValue = ''; d.onclose = () => ok(d.returnValue === 'ok'); d.showModal(); });
 
 /* ---------- Ajustes y almacenamiento ---------- */
-const cfg = { rider: 75, bike: 8, smooth: 'media', maxGrade: 20, difficulty: 100, ftp: 0, gkey: '', auto: false, music: false, vol: 70, genre: 'sorpresa', tvSound: false, spTv: true, tvWait: true, tvNews: true, coast: false, drive: null, alias: '', color: '', rankOn: true, mailWeek: true, fcMax: 0, fcRep: 0, prof: { win: 2000, col: 'pend', km: true, rivals: true, ex: 1 }, program: null, ftpLog: [] };
+const cfg = { segs: [], tvLay: 'clasico', celeb: true, live3d: false, rider: 75, bike: 8, smooth: 'media', maxGrade: 20, difficulty: 100, ftp: 0, gkey: '', auto: false, music: false, vol: 70, genre: 'sorpresa', tvSound: false, spTv: true, tvWait: true, tvNews: true, coast: false, drive: null, alias: '', color: '', rankOn: true, mailWeek: true, fcMax: 0, fcRep: 0, prof: { win: 2000, col: 'pend', km: true, rivals: true, ex: 1 }, program: null, ftpLog: [] };
 let user = null;
 let saveT, saveK = new Set(); const saveCfg = only => { // los ajustes van con la cuenta. Con «only» se envía solo ese, para no pisar lo cambiado en otro aparato
   for (const k of only ? [only] : Object.keys(cfg)) saveK.add(k);
@@ -51,6 +52,7 @@ async function flush() {
 addEventListener('online', () => setTimeout(flush, 800)); addEventListener('offline', () => offUi()); setInterval(() => { if (OFF || pendL().length) flush(); }, 30000);
 const put = async (s, v) => { await db(s, o => o.put(v), 'readwrite'); if (s !== 'rides' || v.state === 'done') disk('POST', s, v.id, v); };
 const del = async (s, k) => { await db(s, o => o.delete(k), 'readwrite'); disk('DELETE', s, k); };
+const trash = async (s, k) => { const v = await db(s, o => o.get(k)); await db(s, o => o.delete(k), 'readwrite'); await disk('DELETE', s, k, v); }; // a la papelera: 30 días para recuperarlo
 async function sync() { // recupera del disco lo que falte aquí y copia al disco lo que falte allí
   if (PREVIEW) return false; const r = await fetch('/api/data'); if (!r.ok) return false; const far = await r.json(), old = seen(), now = {}; let changed = false;
   for (const st of ['routes', 'rides', 'plans']) {
@@ -355,10 +357,10 @@ async function home() {
   const add = document.createElement('button'); add.className = 'card add'; add.innerHTML = ico('i-plus') + '<span>Subir GPX<br><small>o arrastra aquí los archivos</small></span>'; add.onclick = () => $('file').click(); box.append(add);
   if (!routes.length) { const ex = document.createElement('button'); ex.className = 'card add'; ex.innerHTML = ico('i-play') + '<span>Añadir la ruta<br>Gijón - Noreña</span>'; ex.onclick = async () => { await put('routes', example()); home(); }; box.append(ex); }
   filter();
-  drawPlans(plans); progress(done.filter(r => !r.demo)); drawProgram(ok); drawMyPlans(plans);
+  drawPlans(plans); progress(done.filter(r => !r.demo)); calendar(done.filter(r => !r.demo)); inbox(); drawProgram(ok); drawMyPlans(plans);
   $('logBox').hidden = !done.length; $('log').textContent = '';
   logEdit(false);
-  for (const r of done) { const s = C.summarize(r.samples), li = document.createElement('li'); li.dataset.id = r.id; li.innerHTML = `<input type="checkbox" class="sel" aria-label="Elegir ${esc(r.title || r.name)}"><span><b>${esc(r.title || r.name)}</b><br><small>${new Date(r.start).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}${r.demo ? ', simulado' : ''}${r.strava ? ', en Strava' : ''}</small></span><span class="num">${nf(s.dist / 1000, 1)} km &nbsp;${hms(s.time)} &nbsp;${nf(s.avgP)} W</span><span class="row"><button>Ver</button><button class="quiet" aria-label="Borrar el entreno">${ico('i-x')}</button></span>`; const b = li.querySelectorAll('button'); b[0].onclick = () => summary(r); b[1].onclick = async () => { if (await ask('¿Borrar este entreno? No se puede deshacer.')) { await del('rides', r.id); home(); } }; li.querySelector('.sel').onchange = logCount; li.onclick = e => { if (!$('log').classList.contains('edit') || e.target.matches('.sel')) return; const k = li.querySelector('.sel'); k.checked = !k.checked; logCount(); }; $('log').append(li); }
+  for (const r of done) { const s = C.summarize(r.samples), li = document.createElement('li'); li.dataset.id = r.id; li.innerHTML = `<input type="checkbox" class="sel" aria-label="Elegir ${esc(r.title || r.name)}"><span><b>${esc(r.title || r.name)}</b><br><small>${new Date(r.start).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}${r.demo ? ', simulado' : ''}${r.strava ? ', en Strava' : ''}</small></span><span class="num">${nf(s.dist / 1000, 1)} km &nbsp;${hms(s.time)} &nbsp;${nf(s.avgP)} W</span><span class="row"><button>Ver</button><button class="quiet" aria-label="Borrar el entreno">${ico('i-x')}</button></span>`; const b = li.querySelectorAll('button'); b[0].onclick = () => summary(r); b[1].onclick = async () => { if (await ask('¿Borrar este entreno? Estará 30 días en la papelera por si lo quieres recuperar.')) { await trash('rides', r.id); home(); } }; li.querySelector('.sel').onchange = logCount; li.onclick = e => { if (!$('log').classList.contains('edit') || e.target.matches('.sel')) return; const k = li.querySelector('.sel'); k.checked = !k.checked; logCount(); }; $('log').append(li); }
 }
 function hero(routes, done, open) {
   const t = $('heroTx');
@@ -385,21 +387,26 @@ function routeCard(r) {
     <div class="row">${PREVIEW ? '' : `<button class="main" data-a="go">${ico('i-play')}Hacer la ruta</button>`}<button class="${PREVIEW ? 'main' : ''}" data-a="sim">Simular</button><button data-a="fly">Sobrevuelo</button>${PREVIEW ? '' : '<button data-a="grp">Rodar en grupo</button>'}<label class="row" style="margin-left:auto">Desde el km <input type="number" min="0" max="${Math.floor(rt.total / 1000)}" step="0.5" value="0" style="width:6em;margin:0"></label></div>
     ${k.length ? `<div class="cl"><small>Subida</small><small>Empieza</small><small>Longitud</small><small>Desnivel</small><small class="h5">Media</small>${k.map((c, i) => `<b>${c.cat || i + 1}</b><b>km ${nf(c.from / 1000, 1)}</b><b>${nf(c.len / 1000, 1)} km</b><b>${nf(c.gain)} m</b><b class="h5">${nf(c.avg, 1)} %</b>`).join('')}</div>` : '<p class="soft">Sin subidas destacadas.</p>'}
     <p class="soft">${rt.noEle ? 'El GPX no trae altitud, así que la ruta será llana.' : `Rampa máxima del ${nf(rt.grade.reduce((m, g) => Math.max(m, g), 0), 1)} %. Sin suavizar, el GPX marcaba ${nf(rt.rawUp)} m de subida.`} ${r.credit ? esc(r.credit) : ''}</p>
+    <section class="sgL" aria-label="Tus segmentos"></section>
     <section class="rk" aria-label="Ranking"><h3>Ranking</h3><div class="rkB soft">${PREVIEW ? 'El ranking está en la versión para el ordenador.' : 'Cargando…'}</div></section>
-    ${r.cat ? '' : `<div class="row">${r.mk ? '<button data-a="mk">Editar trazado</button>' : ''}<button class="quiet" data-a="del">Borrar ruta</button></div>`}</div>`);
+    ${r.cat ? '' : `<div class="row">${r.mk ? '<button data-a="mk">Editar trazado</button>' : ''}${PREVIEW ? '' : '<button data-a="send">Enviar a otra persona</button>'}<button class="quiet" data-a="del">Borrar ruta</button></div>`}</div>`);
   const input = d.querySelector('input[type=number]');
-  ipro(d.querySelector('canvas.ip'), rt, k, d.querySelector('.selI'), km => { input.value = (km / 1000).toFixed(1); });
+  ipro(d.querySelector('canvas.ip'), rt, k, d.querySelector('.selI'), km => { input.value = (km / 1000).toFixed(1); }, PREVIEW ? null : async (a, b) => {
+    const n = await askText(`Nombre del segmento (del km ${nf(a / 1000, 1)} al ${nf(b / 1000, 1)})`, `Tramo del km ${nf(a / 1000, 1)}`); if (n == null) return; if ((cfg.segs || []).length >= 300) return toast('Ya tienes 300 segmentos. Borra alguno para guardar más.');
+    cfg.segs = [...(cfg.segs || []), { id: uid(), k: rkey(r), n: n || 'Segmento', a: Math.round(a), b: Math.round(b) }]; saveCfg('segs'); segList(r, d.querySelector('.sgL')); toast('Segmento guardado. Cota te cronometrará cada vez que pases por él.'); });
+  segList(r, d.querySelector('.sgL'));
   const km = () => (parseFloat(input.value) || 0) * 1000, on = (a, fn) => { const b = d.querySelector(`[data-a=${a}]`); if (b) b.onclick = fn; };
   on('go', () => { d.close(); openRide(r, false, null, km()); }); on('sim', () => { d.close(); openRide(r, true, null, km()); });
   on('fly', () => openVuelo({ rt, name: r.name, sub: [nf(rt.total / 1000, 1) + ' km', nf(rt.gain) + ' m de subida', zonaTx(zona(r))].filter(Boolean).join(' · '), climbs: k, est: hm(est(rt)), file: 'sobrevuelo-' + plain(r.name).replace(/[^a-z0-9]+/g, '-').slice(0, 50), share: r.cat ? () => copyLink(location.origin + '/vuelo?ruta=' + encodeURIComponent(r.id)) : null }));
   on('grp', () => { d.close(); grpOpen(r); });
   on('mk', () => { d.close(); self.mkOpen(r); });
-  on('del', async () => { if (await ask(`¿Borrar la ruta «${r.name}»? Los entrenos guardados no se borran.`)) { d.close(); await del('routes', r.id); home(); } });
+  on('send', () => shareOpen('route', r, r.name));
+  on('del', async () => { if (await ask(`¿Borrar la ruta «${r.name}»? Los entrenos guardados no se borran, y la ruta estará 30 días en la papelera.`)) { d.close(); await trash('routes', r.id); home(); } });
   if (!PREVIEW) rankBox(r, d.querySelector('.rkB'), d);
 }
 async function copyLink(u) { try { await navigator.clipboard.writeText(u); toast('Enlace copiado. Quien lo abra verá el sobrevuelo, sin necesitar cuenta.'); } catch { toast(u); } }
 /* Perfil de la ficha: al pasar el dedo enseña el punto; al arrastrar, mide el tramo y deja empezar desde allí */
-function ipro(cv, rt, k, info, pick) {
+function ipro(cv, rt, k, info, pick, saveSeg) {
   let sel = null, hov = null, base = null; const pad = 0;
   const paint = () => {
     const [x, w, h] = ctx2(cv); if (!base || base.w !== w) { const Y = profile(x, w, 0, h, rt, 0, rt.total, 80); x.font = '700 22px "Barlow Condensed",sans-serif'; x.textAlign = 'center'; x.fillStyle = '#fff'; for (const c of k) if (c.cat) x.fillText(c.cat, C.clamp(c.to / rt.total * w, 20, w - 84), Math.max(22, Y(rt.at(c.to).ele) - 12)); base = { w, h, Y, img: x.getImageData(0, 0, cv.width, cv.height) }; } else x.putImageData(base.img, 0, 0);
@@ -411,14 +418,44 @@ function ipro(cv, rt, k, info, pick) {
   const at = e => { const b = cv.getBoundingClientRect(); return C.clamp((e.clientX - b.left) / b.width, 0, 1) * rt.total; };
   const say = () => { if (!sel || Math.abs(sel[1] - sel[0]) < 50) { info.innerHTML = hov == null ? 'Pasa el dedo por el perfil para ver cada punto. Arrastra para medir un tramo.' : `En el km ${nf(hov / 1000, 1)}: ${nf(rt.at(hov).ele)} m de altitud y ${nf(rt.gradeAt(hov), 1)} % de pendiente.`; return; }
     const a = Math.min(...sel), b = Math.max(...sel), qa = rt.at(a), qb = rt.at(b), up = qb.up - qa.up, dn = qb.down - qa.down, len = b - a; let mx = -99; for (let m = a; m < b; m += 25) mx = Math.max(mx, rt.gradeAt(m));
-    info.innerHTML = `Del km ${nf(a / 1000, 1)} al ${nf(b / 1000, 1)}: <b>${nf(len / 1000, 2)} km</b>, <b>${nf(up)} m</b> de subida${dn > 5 ? ` y ${nf(dn)} de bajada` : ''}, media del <b>${nf((qb.ele - qa.ele) / len * 100, 1)} %</b> y máxima del ${nf(mx, 1)} %. <button class="quiet" type="button">Empezar aquí</button>`;
-    info.querySelector('button').onclick = () => { pick(a); toast(`Saldrás desde el km ${nf(a / 1000, 1)}.`); }; };
+    info.innerHTML = `Del km ${nf(a / 1000, 1)} al ${nf(b / 1000, 1)}: <b>${nf(len / 1000, 2)} km</b>, <b>${nf(up)} m</b> de subida${dn > 5 ? ` y ${nf(dn)} de bajada` : ''}, media del <b>${nf((qb.ele - qa.ele) / len * 100, 1)} %</b> y máxima del ${nf(mx, 1)} %. <button class="quiet" type="button">Empezar aquí</button>${saveSeg ? '<button class="quiet" type="button" data-s>Guardar como segmento</button>' : ''}`;
+    info.querySelector('button').onclick = () => { pick(a); toast(`Saldrás desde el km ${nf(a / 1000, 1)}.`); }; const sb = info.querySelector('[data-s]'); if (sb) sb.onclick = () => saveSeg(a, b); };
   let down = null;
   cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); down = at(e); sel = null; hov = down; paint(); say(); };
   cv.onpointermove = e => { hov = at(e); if (down != null && Math.abs(hov - down) > rt.total / 200) sel = [down, hov]; paint(); say(); };
   cv.onpointerup = () => { down = null; paint(); say(); }; cv.onpointerleave = () => { if (down == null) { hov = null; paint(); say(); } };
   cv.tabIndex = 0; cv.onkeydown = e => { const n = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!n) return; e.preventDefault(); hov = C.clamp((hov ?? 0) + n * rt.total / 100, 0, rt.total); paint(); say(); };
   paint();
+}
+/* Segmentos propios: un tramo que marcas en el perfil. Cota te cronometra cada vez que pasas y guarda tu récord */
+const segsOf = k => (cfg.segs || []).filter(g => g.k === k);
+function segList(r, box) {
+  if (!box) return; const L = segsOf(rkey(r));
+  box.innerHTML = `<h3>Tus segmentos</h3>${L.length ? `<div class="sgT">${L.map(g => `<div><span><b>${esc(g.n)}</b><small>Del km ${nf(g.a / 1000, 1)} al ${nf(g.b / 1000, 1)}, ${nf((g.b - g.a) / 1000, 2)} km</small></span><strong>${g.r ? hms(Math.round(g.r.t)) : '--'}<small>${g.r ? `Récord, ${nf(g.r.w)} W` : 'Sin récord aún'}</small></strong><button class="quiet" data-r="${g.id}">Renombrar</button><button class="quiet" data-d="${g.id}">Borrar</button></div>`).join('')}</div>` : '<p class="soft">Arrastra sobre el perfil para marcar un tramo y pulsa «Guardar como segmento».</p>'}`;
+  box.querySelectorAll('[data-r]').forEach(b => b.onclick = async () => { const g = cfg.segs.find(x => x.id === b.dataset.r), n = await askText('Nuevo nombre del segmento', g.n); if (!n) return; g.n = n; saveCfg('segs'); segList(r, box); });
+  box.querySelectorAll('[data-d]').forEach(b => b.onclick = async () => { const g = cfg.segs.find(x => x.id === b.dataset.d); if (!await ask(`¿Borrar el segmento «${g.n}» y su récord?`)) return; cfg.segs = cfg.segs.filter(x => x !== g); saveCfg('segs'); segList(r, box); });
+}
+/* Durante la ruta: al cerrar un segmento propio o coronar un puerto, se avisa; si es récord, se celebra */
+function segLive() {
+  const d = ride.d, p = segLive.d ?? d; segLive.d = d; if (ride.flat || ride.state !== 'riding' || d <= p || !rec?.rkey) return; const s = ride.samples;
+  for (const g of segsOf(rec.rkey)) { if (!(p < g.b && d >= g.b)) continue; const q = C.segTime(s, g.a, g.b); if (!q) continue; const best = g.r && !g.r.demo ? g.r.t : null;
+    if (best == null) toast(`${g.n}: ${hms(Math.round(q.t))}. Es tu primera marca aquí.`);
+    else if (q.t < best && !demo) celebrate('¡Récord!', `${g.n}: ${hms(Math.round(q.t))}, ${hms(Math.round(best - q.t))} mejor que antes`);
+    else toast(`${g.n}: ${hms(Math.round(q.t))}${q.t < best ? '' : `, ${hms(Math.round(q.t - best))} más que tu récord`}.`); }
+  for (const c of ride.route._cl ||= C.climbs(ride.route)) if (c.cat && p < c.to && d >= c.to && ride.o.d <= c.from + 25) celebrate('¡Puerto coronado!', `${c.cat}: ${nf(c.len / 1000, 1)} km al ${nf(c.avg, 1)} %`);
+}
+/* Récords del entreno terminado en tus segmentos: se guardan si mejoran */
+function segRecords(r) { if (r.demo || !r.rkey) return []; const out = []; let ch = false;
+  for (const g of segsOf(r.rkey)) { const q = C.segTime(r.samples, g.a, g.b); if (!q) continue; const was = g.r?.t, pb = was == null || (q.t < was - .4 && g.r.id !== r.id), same = g.r?.id === r.id; if (pb && !same) { g.r = { t: q.t, w: q.w, at: Planes?.ymd?.(r.start || Date.now()) || '', id: r.id }; ch = true; } out.push({ g, q, pb: pb || same, was: same ? null : was }); }
+  if (ch) saveCfg('segs'); return out; }
+/* Celebraciones: confeti y un rótulo grande, en el móvil y en la TV */
+function celebrate(t, s) {
+  if (cfg.celeb === false) return; celebrate.last = { id: uid(), t, s, at: Date.now() }; const o = $('celeb'); if (!o) return; o.querySelector('b').textContent = t; o.querySelector('span').textContent = s || ''; o.hidden = false;
+  clearTimeout(celebrate.T); celebrate.T = setTimeout(() => o.hidden = true, 4200); confetti(o.querySelector('canvas'), 4000);
+}
+function confetti(cv, ms) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; const [x, w, h] = ctx2(cv), cols = ['#ffd60a', '#ff5a4f', '#4cc268', '#5aa6ff', '#fff'], P = Array.from({ length: 140 }, () => ({ x: Math.random() * w, y: -Math.random() * h * .6, vx: (Math.random() - .5) * w / 260, vy: h / 260 + Math.random() * h / 200, r: Math.random() * 6.3, s: 6 + Math.random() * 10, c: cols[Math.random() * 5 | 0] })), t0 = performance.now();
+  const f = now => { x.clearRect(0, 0, w, h); for (const p of P) { p.x += p.vx; p.y += p.vy; p.r += .12; x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.fillStyle = p.c; x.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); x.restore(); } if (now - t0 < ms) requestAnimationFrame(f); else x.clearRect(0, 0, w, h); }; requestAnimationFrame(f);
 }
 /* Ranking de la ruta: la ruta completa y cada puerto, con tus marcas y las de los demás */
 async function rankBox(r, box, dlg) {
@@ -457,6 +494,33 @@ async function openVuelo(o) {
 /* ---------- Progreso ---------- */
 const DUR = [[5, '5 segundos'], [60, '1 minuto'], [300, '5 minutos'], [1200, '20 minutos']];
 const monday = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d; };
+/* Calendario mensual: cada entreno con su carga, y la forma (CTL, 42 días), la fatiga (ATL, 7 días) y la frescura (TSB) de cada día */
+const cal = { m: null, done: [] };
+function fitness(done, from, to) { // del primer entreno a «to», día a día
+  const day = t => Planes.ymd(t), L = {}; for (const r of done) { const s = r._sum ||= C.summarize(r.samples), k = day(r.start); L[k] = (L[k] || 0) + C.load(s, r.ftp || cfg.ftp); }
+  const first = done.length ? Math.min(...done.map(r => r.start)) : +from, o = {}; let ctl = 0, atl = 0;
+  for (let d = new Date(Math.min(first, +from)); d <= to; d.setDate(d.getDate() + 1)) { const k = day(d), l = L[k] || 0, tsb = ctl - atl; ctl += (l - ctl) / 42; atl += (l - atl) / 7; o[k] = { l, ctl, atl, tsb }; }
+  return o;
+}
+function calendar(done) {
+  cal.done = done; const now = new Date(); cal.m ||= new Date(now.getFullYear(), now.getMonth(), 1); const m0 = cal.m, m1 = new Date(m0.getFullYear(), m0.getMonth() + 1, 0), today = Planes.ymd(now);
+  const lbl = $('calF'); lbl.dataset.m = Planes.ymd(m0); $('calM').textContent = m0.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' }).replace(/^./, c => c.toUpperCase());
+  const F = fitness(done, m0, new Date(Math.max(+m1, +now))), byDay = {}; for (const r of done) (byDay[Planes.ymd(r.start)] ||= []).push(r);
+  const t = F[today] || { ctl: 0, atl: 0, tsb: 0 }; $('calF').innerHTML = cfg.ftp ? [['Forma hoy', nf(t.ctl)], ['Fatiga hoy', nf(t.atl)], ['Frescura hoy', (t.tsb > 0 ? '+' : '') + nf(t.tsb)], ['Carga del mes', nf([...Array(m1.getDate())].reduce((a, _, i) => a + (F[Planes.ymd(new Date(m0.getFullYear(), m0.getMonth(), i + 1))]?.l || 0), 0))]].map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('') : '<p class="soft">Pon tu FTP en Ajustes para calcular la carga, la forma y la fatiga.</p>';
+  let h = Planes.DIAS ? Planes.DIAS.map(d => `<small>${d.slice(0, 3)}</small>`).join('') : ''; for (let i = 0; i < (m0.getDay() + 6) % 7; i++) h += '<span></span>';
+  for (let d = 1; d <= m1.getDate(); d++) { const k = Planes.ymd(new Date(m0.getFullYear(), m0.getMonth(), d)), rs = byDay[k] || [], f = F[k];
+    h += `<button type="button" class="calD${k === today ? ' hoy' : ''}${rs.length ? ' con' : ''}" data-k="${k}"${rs.length ? '' : ' tabindex="-1"'} aria-label="${d}${rs.length ? `, ${rs.length} entreno${rs.length > 1 ? 's' : ''}, carga ${nf(f?.l || 0)}` : ''}"><i>${d}</i>${rs.length ? `<b>${nf(f?.l || 0)}</b><small>${rs.length > 1 ? rs.length + ' entrenos' : esc(rs[0].name || '').slice(0, 18)}</small>` : ''}</button>`; }
+  $('calG').innerHTML = h;
+  $('calG').querySelectorAll('.con').forEach(b => b.onclick = () => { const rs = byDay[b.dataset.k]; if (rs.length === 1) return summary(rs[0]); const d = sheet(`<h2>${Planes.fecha ? Planes.fecha(b.dataset.k) : b.dataset.k}</h2><ul class="calLst">${rs.map(r => `<li><button type="button" data-id="${r.id}">${esc(r.name || 'Entreno')}<small>${hm((r._sum ||= C.summarize(r.samples)).time)}, carga ${nf(C.load(r._sum, r.ftp || cfg.ftp))}</small></button></li>`).join('')}</ul>`); d.querySelectorAll('[data-id]').forEach(x => x.onclick = () => { d.close(); summary(rs.find(r => r.id === x.dataset.id)); }); });
+  { const [x, w, h] = ctx2($('calC')), days = m1.getDate(), pts = Array.from({ length: days }, (_, i) => F[Planes.ymd(new Date(m0.getFullYear(), m0.getMonth(), i + 1))] || null), vals = pts.filter(Boolean).flatMap(p => [p.ctl, p.atl, p.tsb]);
+    const lo = Math.min(-10, ...vals), hi = Math.max(20, ...vals), Y = v => 10 + (hi - v) / (hi - lo) * (h - 34), X = i => 30 + i / Math.max(1, days - 1) * (w - 44);
+    x.strokeStyle = '#333'; x.lineWidth = 1; x.beginPath(); x.moveTo(30, Y(0)); x.lineTo(w - 14, Y(0)); x.stroke(); x.fillStyle = '#888'; x.font = '500 14px Barlow,sans-serif'; x.textAlign = 'right'; x.fillText('0', 24, Y(0) + 5);
+    x.textAlign = 'center'; for (const d of [1, 8, 15, 22, days]) x.fillText(d, X(d - 1), h - 6);
+    for (const [k, c] of [['ctl', '#5aa6ff'], ['atl', '#ff5a4f'], ['tsb', '#ffd60a']]) { x.strokeStyle = c; x.lineWidth = 3; x.beginPath(); let on = false; pts.forEach((p, i) => { if (!p) return; on ? x.lineTo(X(i), Y(p[k])) : x.moveTo(X(i), Y(p[k])); on = true; }); x.stroke(); }
+    const ti = pts.findIndex((_, i) => Planes.ymd(new Date(m0.getFullYear(), m0.getMonth(), i + 1)) === today); if (ti >= 0) { x.fillStyle = '#fff6'; x.fillRect(X(ti) - 1, 8, 2, h - 30); } }
+}
+$('calP').onclick = () => { cal.m = new Date(cal.m.getFullYear(), cal.m.getMonth() - 1, 1); calendar(cal.done); };
+$('calN').onclick = () => { cal.m = new Date(cal.m.getFullYear(), cal.m.getMonth() + 1, 1); calendar(cal.done); };
 function progress(done) {
   const w0 = monday(Date.now()), W = Array.from({ length: 8 }, (_, i) => { const d = new Date(w0); d.setDate(d.getDate() - 7 * (7 - i)); return { d, t: 0, km: 0, up: 0, tss: 0 }; });
   for (const r of done) { const s = r._sum ||= C.summarize(r.samples), m = +monday(r.start), w = W.find(q => +q.d === m); if (w) { w.t += s.time; w.km += s.dist / 1000; w.up += s.up; w.tss += C.load(s, r.ftp || cfg.ftp); } }
@@ -586,7 +650,7 @@ function climbBox(rt, d, kv) {
 function say(set, ready) {
   let msg = ''; if (demo) msg = 'Simulación, velocidad x' + ride.cfg.warp; if (ride.state === 'ready' && !demo) msg = ready; if (!demo && ride.auto && ride.state === 'riding') msg = rec.test && ride.samples.length > 300 ? 'Si ya no puedes más, pulsa Terminar' : 'Pedalea para avanzar'; if (ride.state === 'paused') msg = 'En pausa';
   $('diffB').textContent = !demo && bike.ok && ctl.confirmed != null ? `La bici está al ${nf(ctl.confirmed, 1)} %` : '';
-  if (!demo && !bike.ok) msg = 'Bici desconectada, reconectando'; else if (!demo && ctl.fails > 2) msg = 'La bici no responde a los cambios de pendiente';
+  if (!demo && !bike.ok) msg = 'Bici desconectada, reconectando'; else if (!demo && ride.state === 'riding' && Date.now() - Math.max(live.tP || 0, live.tC || 0, live.tB || 0) > 8000) msg = 'No llegan datos de la bici. Si está abierta en el ordenador o en otra app, ciérrala allí y vuelve a conectar.'; else if (!demo && ctl.fails > 2) msg = 'La bici no responde a los cambios de pendiente';
   $('msg').hidden = !msg; set('msg', msg);
 }
 /* Barras de los bloques, con la potencia real encima. `segs`: {s, p} y `trace`: muestras. */
@@ -612,11 +676,40 @@ function pvSegs() {
   const b = ride.block(), ftp = ride.cfg.ftp, n = ride.samples.length, past = doneSegs(ride.samples, ftp, true), fut = !b ? [{ s: Math.max(60, 600 - n, n * .12), p: ride.pct() }] : ride.plan.slice(b.i).map((q, i) => ({ s: i ? q.s : b.left, p: i || !q.hz ? q.p * (q.hz ? 1 : ride.adj / 100) : ride.pct(), hz: q.hz })).filter(q => q.s > 0);
   return past.concat(fut);
 }
+/* Panel a tu gusto: qué datos se ven durante el entreno, en qué orden y a qué tamaño. El primero va en grande */
+const PF = { p3: ['Potencia 3 s', 'W'], p: ['Potencia', 'W'], p10: ['Potencia 10 s', 'W'], wkg: ['Vatios por kilo', 'W/kg'], c: ['Cadencia', 'rpm'], h: ['Pulso', 'ppm'], v: ['Velocidad', 'km/h'], g: ['Pendiente', '%'], ele: ['Altitud', 'm'], np: ['Potencia normalizada', 'W'], kj: ['Energía', 'kJ'], pct: ['De tu FTP', '%'] };
+const PF_BASE = { p3: 'vP', c: 'vC', h: 'vH', v: 'vV' }, PF_DEF = ['p3', 'c', 'h', 'v'];
+const panelF = () => cfg.panel?.f?.length ? cfg.panel.f : PF_DEF;
+function panelApply() {
+  const f = panelF(), lft = $('lft'), k = f.join() + (cfg.panel?.size || 'm'); if (lft._k === k) return; lft._k = k; lft.dataset.sz = cfg.panel?.size || 'm';
+  lft.querySelectorAll('.pfx').forEach(e => e.remove());
+  for (const [key, id] of Object.entries(PF_BASE)) { const box = $(id).parentElement, i = f.indexOf(key); box.hidden = i < 0; box.style.order = i < 0 ? '' : i; box.classList.toggle('pw0', i === 0); }
+  f.forEach((key, i) => { if (PF_BASE[key]) return; const e = document.createElement('div'); e.className = 'pfx' + (i ? '' : ' pw0'); e.style.order = i; e.innerHTML = `<span>${PF[key][0]}${PF[key][1] ? ', ' + PF[key][1] : ''}</span><b id="pf-${key}">--</b><small></small>`; const g = $('gear'); g.parentElement === lft ? lft.insertBefore(e, g) : lft.append(e); });
+  if ($('gear').parentElement === lft) $('gear').style.order = 99; requestAnimationFrame(panelFit);
+}
+/* Que quepan: el tamaño elegido se aplica y, si los números no caben en la columna, se reducen lo justo */
+function panelFit() {
+  const lft = $('lft'), bs = [...lft.querySelectorAll(':scope>div:not([hidden]) b')]; if (!lft.offsetParent) return; for (const b of bs) b.style.fontSize = '';
+  const want = { s: .82, m: 1, l: 1.15 }[cfg.panel?.size || 'm'], base = bs.map(b => parseFloat(getComputedStyle(b).fontSize)); const fits = k => { bs.forEach((b, j) => b.style.fontSize = base[j] * (b.closest('.pw0') ? Math.min(want, k * 1.6) : k) + 'px'); return lft.scrollHeight - lft.clientHeight <= 2; };
+  if (fits(want)) return; let lo = .3, hi = want; for (let i = 0; i < 8; i++) { const m = (lo + hi) / 2; if (fits(m)) lo = m; else hi = m; } fits(lo);
+}
+addEventListener('resize', () => { clearTimeout(panelFit.t); panelFit.t = setTimeout(panelFit, 200); });
+function panelVals(r, q, p3) {
+  panelApply(); const s = ride.samples, n = s.length, f = panelF(), out = [];
+  const val = key => { switch (key) {
+    case 'p3': return nf(p3); case 'p': return nf(r.p || 0); case 'c': return nf(r.c || 0); case 'h': return r.h ? String(r.h) : '--'; case 'v': return nf(ride.v * 3.6, 1);
+    case 'p10': { const t = s.slice(-10); return nf(t.length ? t.reduce((a, x) => a + x.p, 0) / t.length : r.p || 0); }
+    case 'wkg': return nf(p3 / (cfg.rider || 75), 1); case 'g': return ride.flat ? '--' : nf(q.grade, 1).replace(/^-0,0$/, '0,0'); case 'ele': return ride.flat ? '--' : nf(q.ele);
+    case 'np': { if (panelVals.n !== n) { panelVals.n = n; panelVals.np = n >= 30 ? C.summarize(s).np || 0 : 0; } return panelVals.np ? nf(panelVals.np) : '--'; }
+    case 'kj': return nf(s.reduce((a, x) => a + x.p, 0) / 1000); case 'pct': return ride.cfg.ftp ? nf(p3 / ride.cfg.ftp * 100) : '--'; } return '--'; };
+  for (const key of f) { const v = val(key); out.push([PF[key][0], v, PF[key][1]]); if (!PF_BASE[key]) { const e = $('pf-' + key); if (e && e.textContent !== v) e.textContent = v; } }
+  panelVals.out = cfg.panel?.f?.length ? out : null;
+}
 function draw(force) {
-  const rt = ride.route, d = ride.d, q = rt.at(d), r = ride.r || { p: 0, c: 0, h: null }, s = ride.samples, n = s.length;
+  const rt = ride.route, d = ride.d, q = rt.at(d), r = ride.r || (demo ? { p: 0, c: 0, h: null } : { p: Math.round(live.p || 0), c: Math.round(live.c || 0), h: hrm.ok && Date.now() - (live.tHr || 0) < 10000 ? live.h : null }), s = ride.samples, n = s.length;
   const set = (id, t) => { if ($(id).textContent !== t) $(id).textContent = t; };
   const p3 = live.hist.length && ride.state !== 'ready' || !demo ? live.hist.reduce((a, b) => a + b[1], 0) / (live.hist.length || 1) : 0;
-  set('vP', nf(p3)); set('vC', nf(r.c || 0)); set('vH', r.h ? String(r.h) : '--'); set('vV', nf(ride.v * 3.6, 1));
+  set('vP', nf(p3)); set('vC', nf(r.c || 0)); set('vH', r.h ? String(r.h) : '--'); set('vV', nf(ride.v * 3.6, 1)); panelVals(r, q, p3);
   if (n && (force || n !== draw.n)) { draw.n = n; const m = C.summarize(s); set('vPa', (ride.flat ? `Objetivo ${nf(ride.watts())}. ` : '') + `Media ${nf(m.avgP)}`); set('vHa', m.avgH ? `Media ${nf(m.avgH)}` : ''); set('vVa', `Media ${nf(m.avgV * 3.6, 1)}`); } else if (!n) for (const k of ['vPa', 'vHa', 'vVa']) set(k, '');
   const kv = (id, v, u) => { const h = `${v} <i>${u}</i>`; if ($(id)._h !== h) { $(id)._h = h; $(id).innerHTML = h; } };
   if (ride.flat) return drawPower(set, kv, r, n);
@@ -633,6 +726,7 @@ function draw(force) {
     for (const o of mates) puck(o.d, o.color, 8, o.name); puck(d, '#ffd60a', 12); }
   hrChart(n);
   { const [x, w, h] = ctx2($('full')); profile(x, w, 0, h, rt, 0, rt.total, 60, d); for (const o of mates) { x.fillStyle = o.color; x.fillRect(o.d / rt.total * w - 1.5, h * .25, 3, h * .75); } x.fillStyle = '#ffd60a'; x.fillRect(d / rt.total * w - 2, 0, 4, h); }
+  segLive();
   if (sat.mode === 'rib') ribbon($('rib'), rt._shape ||= shape(rt, 420), { yaw: .25, cy: .64, size: .44, at: d / rt.total });
   drawMap($('map'), rt, d, mates); satMove(q, mates); grpList(d);
 }
@@ -650,7 +744,7 @@ $('bSkip').onclick = () => { if (ride.state === 'ready') return toast('Empieza e
 addEventListener('keydown', e => { if (!ride || /INPUT|SELECT/.test(e.target.tagName) || document.querySelector('dialog[open]')) return; if (e.key.toLowerCase() === 'm' && ride.flat && !e.ctrlKey && !e.metaKey) return $('bMus').click(); if (e.key === ' ' && (e.target.tagName !== 'BUTTON' || document.documentElement.classList.contains('idle'))) { e.preventDefault(); return $('bGo').click(); } const n = { ArrowUp: 1, ArrowDown: -1, PageUp: 5, PageDown: -5 }[e.key]; if (n && ride.flat) { e.preventDefault(); adjust(n); } });
 $('warp').onchange = e => { if (ride && demo) ride.cfg.warp = +e.target.value; };
 $('bFs').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => {});
-function leave() { clearInterval(timer); djOff(); self.CotaSpot?.close(); rival = null; if (!demo && bike.ok) pushCmd({ k: 'g', v: 0 }); lock?.release?.().catch(() => {}); lock = null; ride = null; if (document.fullscreenElement && !tvOn) document.exitFullscreen(); }
+function leave() { clearInterval(timer); sat.v3?.close(); sat.v3 = null; $('lft')._k = ''; djOff(); self.CotaSpot?.close(); rival = null; if (!demo && bike.ok) pushCmd({ k: 'g', v: 0 }); lock?.release?.().catch(() => {}); lock = null; ride = null; if (document.fullscreenElement && !tvOn) document.exitFullscreen(); }
 async function finish() { if (finishing) return; finishing = true; const now = Date.now(); if (ride.state === 'riding') ride.pause(now); const p = last(ride.pauses); if (p && p[1] == null) ride.pauses.pop(); rec.state = 'done'; const r = rec; await persist(); leave(); await summary(r); afterRide(r); if (cfg.auto && !r.demo && strava?.connected && r.samples.length >= 60) $('bUp').click(); }
 addEventListener('beforeunload', e => { if (ride && ride.samples.length) { persist(); e.preventDefault(); } });
 
@@ -705,8 +799,12 @@ function loadGoogle(key) {
 }
 self.gm_authFailure = () => { sat.bad = cfg.gkey; toast('Google ha rechazado la clave. Revisa en Ajustes que tenga activada Maps JavaScript API y la facturación.'); if (ride && !ride.flat) satOpen(ride.route); };
 async function satOpen(rt) {
-  const me = ride; sat.mode = ''; $('mapCred').hidden = true; place.name = ''; place.at = null; $('lugar').hidden = true; $('leaf').hidden = $('goog').hidden = $('dot').hidden = $('rib').hidden = true; const relief = t => { $('rib').hidden = false; sat.mode = 'rib'; m(t); draw(true); }; const m = t => { $('satMsg').hidden = !t; $('satMsg').textContent = t || ''; };
+  const me = ride; sat.v3?.close(); sat.v3 = null; sat.mode = ''; $('b3d').hidden = PREVIEW || !!ride?.flat; $('b3d').textContent = cfg.live3d ? 'Mapa' : '3D'; $('mapCred').hidden = true; place.name = ''; place.at = null; $('lugar').hidden = true; $('leaf').hidden = $('goog').hidden = $('dot').hidden = $('rib').hidden = true; const relief = t => { $('rib').hidden = false; sat.mode = 'rib'; m(t); draw(true); }; const m = t => { $('satMsg').hidden = !t; $('satMsg').textContent = t || ''; };
   if (PREVIEW) return relief('Vista en relieve. El satélite se ve en la versión para el ordenador.');
+  if (cfg.live3d && !OFF) try { // relieve 3D en directo, con la misma cámara que el sobrevuelo
+    m('Cargando el relieve 3D'); await loadMl(); if (ride !== me) return; if (!Vuelo.ok()) throw new Error('Este aparato no puede mostrar el mapa en 3D.');
+    sat.v3 = new Vuelo($('mid'), { rt, name: rec.name, live: true, noClose: true }); sat.v3.goTo(ride.d / rt.total); sat.mode = '3d'; return m('');
+  } catch (e) { if (ride !== me) return; toast(e.message + ' Sigo con el mapa normal.'); }
   if (cfg.gkey && cfg.gkey !== sat.bad) try {
     m('Cargando Google Maps'); await loadGoogle(cfg.gkey); if (ride !== me || cfg.gkey === sat.bad) return;
     const q = rt.at(ride.d), c = { lat: q.lat, lng: q.lon }, path = Array.from(rt.lat, (a, i) => ({ lat: a, lng: rt.lon[i] })); $('goog').hidden = false;
@@ -733,6 +831,7 @@ async function placeTick(q) {
   try { const r = await fetch(`/api/lugar?lat=${q.lat.toFixed(5)}&lon=${q.lon.toFixed(5)}`), j = r.ok ? await r.json() : {}; if (j.name && j.name !== place.name) { place.name = j.name; $('lugarN').textContent = j.name; $('lugar').hidden = false; $('lugar').classList.remove('new'); void $('lugar').offsetWidth; $('lugar').classList.add('new'); } } catch {} finally { place.busy = false; }
 }
 function satMove(q, mates = []) {
+  if (sat.mode === '3d') return sat.v3?.goTo(ride.d / ride.route.total);
   placeTick(q);
   if (sat.mode === 'leaf') { sat.mk ||= new Map(); const seen = new Set(); for (const o of mates) { const p = ride.route.at(o.d); seen.add(o.id); let m = sat.mk.get(o.id); if (!m) { m = L.circleMarker([p.lat, p.lon], { radius: 9, color: '#000', weight: 3, fillColor: o.color, fillOpacity: 1, interactive: false }).bindTooltip(esc(o.name), { permanent: true, direction: 'top', offset: [0, -8], className: 'mate' }).addTo(sat.leaf); sat.mk.set(o.id, m); } m.setLatLng([p.lat, p.lon]); } for (const [k, m] of sat.mk) if (!seen.has(k)) { m.remove(); sat.mk.delete(k); } }
   if (sat.mode === 'goog') sat.goog.setCenter({ lat: q.lat, lng: q.lon });
@@ -765,19 +864,23 @@ function drawProgram(routes) {
   const act = document.createElement('div'); act.className = 'row'; act.innerHTML = '<button data-a="all">Ver el plan completo</button><button class="quiet" data-a="del">Borrar el plan</button>'; box.append(act);
   act.querySelector('[data-a=all]').onclick = () => progAll(routes); act.querySelector('[data-a=del]').onclick = async () => { if (await ask('¿Borrar tu plan? Los entrenos hechos se quedan.')) { delProg(P.id); home(); } };
 }
-/* Pulso de los últimos 10 minutos bajo el perfil, con las zonas de color de fondo */
+/* Pulso bajo el perfil, en el mismo tramo y a la misma escala: cada punto del pulso queda justo debajo del trozo de perfil donde lo tuviste */
 const HRCOL = ['#5b6b7f', '#5aa6ff', '#4cc268', '#ffd60a', '#ff9f1c', '#ff5a4f'];
+function hrDraw(x, w, h, pts, a, L, now, mx, cur, label = true) { // pts: [[metro, ppm]...]
+  x.fillStyle = '#121212'; x.fillRect(0, 0, w, h);
+  const have = pts.filter(p => p[1] > 0).map(p => p[1]), lo = Math.max(40, Math.min(mx * .5, have.length ? Math.min(...have) - 8 : mx * .5)), hi = Math.max(mx * .95, have.length ? Math.max(...have) + 4 : mx), top = label ? 22 : 6, Y = b => h - 4 - (b - lo) / (hi - lo) * (h - top - 4), X = m => (m - a) / L * w;
+  for (let z = 0; z < 5; z++) { const p = Math.max(lo, C.HRZ[z][1] * mx / 100), q = Math.min(hi, C.HRZ[z][2] * mx / 100); if (q <= p) continue; x.fillStyle = HRCOL[z + 1] + '1c'; x.fillRect(0, Y(q), w, Y(p) - Y(q)); }
+  x.lineWidth = Math.max(3, h / 30); x.lineJoin = x.lineCap = 'round';
+  for (let i = 1; i < pts.length; i++) { const [d0, h0] = pts[i - 1], [d1, h1] = pts[i]; if (!h0 || !h1 || d1 < a || d0 > a + L || d1 - d0 > 120) continue; x.strokeStyle = HRCOL[C.hrZoneOf(h1, mx)]; x.beginPath(); x.moveTo(X(d0), Y(h0)); x.lineTo(X(d1), Y(h1)); x.stroke(); }
+  const xn = X(now); x.fillStyle = '#ffd60a'; x.fillRect(xn - 1.5, 0, 3, h); // dónde estás, igual que en el perfil de arriba
+  if (!label) return; x.font = `600 ${Math.round(Math.max(14, h * .16))}px Barlow,sans-serif`; x.textBaseline = 'top'; x.textAlign = 'left'; x.fillStyle = '#9aa0a6'; x.fillText('Pulso', 10, 4);
+  if (!have.length) { x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(cur ? `${cur} ppm` : 'Sin pulso: conecta el pulsómetro para verlo aquí', w / 2, h / 2 + 6); return; }
+  if (cur) { const z = C.hrZoneOf(cur, mx); x.textAlign = 'right'; x.fillStyle = HRCOL[z]; x.font = `700 ${Math.round(Math.max(16, h * .18))}px "Barlow Condensed",sans-serif`; x.fillText(`${cur} ppm${z ? ', Z' + z : ''}`, w - 10, 3); }
+}
+const hrPts = (s, from) => { const o = []; for (let i = s.length - 1; i >= 0 && s[i].d >= from; i--) if (s[i].h) o.push([s[i].d, s[i].h]); return o.reverse(); };
 function hrChart(n) {
-  const cv = $('hrc'); if (!cv || !cv.offsetParent) return; if (cv._n === n && n) return; cv._n = n;
-  const [x, w, h] = ctx2(cv), mx = cfg.fcMax || 185, W = 600, s = ride.samples.slice(-W), v = s.map(q => q.h || 0), have = v.filter(Boolean);
-  x.fillStyle = '#121212'; x.beginPath(); x.roundRect?.(0, 0, w, h, 8) ?? x.rect(0, 0, w, h); x.fill();
-  const lo = Math.max(40, Math.min(mx * .5, have.length ? Math.min(...have) - 8 : mx * .5)), hi = Math.max(mx, have.length ? Math.max(...have) + 4 : mx), Y = b => h - 6 - (b - lo) / (hi - lo) * (h - 26);
-  for (let z = 0; z < 5; z++) { const a = Math.max(lo, C.HRZ[z][1] * mx / 100), b = Math.min(hi, C.HRZ[z][2] * mx / 100); if (b <= a) continue; x.fillStyle = HRCOL[z + 1] + '1f'; x.fillRect(0, Y(b), w, Y(a) - Y(b)); }
-  x.font = '600 15px Barlow,sans-serif'; x.textBaseline = 'top'; x.fillStyle = '#9aa0a6'; x.textAlign = 'left'; x.fillText('Pulso, últimos 10 min', 12, 6);
-  if (!have.length) { x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#9aa0a6'; x.fillText(ride.samples.length ? 'Sin pulso: conecta el pulsómetro para verlo aquí' : 'Aquí verás tu pulso cuando empieces', w / 2, h / 2 + 6); return; }
-  const off = W - s.length, X = i => (off + i) / (W - 1) * (w - 8) + 4; x.lineWidth = 3; x.lineJoin = 'round';
-  for (let i = 1; i < s.length; i++) { if (!v[i] || !v[i - 1]) continue; x.strokeStyle = HRCOL[C.hrZoneOf(v[i], mx)]; x.beginPath(); x.moveTo(X(i - 1), Y(v[i - 1])); x.lineTo(X(i), Y(v[i])); x.stroke(); }
-  const cur = v[v.length - 1] || have[have.length - 1], z = C.hrZoneOf(cur, mx); x.textAlign = 'right'; x.fillStyle = HRCOL[z]; x.font = '700 17px "Barlow Condensed",sans-serif'; x.fillText(`${cur} ppm${z ? ', Z' + z : ''}`, w - 12, 5);
+  const cv = $('hrc'); if (!cv || !cv.offsetParent) return; const d = ride.d, key = n + ':' + Math.round(d); if (cv._k === key) return; cv._k = key;
+  const pf = cfg.prof || {}, L = pf.win || 2000, a = d - L * .22, [x, w, h] = ctx2(cv); hrDraw(x, w, h, hrPts(ride.samples, a - 50), a, L, d, cfg.fcMax || 185, ride.r?.h || null);
 }
 /* Lista de entrenos: modo edición para borrar varios a la vez */
 function logEdit(on) { $('log').classList.toggle('edit', on); $('logBar').hidden = !on; $('bLogEd').setAttribute('aria-pressed', on); $('bLogEd').textContent = on ? 'Terminar de editar' : 'Editar la lista'; for (const k of $('log').querySelectorAll('.sel')) k.checked = false; $('logAll').checked = false; logCount(); }
@@ -785,7 +888,40 @@ function logCount() { const all = [...$('log').querySelectorAll('.sel')], n = al
 $('bLogEd').onclick = () => logEdit(!$('log').classList.contains('edit'));
 $('logDone').onclick = () => logEdit(false);
 $('logAll').onchange = e => { for (const k of $('log').querySelectorAll('.sel')) k.checked = e.target.checked; logCount(); };
-$('logDel').onclick = async () => { const ids = [...$('log').querySelectorAll('.sel:checked')].map(k => k.closest('li').dataset.id), n = ids.length; if (!n || !await ask(`¿Borrar ${n === 1 ? 'este entreno' : `estos ${n} entrenos`}? No se puede deshacer.`)) return; for (const id of ids) await del('rides', id).catch(() => {}); toast(n === 1 ? 'Entreno borrado.' : `${n} entrenos borrados.`); home(); };
+/* Compartir con otra persona de Cota: le llega a su buzón y lo añade con un toque */
+const clean = o => JSON.parse(JSON.stringify(o, (k, v) => k.startsWith('_') ? undefined : v));
+function shareOpen(kind, obj, name) {
+  const what = { route: 'la ruta', plan: 'el entrenamiento', program: 'el plan' }[kind], d = sheet(`<form class="stack" style="padding-top:34px"><h2>Enviar ${what}</h2><p>«${esc(name)}» le llegará a otra persona que use Cota. La verá al entrar y la añadirá con un toque.${kind === 'program' ? ' Le llegan las actividades del plan, sin lo que ya has hecho.' : ''}</p><label>Su correo de Cota<input type="email" name="e" required maxlength="200" autocomplete="email" placeholder="nombre@correo.com"></label><div class="row"><button class="main">Enviar</button><button type="button" class="quiet" data-x>Cancelar</button></div><p class="soft" role="status"></p></form>`), f = d.querySelector('form');
+  d.querySelector('[data-x]').onclick = () => d.close(); f.e.focus();
+  f.onsubmit = async e => { e.preventDefault(); const b = f.querySelector('.main'), st = f.querySelector('[role=status]'); b.disabled = true; st.textContent = 'Enviando…';
+    let data = clean(obj); delete data.id; if (kind === 'program') data = { ...data, s: (data.s || []).map(({ done, x, ...q }) => q) };
+    try { const r = await fetch('/api/compartir', { method: 'POST', body: JSON.stringify({ email: f.e.value, kind, data }) }); const j = await r.json(); if (!r.ok) throw new Error(j.error); d.close(); toast(`Enviado. Si ${f.e.value} tiene cuenta en Cota, le aparecerá al entrar y le llegará un aviso por correo.`); }
+    catch (er) { b.disabled = false; st.textContent = er.message || 'No se ha podido enviar. Comprueba la conexión.'; } };
+}
+async function inbox() {
+  const box = $('buzon'); if (PREVIEW || !box) return; let j; try { const r = await fetch('/api/buzon'); if (!r.ok) return; j = await r.json(); } catch { return; }
+  const what = { route: 'una ruta', plan: 'un entrenamiento por potencia', program: 'un plan' };
+  box.hidden = !j.items.length; box.innerHTML = j.items.map(x => `<div class="bz"><span><b>${esc(x.from)} te ha enviado ${what[x.kind]}</b>«${esc(x.name)}»</span><button class="main" data-id="${x.id}" data-a="aceptar">Añadir</button><button class="quiet" data-id="${x.id}" data-a="rechazar">No, gracias</button></div>`).join('');
+  box.querySelectorAll('button').forEach(b => b.onclick = async () => { b.disabled = true; let r; try { const q = await fetch('/api/buzon', { method: 'POST', body: JSON.stringify({ id: b.dataset.id, a: b.dataset.a }) }); r = await q.json(); if (!q.ok) throw new Error(r.error); } catch (e) { b.disabled = false; return toast(e.message || 'No se ha podido.'); }
+    if (b.dataset.a === 'aceptar') { const v = r.data;
+      if (r.kind === 'route') { await put('routes', { ...v, id: uid(), cat: undefined }); toast(`Ruta «${v.name}» añadida a tus rutas.`); }
+      else if (r.kind === 'plan') { await put('plans', { ...v, id: uid() }); toast(`Entrenamiento «${v.name}» añadido.`); }
+      else { if (progs().length >= 20) return toast('Ya tienes 20 planes. Borra alguno para añadir este.'); const P = { ...v, id: 'p' + uid(), s: (v.s || []).map(q => ({ ...q, id: q.id || uid(), done: false })) }; progs().push(P); saveProgs(); toast(`Plan «${P.title || 'nuevo'}» añadido a tus planes.`); }
+    } home(); });
+}
+/* Papelera: lo borrado en los últimos 30 días, para recuperarlo o borrarlo ya */
+async function trashOpen() {
+  const d = sheet('<h2>Papelera</h2><p class="soft">Lo que borras se guarda aquí 30 días. Después se borra solo.</p><ul class="trL" aria-live="polite"><li class="soft">Cargando…</li></ul>'), ul = d.querySelector('.trL');
+  let j; try { const r = await fetch('/api/papelera'); if (!r.ok) throw 0; j = await r.json(); } catch { ul.innerHTML = '<li class="soft">No se ha podido abrir la papelera. Comprueba la conexión.</li>'; return; }
+  const kind = { rides: 'Entreno', routes: 'Ruta', plans: 'Entrenamiento por potencia' };
+  const paint = () => { ul.innerHTML = j.items.length ? j.items.map((x, i) => `<li><span><b>${esc(x.name)}</b><small>${kind[x.st]}${x.date ? ', ' + new Date(x.date).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }) : ''}${x.km ? `, ${nf(x.km, 1)} km` : ''}. Se borra del todo en ${x.left} día${x.left === 1 ? '' : 's'}.</small></span><button class="main" data-i="${i}" data-a="recuperar">Recuperar</button><button class="quiet" data-i="${i}" data-a="borrar">Borrar ya</button></li>`).join('') : '<li class="soft">La papelera está vacía.</li>';
+    ul.querySelectorAll('button').forEach(b => b.onclick = async () => { const x = j.items[+b.dataset.i], a = b.dataset.a; if (a === 'borrar' && !await ask(`¿Borrar «${x.name}» para siempre? Esto no se puede deshacer.`)) return;
+      b.disabled = true; try { const r = await fetch('/api/papelera', { method: 'POST', body: JSON.stringify({ st: x.st, id: x.id, a }) }); if (!r.ok) throw new Error((await r.json()).error); } catch (e) { b.disabled = false; return toast(e.message || 'No se ha podido.'); }
+      j.items = j.items.filter(q => q !== x); paint(); if (a === 'recuperar') { await sync().catch(() => {}); toast(`${kind[x.st]} recuperado.`); home(); } else toast('Borrado para siempre.'); }); };
+  paint();
+}
+$('bTrash').onclick = $('bTrash2').onclick = () => { $('dSet').close(); PREVIEW ? toast('La papelera está en la versión con cuenta.') : trashOpen(); };
+$('logDel').onclick = async () => { const ids = [...$('log').querySelectorAll('.sel:checked')].map(k => k.closest('li').dataset.id), n = ids.length; if (!n || !await ask(`¿Borrar ${n === 1 ? 'este entreno' : `estos ${n} entrenos`}? Estarán 30 días en la papelera por si los quieres recuperar.`)) return; for (const id of ids) await trash('rides', id).catch(() => {}); toast(n === 1 ? 'Entreno borrado.' : `${n} entrenos borrados.`); home(); };
 /* Imagen para compartir y capturas del recorrido */
 const imgName = (r, k) => `cota-${new Date(r.start).toLocaleDateString('sv')}-${plain(r.title || r.name).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'entreno'}${k}.jpg`;
 const IMGS = new WeakMap(); // imágenes ya hechas, solo en memoria (no se guardan con el entreno)
@@ -849,12 +985,13 @@ $('mpSel').onchange = e => { mp.sel = e.target.value; drawMyPlans(); };
 $('mpAdd').onclick = () => actDialog(mpPlan()); $('mpNew').onclick = () => newPlan();
 $('mpOpt').onclick = () => {
   const P = mpPlan(); if (!P) return; const active = P.id === cfg.progActive;
-  const d = sheet(`<div style="padding-top:34px"><h2>Opciones del plan</h2><label>Nombre<input id="mpName" maxlength="60" value="${esc(P.title || Planes.GOALS[P.goal] || 'Plan')}"></label><p class="soft">${active ? 'Es «Tu plan»: sale en el inicio y en el correo semanal.' : 'Solo uno de tus planes sale en el inicio y en el correo semanal.'}</p><div class="row"><button class="main" data-a="save">Guardar el nombre</button>${active ? '' : '<button data-a="act">Usarlo como «Tu plan»</button>'}<button data-a="all">Ver por semanas</button><button class="quiet danger" data-a="del">Borrar el plan</button></div></div>`);
+  const d = sheet(`<div style="padding-top:34px"><h2>Opciones del plan</h2><label>Nombre<input id="mpName" maxlength="60" value="${esc(P.title || Planes.GOALS[P.goal] || 'Plan')}"></label><p class="soft">${active ? 'Es «Tu plan»: sale en el inicio y en el correo semanal.' : 'Solo uno de tus planes sale en el inicio y en el correo semanal.'}</p><div class="row"><button class="main" data-a="save">Guardar el nombre</button>${active ? '' : '<button data-a="act">Usarlo como «Tu plan»</button>'}<button data-a="all">Ver por semanas</button>${PREVIEW ? '' : '<button data-a="send">Enviar a otra persona</button>'}<button class="quiet danger" data-a="del">Borrar el plan</button></div></div>`);
   for (const b of d.querySelectorAll('[data-a]')) b.onclick = async () => {
     const a = b.dataset.a;
     if (a === 'save') { const n = $('mpName').value.trim(); if (n) { P.title = n; saveProgs(); toast('Nombre guardado.'); } d.close(); return home(); }
     if (a === 'act') { cfg.progActive = P.id; saveProgs(); d.close(); toast('Ahora es «Tu plan».'); return home(); }
     if (a === 'all') { d.close(); return progAll(null, P); }
+    if (a === 'send') return shareOpen('program', P, P.title || Planes.GOALS[P.goal] || 'Plan');
     if (a === 'del' && await ask(`¿Borrar el plan «${P.title || Planes.GOALS[P.goal]}» con sus ${P.s.length} actividades? Los entrenos que hiciste se quedan.`)) { d.close(); delProg(P.id); toast('Plan borrado.'); home(); }
   };
 };
@@ -996,9 +1133,9 @@ function freeCard() {
   for (const b of d.querySelectorAll('[data-a]')) b.onclick = () => { const p = C.clamp(+$('freePct').value || 60, 20, 250); d.close(); openPower(null, b.dataset.a === 'sim', null, p); };
 }
 function planCard(p) {
-  const lib = p.id.startsWith('l-'), t = planTime(p.blocks), d = sheet(`<canvas></canvas><div><h2>${esc(p.name)}</h2><div class="facts"><span><b>${hm(t)}</b>${p.test ? 'como mucho' : ''}</span><span><b>${p.blocks.length}</b>bloques</span>${cfg.ftp ? `<span><b>${nf(Math.max(...p.blocks.map(b => b.p)) * cfg.ftp / 100)}</b>W en el más duro</span>` : ''}</div>${p.text ? `<p>${esc(p.text)}</p>` : ''}<div class="row">${startBtns}<button data-a="ed">${lib ? 'Copiar y editar' : 'Editar'}</button>${lib ? '' : '<button class="quiet" data-a="del">Borrar</button>'}</div></div>`);
+  const lib = p.id.startsWith('l-'), t = planTime(p.blocks), d = sheet(`<canvas></canvas><div><h2>${esc(p.name)}</h2><div class="facts"><span><b>${hm(t)}</b>${p.test ? 'como mucho' : ''}</span><span><b>${p.blocks.length}</b>bloques</span>${cfg.ftp ? `<span><b>${nf(Math.max(...p.blocks.map(b => b.p)) * cfg.ftp / 100)}</b>W en el más duro</span>` : ''}</div>${p.text ? `<p>${esc(p.text)}</p>` : ''}<div class="row">${startBtns}<button data-a="ed">${lib ? 'Copiar y editar' : 'Editar'}</button>${PREVIEW ? '' : '<button data-a="send">Enviar</button>'}${lib ? '' : '<button class="quiet" data-a="del">Borrar</button>'}</div></div>`);
   blocks(d.querySelector('canvas'), p.blocks, cfg.ftp || 1);
-  for (const b of d.querySelectorAll('[data-a]')) b.onclick = async () => { const a = b.dataset.a; if (a === 'del') { if (await ask(`¿Borrar el entrenamiento «${p.name}»?`)) { d.close(); await del('plans', p.id); home(); } return; } d.close(); if (a === 'ed') return editPlan(p, lib); openPower(p, a === 'sim'); };
+  for (const b of d.querySelectorAll('[data-a]')) b.onclick = async () => { const a = b.dataset.a; if (a === 'send') return shareOpen('plan', p, p.name); if (a === 'del') { if (await ask(`¿Borrar el entrenamiento «${p.name}»? Estará 30 días en la papelera.`)) { d.close(); await trash('plans', p.id); home(); } return; } d.close(); if (a === 'ed') return editPlan(p, lib); openPower(p, a === 'sim'); };
 }
 let ed = null;
 function editPlan(p, copy) {
@@ -1060,11 +1197,12 @@ async function tvNet() { $('tvNet').hidden = PREVIEW || SRV.web; $('tvWeb').hidd
 $('fTw').onsubmit = async e => { e.preventDefault(); const m = $('twErr'); m.hidden = true; try { const r = await fetch('/api/tv/link', { method: 'POST', body: JSON.stringify({ code: $('twCode').value }) }), j = await r.json(); if (!r.ok) throw new Error(j.error); $('twCode').value = ''; toast('TV vinculada.'); net.sent = null; } catch (x) { m.textContent = x instanceof TypeError ? noSrv() : x.message; m.hidden = false; } };
 $('twOff').onclick = async () => { if (await ask('¿Desvincular todas tus TV? Para volver a usarlas tendrás que escribir un código nuevo.')) tvAsk('/off', true).catch(() => {}); };
 for (const [b, p] of [['tvOn', '/on'], ['tvOff', '/off']]) $(b).onclick = async () => { $('tvErr').hidden = true; try { await tvAsk(p, true); net.sent = null; } catch (e) { $('tvErr').textContent = e instanceof TypeError || e.message === 'No encontrado.' ? 'Cota está cerrada o sigue abierta la versión anterior. Cierra esta ventana y todas las ventanas negras de Cota, y vuelve a abrir «iniciar».' : e.message; $('tvErr').hidden = false; } };
-function tvState1() {
+const tvState1 = () => { const c = celebrate.last; return { ...tvState0(), cel: c && Date.now() - c.at < 6000 ? c : null, lay: cfg.tvLay || 'clasico', panel: cfg.panel || null }; };
+function tvState0() {
   if ($('sum').hidden === false) return { mode: 'sum', title: $('sTitle').textContent, tot: [...$('tot').children].slice(0, 12).map(e => [e.children[0].textContent, e.children[1].textContent]) };
   if (!ride) return { mode: 'home', espera: cfg.tvWait, news: cfg.tvNews, vol: cfg.vol / 100 };
-  const t = {}, gear = gearNow(); for (const i of IDS) t[i] = $(i).textContent; const o = { mode: ride.flat ? 'power' : 'ride', t, gear, msg: $('msg').hidden ? '' : $('msg').textContent, bp: net.bp || 0, sp: !ride.flat && self.CotaSpot?.tvFlag?.() ? 1 : 0 }; if (ride.flat) return { ...o, mus: musState() };
-  const k = $('climb').children, n = ride.samples.length; return { ...o, lugar: place.name, route: rec.id, d: ride.d, v: ride.v * (ride.cfg.warp || 1), moving: ride.state === 'riding' && !ride.auto, climb: [...k].filter(e => e.tagName !== 'DIV').map(e => e.textContent).concat(['', '']).slice(0, 3).concat($('climb').querySelector('i') ? parseInt($('climb').querySelector('i').style.width) : null), ghost: ghost && n ? ghost[Math.min(n, ghost.length) - 1].d : null, oth: others(n).filter(o => o.id !== 'g').map(o => [Math.round(o.d), o.color, o.name]), gName: rival ? rival.name : '', gTxt: $('ghost').hidden ? '' : $('gD').textContent, gOk: $('gD').style.color.includes('ok') };
+  const t = {}, gear = gearNow(); for (const i of IDS) t[i] = $(i).textContent; const o = { mode: ride.flat ? 'power' : 'ride', t, gear, pv: panelVals.out || null, msg: $('msg').hidden ? '' : $('msg').textContent, bp: net.bp || 0, sp: !ride.flat && self.CotaSpot?.tvFlag?.() ? 1 : 0 }; if (ride.flat) return { ...o, mus: musState() };
+  const k = $('climb').children, n = ride.samples.length; const hp = hrPts(ride.samples, ride.d - 480), hs = Math.max(1, Math.ceil(hp.length / 140)); return { ...o, hr: hp.filter((p, i) => i % hs === 0 || i === hp.length - 1).map(p => [Math.round(p[0]), p[1]]), fcMax: cfg.fcMax || 185, lugar: place.name, route: rec.id, d: ride.d, v: ride.v * (ride.cfg.warp || 1), moving: ride.state === 'riding' && !ride.auto, climb: [...k].filter(e => e.tagName !== 'DIV').map(e => e.textContent).concat(['', '']).slice(0, 3).concat($('climb').querySelector('i') ? parseInt($('climb').querySelector('i').style.width) : null), ghost: ghost && n ? ghost[Math.min(n, ghost.length) - 1].d : null, oth: others(n).filter(o => o.id !== 'g').map(o => [Math.round(o.d), o.color, o.name]), gName: rival ? rival.name : '', gTxt: $('ghost').hidden ? '' : $('gD').textContent, gOk: $('gD').style.color.includes('ok') };
 }
 function tvRoute() {
   const rt = ride.route, n = Math.min(3000, rt.n), r = (a, k) => Array.from({ length: n + 1 }, (_, i) => +rt.at(rt.total * i / n)[a].toFixed(k));
@@ -1105,6 +1243,7 @@ async function segSection(r) {
   const my = (list, t) => { const i = list.findIndex(x => Math.abs(x - t) < .6); return i >= 0 ? medal(i + 1) : ''; };
   if (full) rows.push([`Ruta completa, ${nf(oc.total / 1000, 1)} km`, s.length, Math.round(C.summarize(s).avgP || 0), r.demo ? '' : my(mine.total, s.length), place('total')]);
   for (const c of oc.climbs) { const q = C.segTime(s, c.from, c.to); if (q) rows.push([`${catName(c)}, km ${nf(c.from / 1000, 1)} (${nf(c.len / 1000, 1)} km al ${nf(c.avg, 1)} %)`, q.t, q.w, r.demo ? '' : my(mine.climbs[c.key] || [], q.t), place(c.key)]); }
+  for (const { g, q, pb, was } of segRecords(r)) rows.push([`${g.n}, tu segmento (${nf((g.b - g.a) / 1000, 2)} km)`, q.t, q.w, pb ? `<span class="rec">Récord${was ? `, ${hms(Math.round(was - q.t))} mejor` : ''}</span>` : `<small>Récord ${hms(Math.round(g.r.t))}</small>`, '<small>Solo tuyo</small>']);
   if (!rows.length) return; box.hidden = false;
   $('segs').innerHTML = `<div class="segT"><small>Tramo</small><small>Tiempo</small><small>Potencia</small><small>Tus marcas</small><small>Ranking</small>${rows.map(([a, t, w, m, p]) => `<span>${esc(a)}</span><b>${hms(t)}</b><span>${nf(w)} W</span><span>${m || '<small>--</small>'}</span>${p}`).join('')}</div>${r.demo ? '<p class="soft">Las simulaciones no cuentan para el ranking ni para tus marcas.</p>' : ''}`;
 }
@@ -1112,6 +1251,8 @@ function planMark(r) {
   const P = r.pp ? progs().find(p => p.id === r.pp) : prog(); if (r.demo || !P || !self.Planes) return; const day = Planes.ymd(r.start || Date.now()), min = r.samples.length / 60;
   const x = (r.sid && P.s.find(q => q.id === r.sid && !q.done)) || P.s.find(q => !q.x && !q.done && (r.ps ? q.date === r.ps : q.date === day && min >= (q.m || 30) * .6)); if (!x) return;
   x.done = r.id; delete x.x; saveProgs(); toast('Actividad del plan hecha. ¡Bien!');
+  const mon = Planes.addDays(x.date, -Planes.dow(x.date)), wk = P.s.filter(q => q.date >= mon && q.date <= Planes.addDays(mon, 6) && !q.x); // ¿semana del plan completa?
+  if (wk.length > 1 && wk.every(q => q.done)) setTimeout(() => celebrate('¡Semana completada!', `${wk.length} de ${wk.length} actividades de «${P.title || 'tu plan'}»`), 1500);
 }
 /* FTP: si el entreno apunta a uno más alto, se propone */
 function ftpBox(r) {
@@ -1170,8 +1311,12 @@ $('bStrava').onclick = async () => { if (PREVIEW) return toast('Strava está dis
 $('fStrava').onsubmit = async e => { e.preventDefault(); const r = await fetch('/api/strava/config', { method: 'POST', body: JSON.stringify({ clientId: $('cId').value, clientSecret: $('cSecret').value }) }).catch(() => null), j = r ? await r.json() : { error: noSrv() }; if (r?.ok) location.href = '/strava/login'; else { $('eStrava').textContent = j.error; $('eStrava').hidden = false; } };
 
 /* ---------- Ajustes ---------- */
-$('bSettings').onclick = () => { $('cFtp').value = cfg.ftp || ''; $('cGkey').value = cfg.gkey; $('gBox').hidden = $('autoL').hidden = PREVIEW; $('cAuto').checked = cfg.auto; $('acc').open = false; $('cRider').value = cfg.rider; $('cBike').value = cfg.bike; $('cSmooth').value = cfg.smooth; $('cMax').value = cfg.maxGrade; $('cCoast').checked = cfg.coast; $('cTvSnd').checked = cfg.tvSound; $('cSpTv').checked = cfg.spTv !== false; $('cTvWait').checked = cfg.tvWait; $('cTvNews').checked = cfg.tvNews; $('cWin').value = cfg.prof.win; $('cCol').value = cfg.prof.col; $('cEx').value = cfg.prof.ex; $('cKm').checked = cfg.prof.km !== false; $('cRiv').checked = cfg.prof.rivals !== false; gearDlg.k = ''; gearDlg(); $('dSet').returnValue = ''; $('dSet').showModal(); };
-$('dSet').onclose = async () => { if ($('dSet').returnValue !== 'ok') return; const gk = $('cGkey').value.trim(), dv = gearRead(); if (!dv) toast('No he guardado el desarrollo: platos de 20 a 80 dientes y piñones de 8 a 60, separados por comas.'); else if (!sameT(dv.rings, cfg.drive.rings) || !sameT(dv.cogs, cfg.drive.cogs)) cfg.drive = { ...dv, f: {}, r: {} }; if (gk !== cfg.gkey && self.google) toast('Recarga la página para usar la clave nueva.'); Object.assign(cfg, { ftp: Math.round(C.clamp(+$('cFtp').value || 0, 0, 600)), gkey: gk, auto: $('cAuto').checked, coast: $('cCoast').checked, tvSound: $('cTvSnd').checked, spTv: $('cSpTv').checked, tvWait: $('cTvWait').checked, tvNews: $('cTvNews').checked, rider: C.clamp(+$('cRider').value || 75, 30, 200), bike: C.clamp(+$('cBike').value || 8, 4, 30), smooth: $('cSmooth').value, maxGrade: +$('cMax').value, prof: { win: +$('cWin').value, col: $('cCol').value, ex: +$('cEx').value, km: $('cKm').checked, rivals: $('cRiv').checked } }); saveCfg(); cache.clear(); if (bike.ok && ctl.mode === 'stages' && !ctl.busy) { ctl.busy = true; try { await request(C.stages.weight(cfg.rider, cfg.bike), 3); } catch {} ctl.busy = false; } home(); };
+$('bSettings').onclick = () => { $('cFtp').value = cfg.ftp || ''; $('cGkey').value = cfg.gkey; $('gBox').hidden = $('autoL').hidden = PREVIEW; $('cAuto').checked = cfg.auto; $('acc').open = false; $('cRider').value = cfg.rider; $('cBike').value = cfg.bike; $('cSmooth').value = cfg.smooth; $('cMax').value = cfg.maxGrade; $('cCoast').checked = cfg.coast; $('cTvSnd').checked = cfg.tvSound; $('cSpTv').checked = cfg.spTv !== false; $('cTvWait').checked = cfg.tvWait; $('cTvNews').checked = cfg.tvNews; $('cWin').value = cfg.prof.win; $('cCol').value = cfg.prof.col; $('cEx').value = cfg.prof.ex; $('cKm').checked = cfg.prof.km !== false; $('cRiv').checked = cfg.prof.rivals !== false; pnlDlg(); $('cLay').value = cfg.tvLay || 'clasico'; $('c3d').checked = !!cfg.live3d; $('cCel').checked = cfg.celeb !== false; gearDlg.k = ''; gearDlg(); $('dSet').returnValue = ''; $('dSet').showModal(); };
+$('dSet').onclose = async () => { if ($('dSet').returnValue !== 'ok') return; const gk = $('cGkey').value.trim(), dv = gearRead(); if (!dv) toast('No he guardado el desarrollo: platos de 20 a 80 dientes y piñones de 8 a 60, separados por comas.'); else if (!sameT(dv.rings, cfg.drive.rings) || !sameT(dv.cogs, cfg.drive.cogs)) cfg.drive = { ...dv, f: {}, r: {} }; if (gk !== cfg.gkey && self.google) toast('Recarga la página para usar la clave nueva.'); Object.assign(cfg, { ftp: Math.round(C.clamp(+$('cFtp').value || 0, 0, 600)), gkey: gk, auto: $('cAuto').checked, coast: $('cCoast').checked, tvSound: $('cTvSnd').checked, spTv: $('cSpTv').checked, tvWait: $('cTvWait').checked, tvNews: $('cTvNews').checked, rider: C.clamp(+$('cRider').value || 75, 30, 200), bike: C.clamp(+$('cBike').value || 8, 4, 30), smooth: $('cSmooth').value, maxGrade: +$('cMax').value, prof: { win: +$('cWin').value, col: $('cCol').value, ex: +$('cEx').value, km: $('cKm').checked, rivals: $('cRiv').checked }, panel: pnlRead(), tvLay: $('cLay').value, live3d: $('c3d').checked, celeb: $('cCel').checked }); saveCfg(); $('lft')._k = ''; cache.clear(); if (bike.ok && ctl.mode === 'stages' && !ctl.busy) { ctl.busy = true; try { await request(C.stages.weight(cfg.rider, cfg.bike), 3); } catch {} ctl.busy = false; } home(); };
+function pnlDlg() { const f = panelF(), opt = v => `<option value="">Nada</option>` + Object.entries(PF).map(([k, [l]]) => `<option value="${k}"${k === v ? ' selected' : ''}>${l}</option>`).join('');
+  $('pnlS').innerHTML = Array.from({ length: 6 }, (_, i) => `<label>${i ? i + 1 + '.º dato' : 'Dato grande'}<select data-i="${i}">${opt(f[i] || '')}</select></label>`).join(''); $('pnlZ').value = cfg.panel?.size || 'm'; }
+function pnlRead() { const f = [...$('pnlS').querySelectorAll('select')].map(s => s.value).filter((v, i, a) => v && a.indexOf(v) === i); return { f: f.length ? f : PF_DEF.slice(), size: $('pnlZ').value }; }
+$('b3d').onclick = () => { cfg.live3d = !cfg.live3d; saveCfg('live3d'); if (ride && !ride.flat) satOpen(ride.route); };
 $('bLog').onclick = async () => { try { await navigator.clipboard.writeText(btLog.join('\n') || 'Sin actividad Bluetooth.'); toast('Registro copiado.'); } catch { toast('No se ha podido copiar.'); } };
 let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (ride) draw(true); else if (!$('sum').hidden) summary(cur); else if (user) home(); }, 200); });
 document.fonts?.ready.then(() => { if (ride) draw(true); else if (user && !$('home').hidden) home(); });
@@ -1219,7 +1364,7 @@ async function adopt() { // pasa a la primera cuenta las rutas y entrenos guarda
   old.close(); localStorage.setItem('cota-mig', '1');
 }
 requestAnimationFrame(spin);
-self.COTA_APP = { C, $, cfg, live, PREVIEW, IGN, ask, toast, home, put, del, uid, facts, profile, ctx2, clearFilters, net: () => net, ride: () => ride, rec: () => rec, grp: () => grp, others, all, summary, afterRide, rkey, offi, routeByKey, saveCfg, flush, pendL, CAT, build, openRide, openPower, routeCard }; // lo que usa mapa.js, y las pruebas // lo que usa mapa.js
+self.COTA_APP = { celebrate, segsOf, inbox, trashOpen, calendar, panelF, C, $, cfg, live, PREVIEW, IGN, ask, toast, home, put, del, uid, facts, profile, ctx2, clearFilters, net: () => net, ride: () => ride, rec: () => rec, grp: () => grp, others, all, summary, afterRide, rkey, offi, routeByKey, saveCfg, flush, pendL, CAT, build, openRide, openPower, routeCard }; // lo que usa mapa.js, y las pruebas // lo que usa mapa.js
 (async () => {
   await Promise.race([Promise.all(['600 17px "Barlow Condensed"', '700 22px "Barlow Condensed"', '500 15px Barlow'].map(f => document.fonts.load(f))), wait(1500)]).catch(() => {});
   if (PREVIEW) return enter({ id: 'prueba', first: false, email: '', settings: { }, strava: null }).then(() => { if (!cfg.ftp) { cfg.ftp = 200; home(); } });

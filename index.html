@@ -55,6 +55,7 @@
   </div>
   <div id="hero"><canvas id="heroCv" aria-hidden="true"></canvas><div id="heroTx"></div></div>
   <main>
+    <section id="buzon" aria-label="Te han enviado" aria-live="polite" hidden></section>
     <p id="noBt" hidden></p>
     <section class="shelf" id="rutas"><header><h2>Rutas</h2><button id="bGpx"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Subir GPX</button><button id="bMk"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Crear ruta</button><button id="bImp"><svg class="i" aria-hidden="true"><use href="#i-up"/></svg>Importar de Strava</button><button class="arrow" data-d="-1" aria-label="Rutas anteriores"><svg class="i" aria-hidden="true"><use href="#i-l"/></svg></button><button class="arrow" data-d="1" aria-label="Más rutas"><svg class="i" aria-hidden="true"><use href="#i-r"/></svg></button></header>
       <div id="filt" role="search"><label id="fTxL">Buscar<input id="fTx" type="search" placeholder="Angliru, Aller, Llanes" autocomplete="off"></label><label>País<select id="fPais"></select></label><label>Provincia<select id="fProv"></select></label><label>Distancia<select id="fKm"><option value="">Cualquiera</option><option value="0-30">Menos de 30 km</option><option value="30-50">De 30 a 50 km</option><option value="50-70">De 50 a 70 km</option><option value="70-100">De 70 a 100 km</option><option value="100-99999">100 km o más</option></select></label><label>Desnivel<select id="fUp"><option value="">Cualquiera</option><option value="0-200">Menos de 200 m</option><option value="200-500">De 200 a 500 m</option><option value="500-1000">De 500 a 1.000 m</option><option value="1000-99999">1.000 m o más</option></select></label><p><span id="fN" role="status"></span><button id="fClear" class="quiet" hidden>Quitar filtros</button></p></div>
@@ -64,7 +65,10 @@
       <div id="mp"><div class="mpH"><h3>Actividades de mis planes</h3><select id="mpSel" aria-label="Plan que ves"></select><button id="mpAdd"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Añadir actividad</button><button id="mpNew" class="quiet">Nuevo plan</button><button id="mpOpt" class="quiet">Opciones</button><button class="arrow" data-d="-1" data-rail="mpRail" aria-label="Actividades anteriores"><svg class="i" aria-hidden="true"><use href="#i-l"/></svg></button><button class="arrow" data-d="1" data-rail="mpRail" aria-label="Actividades siguientes"><svg class="i" aria-hidden="true"><use href="#i-r"/></svg></button><p id="mpLine" class="soft"></p></div><div class="rail" id="mpRail" aria-label="Actividades del plan"></div></div></section>
     <section class="shelf" id="progreso"><header><h2>Progreso</h2></header>
       <div id="prog8"><div><h3>Esta semana</h3><div class="big" id="wk"></div><canvas id="weeks" role="img" aria-label="Horas de entreno de las últimas 8 semanas"></canvas></div><div><h3>Mejores potencias</h3><div class="recs" id="recs"></div><div id="ftpTip"></div><h3 id="ftpHT" hidden>Tu FTP</h3><canvas id="ftpH" hidden role="img" aria-label="Evolución de tu FTP"></canvas></div></div></section>
-    <section class="shelf" id="logBox" hidden><header><h2>Entrenos</h2><button id="bLogEd" aria-pressed="false">Editar la lista</button></header><div id="logBar" class="row" hidden><label class="row" style="gap:10px;flex-wrap:nowrap"><input type="checkbox" id="logAll">Todos</label><span id="logN" class="soft" role="status"></span><button id="logDel" class="danger" disabled>Borrar</button><button id="logDone" class="quiet">Hecho</button></div><ul id="log"></ul></section>
+    <section class="shelf" id="calBox"><header><h2>Calendario</h2><div class="row calNav"><button id="calP" aria-label="Mes anterior">‹</button><b id="calM"></b><button id="calN" aria-label="Mes siguiente">›</button></div></header>
+      <div class="big" id="calF"></div><div class="calG" id="calG" role="grid" aria-label="Entrenos del mes"></div><canvas id="calC" role="img" aria-label="Forma, fatiga y frescura día a día"></canvas>
+      <p class="soft calL"><i style="background:#5aa6ff"></i>Forma: la carga de las últimas 6 semanas <i style="background:#ff5a4f"></i>Fatiga: la de la última semana <i style="background:#ffd60a"></i>Frescura: forma menos fatiga. Por encima de 0, llegas descansado.</p></section>
+    <section class="shelf" id="logBox" hidden><header><h2>Entrenos</h2><div class="row" style="gap:8px"><button id="bTrash" class="quiet">Papelera</button><button id="bLogEd" aria-pressed="false">Editar la lista</button></div></header><div id="logBar" class="row" hidden><label class="row" style="gap:10px;flex-wrap:nowrap"><input type="checkbox" id="logAll">Todos</label><span id="logN" class="soft" role="status"></span><button id="logDel" class="danger" disabled>Borrar</button><button id="logDone" class="quiet">Hecho</button></div><ul id="log"></ul></section>
   </main>
 </section>
 <input type="file" id="file" accept=".gpx,application/gpx+xml,text/xml" multiple hidden>
@@ -89,7 +93,7 @@
     <div><span>Velocidad, km/h</span><b id="vV">0</b><small id="vVa"></small></div>
     <div id="gear" class="gears" role="img" aria-label="Marcha puesta" hidden></div>
   </div>
-  <div id="mid"><div class="r" id="leaf"></div><div class="r" id="goog"></div><canvas class="r" id="rib" aria-hidden="true"></canvas><i class="r" id="dot" aria-hidden="true"></i><p class="r" id="satMsg" hidden></p><p class="r" id="lugar" hidden><svg class="i" aria-hidden="true"><use href="#i-pin"/></svg><span id="lugarN"></span></p><span class="r" id="mapCred" hidden title="Imágenes y nombres: PNOA y CartoCiudad, © Instituto Geográfico Nacional de España">© IGN</span><canvas class="r" id="map" role="img" aria-label="Trazado completo de la ruta"></canvas><canvas class="p" id="pv" role="img" aria-label="Bloques del entreno y potencia real"></canvas><div id="msg" role="status" hidden></div><div id="grp" class="r" hidden aria-live="polite"></div></div>
+  <div id="mid"><div class="r" id="leaf"></div><div class="r" id="goog"></div><canvas class="r" id="rib" aria-hidden="true"></canvas><i class="r" id="dot" aria-hidden="true"></i><p class="r" id="satMsg" hidden></p><p class="r" id="lugar" hidden><svg class="i" aria-hidden="true"><use href="#i-pin"/></svg><span id="lugarN"></span></p><span class="r" id="mapCred" hidden title="Imágenes y nombres: PNOA y CartoCiudad, © Instituto Geográfico Nacional de España">© IGN</span><canvas class="r" id="map" role="img" aria-label="Trazado completo de la ruta"></canvas><button type="button" class="r" id="b3d" hidden title="Cambiar entre el mapa y el relieve 3D">3D</button><canvas class="p" id="pv" role="img" aria-label="Bloques del entreno y potencia real"></canvas><div id="msg" role="status" hidden></div><div id="grp" class="r" hidden aria-live="polite"></div></div>
   <div id="rgt">
     <div class="g0 r"><span>Pendiente</span><b id="hG">0 %</b><span id="hE"></span></div>
     <div class="two r"><div><span>Recorrido</span><b id="kDone"></b></div><div><span>Te queda</span><b id="kLeft"></b></div></div>
@@ -159,11 +163,19 @@
     <div class="row" style="flex-wrap:nowrap;align-items:start"><label style="flex:1">Relieve<select id="cEx"><option value="1">Real</option><option value="1.5">Más marcado</option><option value="2">Muy marcado</option></select></label><label class="row" style="flex:1;flex-wrap:nowrap;margin-top:30px"><input type="checkbox" id="cKm"><span>Marcas de km</span></label></div>
     <label class="row" style="flex-wrap:nowrap"><input type="checkbox" id="cRiv"><span>Ver a tu rival y al grupo en el perfil</span></label>
     <small>También puedes tocar el perfil pequeño durante la ruta para cambiar el tramo.</small></fieldset>
+  <fieldset id="pnlF"><legend>Datos en pantalla durante el entreno</legend>
+    <small>Elige hasta seis datos y su orden. El primero se ve en grande, también en la TV.</small>
+    <div class="pnlG" id="pnlS"></div>
+    <label>Tamaño de los números<select id="pnlZ"><option value="s">Pequeño, caben más</option><option value="m">Normal</option><option value="l">Grande</option></select></label></fieldset>
+  <fieldset><legend>TV y ruta</legend>
+    <label>Diseño de la TV en las rutas<select id="cLay"><option value="clasico">Clásico: datos, mapa y perfil</option><option value="cabina">Cabina: datos muy grandes</option><option value="paisaje">Paisaje: el mapa a pantalla completa</option><option value="mini">Minimalista: solo lo esencial y el perfil</option></select></label>
+    <label class="row" style="flex-wrap:nowrap"><input type="checkbox" id="c3d"><span>Relieve 3D en directo<small>El mapa de la ruta en 3D, como en el sobrevuelo, mientras pedaleas. Necesita un aparato con buena gráfica.</small></span></label>
+    <label class="row" style="flex-wrap:nowrap"><input type="checkbox" id="cCel"><span>Celebraciones<small>Confeti al batir un récord, coronar un puerto o completar una semana del plan.</small></span></label></fieldset>
   <label id="gBox">Clave de Google Maps<small>Para ver el satélite de Google. Sin clave se usa la foto aérea del IGN, que solo cubre España. <a href="https://console.cloud.google.com/google/maps-apis/credentials" target="_blank" rel="noopener">Crear una clave</a>: activa «Maps JavaScript API» y la facturación, y limita la clave a <b class="origin">http://localhost:8020/*</b>.</small><input id="cGkey" autocomplete="off" spellcheck="false"></label>
   <label class="row" style="flex-wrap:nowrap"><input type="checkbox" id="cSpTv"><span>Spotify en la TV<small>Mientras compartes una ruta en la TV, tu música de Spotify suena en ella.</small></span></label>
   <div class="row" id="spSetR" style="flex-wrap:nowrap;justify-content:space-between" hidden><span>Spotify<small id="spSetT" style="display:block"></small></span><button type="button" id="spSetB">Conectar</button></div>
   <label class="row" id="autoL" style="flex-wrap:nowrap"><input type="checkbox" id="cAuto"><span>Subir a Strava al terminar<small>Sin preguntar, con el nombre de la ruta o del entreno.</small></span></label>
-  <div class="row"><button class="main" value="ok">Guardar ajustes</button><button value="" formnovalidate>Cancelar</button><button type="button" class="quiet" id="bLog">Copiar registro Bluetooth</button></div>
+  <div class="row"><button class="main" value="ok">Guardar ajustes</button><button value="" formnovalidate>Cancelar</button><button type="button" class="quiet" id="bTrash2">Papelera</button><button type="button" class="quiet" id="bLog">Copiar registro Bluetooth</button></div>
 </form></dialog>
 <dialog id="dHr"><div class="stack">
   <h2>Conectar el pulsómetro</h2>
@@ -325,8 +337,9 @@
   <p id="grpErr" class="err" hidden></p>
   <button class="quiet" onclick="this.closest('dialog').close()" style="justify-self:start">Cerrar</button>
 </div></dialog>
-<dialog id="dAsk"><form method="dialog" class="stack"><p id="askT"></p><div class="row"><button class="main" value="ok" id="askY">Aceptar</button><button value="">Cancelar</button></div></form></dialog>
+<dialog id="dAsk"><form method="dialog" class="stack"><p id="askT"></p><input id="askI" hidden maxlength="60" autocomplete="off"><div class="row"><button class="main" value="ok" id="askY">Aceptar</button><button value="">Cancelar</button></div></form></dialog>
 <div id="toast" role="status" hidden></div>
+<div id="celeb" role="status" aria-live="assertive" hidden><canvas aria-hidden="true"></canvas><div><b></b><span></span></div></div>
 <div id="off" role="status" hidden>Sin conexión. Puedes seguir entrenando: lo guardado se enviará al volver internet.</div>
 <script>/* Las TV antiguas no pueden con la aplicación entera: ven el entreno en directo */ if(!window.Promise||!Promise.any)location.replace('/tv');if(!Array.prototype.at)Array.prototype.at=function(i){return this[i<0?this.length+i:i]};</script>
 <script src="leaflet.js"></script>
