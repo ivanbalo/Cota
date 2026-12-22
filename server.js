@@ -29,7 +29,7 @@ FILES['/manifest.webmanifest'] = ['manifest.webmanifest', 'application/manifest+
 const STORES = ['routes', 'rides', 'plans'];
 let CATALOGO = null; // se crea al arrancar, más abajo
 const TRAZA = process.env.COTA_TRAZADO || 'https://valhalla1.openstreetmap.de/route?json=', LUGAR = process.env.COTA_LUGARES || 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=es&q=';
-const VERSION = '35';
+const VERSION = '36';
 const states = new Map(), DAY = 864e5;
 class Fail extends Error { constructor(code, msg) { super(msg); this.code = code; } }
 /* Límite de intentos por ventana de tiempo. Detrás de un proxy, la dirección real es la última de X-Forwarded-For. */

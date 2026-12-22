@@ -1320,8 +1320,8 @@ function ftpBox(r) {
 
 /* ---------- Resumen y Strava ---------- */
 let cur = null, strava = null;
-async function summary(r) {
-  cur = r; tip(r); $('home').hidden = $('ride').hidden = true; $('sum').hidden = false; scrollTo(0, 0);
+async function summary(r, keep) {
+  cur = r; tip(r); $('home').hidden = $('ride').hidden = true; $('sum').hidden = false; if (!keep) scrollTo(0, 0);
   const s = r.samples, m = C.summarize(s); $('sTitle').textContent = r.name; const pw = r.kind === 'power'; $('actName').value = r.title || r.name;
   $('tot').innerHTML = [['Distancia', nf(m.dist / 1000, 2) + ' km'], ['Tiempo', hms(m.time)], pw ? ['FTP', nf(r.ftp) + ' W'] : ['Subida', nf(m.up) + ' m'], ['Velocidad media', nf(m.avgV * 3.6, 1) + ' km/h'], ['Potencia media', nf(m.avgP) + ' W'], ['Potencia normalizada', nf(m.np) + ' W'], ...(pw ? [['Intensidad', nf(m.np / r.ftp, 2)]] : []), ['Potencia máxima', nf(m.maxP) + ' W'], ['Cadencia media', nf(m.avgC || 0) + ' rpm'], ['Pulso medio', m.avgH ? nf(m.avgH) + ' ppm' : 'Sin datos'], ['Pulso máximo', m.maxH ? nf(m.maxH) + ' ppm' : 'Sin datos'], ['Trabajo', nf(m.work / 1000) + ' kJ'], ...(r.ftp ? [['Carga', nf(C.load(m, r.ftp))]] : [])].map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
   if (pw) blocks($('sumProf'), doneSegs(s, r.ftp, true), r.ftp, s); else { const rt = { total: 1e9, at: d => { const i = idx(d), b = s[i], a = s[i - 1]; return { ele: a && b.d > a.d && d < b.d ? a.e + (b.e - a.e) * (d - a.d) / (b.d - a.d) : b.e }; }, gradeAt: d => s[idx(d)].g }; let j = 0; function idx(d) { if (s[j].d > d) j = 0; while (j < s.length - 1 && s[j].d < d) j++; return j; } const [x, w, h] = ctx2($('sumProf')); profile(x, w, 0, h, rt, s[0].d, s.at(-1).d, 60); }
@@ -1374,7 +1374,8 @@ function pnlDlg() { const f = panelF(), opt = v => `<option value="">Nada</optio
 function pnlRead() { const f = [...$('pnlS').querySelectorAll('select')].map(s => s.value).filter((v, i, a) => v && a.indexOf(v) === i); return { f: f.length ? f : PF_DEF.slice(), size: $('pnlZ').value }; }
 $('b3d').onclick = () => { cfg.live3d = !cfg.live3d; saveCfg('live3d'); if (ride && !ride.flat) satOpen(ride.route); };
 $('bLog').onclick = async () => { try { await navigator.clipboard.writeText(btLog.join('\n') || 'Sin actividad Bluetooth.'); toast('Registro copiado.'); } catch { toast('No se ha podido copiar.'); } };
-let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (ride) draw(true); else if (!$('sum').hidden) summary(cur); else if (user) home(); }, 200); });
+/* Al cambiar el tamaño se redibuja. En el iPhone, al desplazarte, Safari esconde y enseña su barra y cambia el alto: eso no redibuja el resumen ni el inicio, que si no volverían arriba */
+let rz, rzW = innerWidth; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (ride) return draw(true); if (innerWidth === rzW) return; rzW = innerWidth; const y = scrollY; if (!$('sum').hidden) summary(cur, true).then(() => scrollTo(0, y)); else if (user) home(); }, 200); });
 document.fonts?.ready.then(() => { if (ride) draw(true); else if (user && !$('home').hidden) home(); });
 
 const back = new URLSearchParams(location.search).get('strava');

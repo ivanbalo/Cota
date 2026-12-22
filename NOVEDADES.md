@@ -1,4 +1,8 @@
-# Novedades de Cota, versión 35
+# Novedades de Cota, versión 36
+
+- **El iPhone ya no te sube arriba.** Al ver una actividad en Safari, la página volvía al principio cada vez que se escondía o aparecía la barra de direcciones. Ahora se queda donde estás, también al girar el móvil.
+
+# Novedades de la versión 35
 
 - **Imágenes del entreno.** Al terminar un entreno por potencia, dos imágenes: el entreno que tocaba hacer y lo que hiciste, con potencia media y normalizada, pulso medio y máximo, cadencia, velocidad, distancia, trabajo y tiempo en el objetivo. Desde la ficha de cada entrenamiento, «Imagen» saca el objetivo.
 - **Guardar en Fotos en el iPhone.** El botón abre el menú del iPhone con «Guardar imagen».
