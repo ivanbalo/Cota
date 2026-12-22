@@ -1,4 +1,15 @@
-# Novedades de Cota, versión 33
+# Novedades de Cota, versión 34
+
+- **Spotify suena en TV también en los entrenos por potencia.** Igual que en las rutas: si compartes el entreno en TV, la música pasa a ella.
+- **Un solo reproductor.** En Ajustes eliges la música de los entrenos por potencia: Spotify, la música de Cota o automático. Ya no salen dos reproductores a la vez.
+- **De pie o sentado.** Cada bloque puede ir de pie. Se ve en el gráfico, con un aviso grande, y en lo que viene después. También en TV.
+- **Cuenta atrás al subir.** Del 5 al 1 antes de un bloque más duro, con lo que viene. Al bajar no sale. Se puede quitar en Ajustes.
+- **Vatios o % de FTP.** Elige en Ajustes cómo ver la potencia y el objetivo.
+- **Pantalla de potencia reordenada.** Bloque en el que vas, objetivo, lo que queda, cadencia y lo que viene, en orden y sin datos repetidos. En el móvil todo cabe sin taparse.
+- **«TV» en vez de «la TV»** en toda la aplicación.
+- **Arreglos.** TV ya no se queda en el resumen del entreno anterior al empezar otro, y los nombres de los datos en TV cambian al pasar de vatios a %.
+
+# Novedades de la versión 33
 
 - **Cadencia objetivo.** Cada bloque de un entrenamiento por potencia puede llevar sus rpm. Mientras pedaleas ves la cadencia que toca, si tienes que subir o bajar y la del bloque siguiente. También en la TV.
 - **Cadencia en el editor.** Al crear o editar un entrenamiento, cada bloque tiene un campo «Rpm». Si lo dejas vacío, la cadencia es libre.

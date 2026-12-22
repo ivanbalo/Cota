@@ -29,7 +29,7 @@ FILES['/manifest.webmanifest'] = ['manifest.webmanifest', 'application/manifest+
 const STORES = ['routes', 'rides', 'plans'];
 let CATALOGO = null; // se crea al arrancar, más abajo
 const TRAZA = process.env.COTA_TRAZADO || 'https://valhalla1.openstreetmap.de/route?json=', LUGAR = process.env.COTA_LUGARES || 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=es&q=';
-const VERSION = '33';
+const VERSION = '34';
 const states = new Map(), DAY = 864e5;
 class Fail extends Error { constructor(code, msg) { super(msg); this.code = code; } }
 /* Límite de intentos por ventana de tiempo. Detrás de un proxy, la dirección real es la última de X-Forwarded-For. */
@@ -205,11 +205,11 @@ async function data(u, req, res, st, id) {
 }
 /* ---------- TV por wifi ----------
    Segundo servidor, apagado hasta que se activa en la aplicación. Se ve desde la red local, pero solo entrega la
-   pantalla de la TV y los datos del entreno en curso, y solo con el código de 4 cifras de la dirección. */
+   pantalla de TV y los datos del entreno en curso, y solo con el código de 4 cifras de la dirección. */
 const TVP = Number(process.env.TV_PORT) || 8021, tv = { srv: null, bad: new Map(), hit: false, main: '' };
 /* Cada canal es lo que ve una TV: uno para la red local y, en modo web, uno por cuenta. */
 const chans = new Map(), chan = k => { if (!chans.has(k)) chans.set(k, { clients: new Set(), last: {}, owner: null }); return chans.get(k); }, mine = u => chan(MULTI ? u.id : 'lan');
-/* Dirección de la red que sale a internet: suele ser la misma en la que está la TV. No envía nada. */
+/* Dirección de la red que sale a internet: suele ser la misma en la que está TV. No envía nada. */
 const findMain = () => new Promise(ok => { const k = require('dgram').createSocket('udp4'), end = a => { try { k.close(); } catch {} tv.main = a || ''; ok(); }; k.on('error', () => end()); try { k.connect(53, '8.8.8.8', () => end(k.address().address)); } catch { end(); } });
 const addresses = () => { const o = []; for (const [n, l] of Object.entries(os.networkInterfaces())) for (const a of l || []) if ((a.family === 'IPv4' || a.family === 4) && !a.internal && !a.address.startsWith('169.254.')) o.push({ ip: a.address, w: (/vEthernet|WSL|Virtual|VMware|Hyper|Tailscale|utun|docker|br-/i.test(n) ? 10 : 0) + (a.address.startsWith('192.168.') ? 0 : a.address.startsWith('10.') ? 1 : 2) }); for (const a of o) if (a.ip === tv.main && a.w < 10) a.w = -1; return o.sort((a, b) => a.w - b.w).map(a => a.ip); };
 const casaHost = () => `${addresses()[0] || 'localhost'}:${PORT}`, pubHost = () => WEB ? BASE.host : casaHost();
@@ -229,14 +229,14 @@ function tvHandler(req, res) {
   if (p !== '/events') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); return res.end(fs.readFileSync(path.join(__dirname, 'tv.html'))); }
   listen(req, res, chan('lan'));
 }
-function stream(req, res) { res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache, no-transform', 'x-accel-buffering': 'no', 'access-control-allow-origin': '*' }); res.write('retry: 1500\n\n'); req.socket.setNoDelay(true); emit(res, 'version', JSON.stringify(VERSION)); } // si cambia, la TV se recarga sola
+function stream(req, res) { res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache, no-transform', 'x-accel-buffering': 'no', 'access-control-allow-origin': '*' }); res.write('retry: 1500\n\n'); req.socket.setNoDelay(true); emit(res, 'version', JSON.stringify(VERSION)); } // si cambia, TV se recarga sola
 function listen(req, res, ch) { stream(req, res); ch.clients.add(res); res.on('close', () => ch.clients.delete(res)); for (const k of ['route', 'state', 'blocks']) if (ch.last[k]) emit(res, k, ch.last[k]); }
 /* ---------- TV en modo web ----------
-   La TV abre /tv y enseña un código. Se escribe en Cota, ya con la sesión iniciada, y la TV queda vinculada a esa cuenta un año. */
+   TV abre /tv y enseña un código. Se escribe en Cota, ya con la sesión iniciada, y TV queda vinculada a esa cuenta un año. */
 const pairs = new Map(), tickets = new Map(), TVUA = /SMART-TV|SmartTV|Smart-TV|Web0S|NetCast|BRAVIA|HbbTV|GoogleTV|Android TV|AFT[A-Z]/i;
 const tvUser = (req, q) => { const k = q?.get('k'), c = (/^[0-9a-f]{64}$/.test(k || '') && k) || (/(?:^|;\s*)cotatv=([0-9a-f]{64})/.exec(req.headers.cookie || '') || [])[1], t = c && D.tvs?.[sha(c)]; return t && t.exp > Date.now() ? D.users.find(u => u.id === t.user) : null; };
 function newCode(p) { pairs.delete(p.code); do p.code = String(crypto.randomInt(0, 1e6)).padStart(6, '0'); while (pairs.has(p.code)); p.end = Date.now() + 6e5; pairs.set(p.code, p); emit(p.res, 'code', JSON.stringify({ code: p.code, host: pubHost() })); }
-/* Titulares para la TV en espera. Las fuentes se cambian con COTA_NOTICIAS (direcciones RSS separadas por comas). */
+/* Titulares para TV en espera. Las fuentes se cambian con COTA_NOTICIAS (direcciones RSS separadas por comas). */
 const FEEDS = (process.env.COTA_NOTICIAS || 'https://news.google.com/rss?hl=es&gl=ES&ceid=ES:es,https://api2.rtve.es/rss/temas_noticias.xml,https://www.europapress.es/rss/rss.aspx').split(',').map(s => s.trim()).filter(Boolean), newsC = { t: 0, items: [], p: null };
 const unx = s => s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/<[^>]+>/g, '').replace(/&(#\d+|#x[\da-f]+|amp|lt|gt|quot|apos|nbsp);/gi, (m, e) => e[0] === '#' ? String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : +e.slice(1)) : { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }[e.toLowerCase()]).replace(/\s+/g, ' ').trim();
 async function headlines() {
@@ -253,11 +253,11 @@ async function headlines() {
   })();
 }
 const TVWEB = {
-  async '/tv/noticias'(req, res, q) { if (!tvUser(req, q) && !userOf(req)) return send(res, 401, { error: 'Vincula la TV.' }, { 'access-control-allow-origin': '*' }); send(res, 200, { items: await headlines() }, { 'access-control-allow-origin': '*' }); },
+  async '/tv/noticias'(req, res, q) { if (!tvUser(req, q) && !userOf(req)) return send(res, 401, { error: 'Vincula TV.' }, { 'access-control-allow-origin': '*' }); send(res, 200, { items: await headlines() }, { 'access-control-allow-origin': '*' }); },
   '/tv': (req, res) => file(req, res, 'tv.html', 'text/html; charset=utf-8'),
-  async '/tv/spotify'(req, res, q) { // token corto para el altavoz de Spotify de la TV vinculada
-    const cors = { 'access-control-allow-origin': '*' }, u = tvUser(req, q) || userOf(req); if (!u) return send(res, 401, { error: 'Vincula la TV.' }, cors);
-    if (u.settings?.spTv === false) return send(res, 403, { error: 'Spotify en la TV está desactivado.' }, cors);
+  async '/tv/spotify'(req, res, q) { // token corto para el altavoz de Spotify de TV vinculada
+    const cors = { 'access-control-allow-origin': '*' }, u = tvUser(req, q) || userOf(req); if (!u) return send(res, 401, { error: 'Vincula TV.' }, cors);
+    if (u.settings?.spTv === false) return send(res, 403, { error: 'Spotify en TV está desactivado.' }, cors);
     try { hit('spottv ' + u.id, 60, 6e4); const s = await spotFresh(u); send(res, 200, { access: s.access, expires: s.expires }, cors); } catch (e) { send(res, e instanceof Fail ? e.code : 502, { error: e.message }, cors); }
   },
   '/tv/events'(req, res, q) {
@@ -268,14 +268,14 @@ const TVWEB = {
   '/tv/listo'(req, res, q) {
     const k = q.get('t'), t = tickets.get(k); tickets.delete(k); if (!t || t.end < Date.now()) return q.get('k') ? send(res, 410, { error: 'Código caducado.' }, { 'access-control-allow-origin': '*' }) : redirect(res, '/tv');
     const c = crypto.randomBytes(32).toString('hex'); D.tvs ||= {}; for (const x in D.tvs) if (D.tvs[x].exp < Date.now()) delete D.tvs[x]; D.tvs[sha(c)] = { user: t.user, exp: Date.now() + 365 * DAY }; save();
-    if (q.get('k')) return send(res, 200, { k: c }, { 'access-control-allow-origin': '*' }); // app de la TV: guarda la clave ella misma
+    if (q.get('k')) return send(res, 200, { k: c }, { 'access-control-allow-origin': '*' }); // app de TV: guarda la clave ella misma
     res.writeHead(302, { location: '/tv', 'cache-control': 'no-store', 'set-cookie': `cotatv=${c}; Path=/tv; HttpOnly; SameSite=Lax; Max-Age=${365 * 86400}${SEC}` }); res.end();
   }
 };
 setInterval(() => { for (const ch of chans.values()) for (const c of ch.clients) emit(c, 'ping', '1'); for (const p of [...pairs.values()]) { emit(p.res, 'ping', '1'); if (p.end < Date.now()) newCode(p); } for (const [k, t] of tickets) if (t.end < Date.now()) tickets.delete(k); }, 3000).unref();
 async function tvStart() {
   await findMain(); if (tv.srv) return; D.tv ||= {}; D.tv.code ||= String(crypto.randomInt(1000, 10000));
-  return new Promise((ok, ko) => { const s = http.createServer(tvHandler); s.on('error', e => ko(new Fail(500, e.code === 'EADDRINUSE' ? `El puerto ${TVP} está ocupado por otro programa.` : 'No se ha podido activar la TV.'))); s.listen(TVP, '0.0.0.0', () => { tv.srv = s; D.tv.on = true; save(); ok(); }); });
+  return new Promise((ok, ko) => { const s = http.createServer(tvHandler); s.on('error', e => ko(new Fail(500, e.code === 'EADDRINUSE' ? `El puerto ${TVP} está ocupado por otro programa.` : 'No se ha podido activar TV.'))); s.listen(TVP, '0.0.0.0', () => { tv.srv = s; D.tv.on = true; save(); ok(); }); });
 }
 function tvStop() { if (tv.srv) { const ch = chan('lan'); for (const c of ch.clients) c.end(); ch.clients.clear(); tv.srv.close(); tv.srv = null; } if (D.tv) { D.tv.on = false; save(); } }
 
@@ -360,6 +360,9 @@ const PRIVATE = {
       s.panel = { f: (Array.isArray(j.panel.f) ? j.panel.f : []).filter(k => F.includes(k)).filter((k, i, a) => a.indexOf(k) === i).slice(0, 6), size: ['s', 'm', 'l'].includes(j.panel.size) ? j.panel.size : 'm' };
     }
     if (['clasico', 'cabina', 'paisaje', 'mini'].includes(j.tvLay)) s.tvLay = j.tvLay;
+    if (['w', 'pct'].includes(j.pwUnit)) s.pwUnit = j.pwUnit;
+    if (['', 'spotify', 'ia'].includes(j.pwMusic)) s.pwMusic = j.pwMusic;
+    if (typeof j.cdown === 'boolean') s.cdown = j.cdown;
     for (const k of ['celeb', 'live3d']) if (typeof j[k] === 'boolean') s[k] = j[k];
     if (['suave', 'media', 'fuerte'].includes(j.smooth)) s.smooth = j.smooth;
     if (typeof j.gkey === 'string' && /^[\w-]{0,100}$/.test(j.gkey)) s.gkey = j.gkey;

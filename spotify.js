@@ -68,7 +68,7 @@
     for (const p of S.pls || []) { const n = (p.items || p.tracks || {}).total; s.append(new Option(p.name + (n != null ? ` (${n})` : ''), p.id)); }
     s.value = S.pls?.some(p => p.id === S.pl) ? S.pl : '';
   }
-  const devName = d => !d ? 'otro aparato' : d.id === S.own ? 'Este aparato' : d.name === TVNAME ? 'La TV (Cota)' : d.name + (d.type && d.type !== 'Computer' ? ' (' + ({ Smartphone: 'móvil', Speaker: 'altavoz', TV: 'TV', Tablet: 'tableta' }[d.type] || d.type.toLowerCase()) + ')' : '');
+  const devName = d => !d ? 'otro aparato' : d.id === S.own ? 'Este aparato' : d.name === TVNAME ? 'TV (Cota)' : d.name + (d.type && d.type !== 'Computer' ? ' (' + ({ Smartphone: 'móvil', Speaker: 'altavoz', TV: 'TV', Tablet: 'tableta' }[d.type] || d.type.toLowerCase()) + ')' : '');
   function fillDevs() {
     const s = $('spDev'); s.innerHTML = '';
     const o0 = new Option(S.devs.length ? 'Elige dónde suena' : 'Ningún Spotify abierto', ''); o0.disabled = true; s.append(o0);
@@ -115,9 +115,9 @@
     if (!S.open || !S.mode || document.hidden) return;
     try { await tvTick(); if (!local()) await readState(); else if (++ticks % 5 === 0) await devices(); } catch {}
   }
-  /* La TV: mientras compartes la ruta, la música va al altavoz «Cota TV» que abre la propia pantalla de la TV
-     o, si su navegador no puede, a la app de Spotify de la TV. Al dejar de compartir vuelve aquí. */
-  const tvWanted = () => { const a = app(), n = a.net?.(); return !!(a.cfg && a.cfg.spTv !== false && n?.on && n.clients > 0 && a.ride?.() && !a.ride().flat); };
+  /* TV: mientras compartes la ruta, la música va al altavoz «Cota TV» que abre la propia pantalla de TV
+     o, si su navegador no puede, a la app de Spotify de TV. Al dejar de compartir vuelve aquí. */
+  const tvWanted = () => { const a = app(), n = a.net?.(); return !!(a.cfg && a.cfg.spTv !== false && n?.on && n.clients > 0 && a.ride?.() && S.open); }; // rutas y actividades de potencia: el reproductor está abierto en ese entreno
   async function tvTick() {
     const want = tvWanted();
     if (want !== S.tvWant) {
@@ -127,8 +127,8 @@
     if (!want || S.tvDone) return;
     await devices();
     const d = S.devs.find(x => x.name === TVNAME) || (Date.now() - S.tvSince > 12000 ? S.devs.find(x => x.type === 'TV') : null);
-    if (d) { S.tvDev = d.id; S.tvDone = true; S.note = ''; if (S.dev !== d.id) { S.preTv = S.dev; await moveTo(d.id); if (S.track) toast('Spotify suena ahora en la TV.'); } }
-    else if (Date.now() - S.tvSince > 25000) { S.tvDone = true; S.note = 'No encuentro Spotify en la TV, así que suena aquí. Abre la app de Spotify en la TV o actualiza la app de Cota de la TV.'; }
+    if (d) { S.tvDev = d.id; S.tvDone = true; S.note = ''; if (S.dev !== d.id) { S.preTv = S.dev; await moveTo(d.id); if (S.track) toast('Spotify suena ahora en TV.'); } }
+    else if (Date.now() - S.tvSince > 25000) { S.tvDone = true; S.note = 'No encuentro Spotify en TV, así que suena aquí. Abre la app de Spotify en TV o actualiza la app de Cota de TV.'; }
     setUi();
   }
   async function moveTo(id) {

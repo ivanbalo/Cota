@@ -50,7 +50,7 @@
     <button class="pill" id="bBike"><svg class="i" aria-hidden="true"><use href="#i-bike"/></svg><span id="sBike"></span></button>
     <button class="pill" id="bHr"><svg class="i" aria-hidden="true"><use href="#i-heart"/></svg><span id="sHr"></span></button>
     <button class="pill" id="bStrava"><svg class="i" aria-hidden="true"><use href="#i-up"/></svg><span id="sStrava"></span></button>
-    <button class="tvb" id="bTv" aria-label="Ver en la TV" title="Ver en la TV"><svg class="i" aria-hidden="true"><use href="#i-tv"/></svg></button>
+    <button class="tvb" id="bTv" aria-label="Ver en TV" title="Ver en TV"><svg class="i" aria-hidden="true"><use href="#i-tv"/></svg></button>
     <details id="acc"><summary id="ini" aria-label="Cuenta">C</summary><div><span id="who"></span><button class="quiet" id="bPerfil">Perfil</button><button class="quiet" id="bSettings">Ajustes</button><a class="btn quiet" id="bManual" href="/manual" target="_blank" rel="noopener">Manual</a><button class="quiet" id="bOut">Cerrar sesión</button></div></details>
   </div>
   <div id="hero"><canvas id="heroCv" aria-hidden="true"></canvas><div id="heroTx"></div></div>
@@ -85,7 +85,7 @@
 </section>
 
 <section id="ride" hidden>
-  <div id="top"><h2 id="rName"></h2><span class="num" id="vT">0:00</span><button class="tvb" id="bTv2" aria-label="Ver en la TV" title="Ver en la TV"><svg class="i" aria-hidden="true"><use href="#i-tv"/></svg></button><button id="bGo" class="main">Empezar</button><button id="bEnd">Terminar</button></div>
+  <div id="top"><h2 id="rName"></h2><span class="num" id="vT">0:00</span><button class="tvb" id="bTv2" aria-label="Ver en TV" title="Ver en TV"><svg class="i" aria-hidden="true"><use href="#i-tv"/></svg></button><button id="bGo" class="main">Empezar</button><button id="bEnd">Terminar</button></div>
   <div id="lft">
     <div class="pw0"><span>Potencia, W</span><b id="vP">0</b><small id="vPa"></small></div>
     <div><span>Cadencia, rpm</span><b id="vC">0</b><small></small></div>
@@ -93,19 +93,20 @@
     <div><span>Velocidad, km/h</span><b id="vV">0</b><small id="vVa"></small></div>
     <div id="gear" class="gears" role="img" aria-label="Marcha puesta" hidden></div>
   </div>
-  <div id="mid"><div class="r" id="leaf"></div><div class="r" id="goog"></div><canvas class="r" id="rib" aria-hidden="true"></canvas><i class="r" id="dot" aria-hidden="true"></i><p class="r" id="satMsg" hidden></p><p class="r" id="lugar" hidden><svg class="i" aria-hidden="true"><use href="#i-pin"/></svg><span id="lugarN"></span></p><span class="r" id="mapCred" hidden title="Imágenes y nombres: PNOA y CartoCiudad, © Instituto Geográfico Nacional de España">© IGN</span><canvas class="r" id="map" role="img" aria-label="Trazado completo de la ruta"></canvas><button type="button" class="r" id="b3d" hidden title="Cambiar entre el mapa y el relieve 3D">3D</button><canvas class="p" id="pv" role="img" aria-label="Bloques del entreno y potencia real"></canvas><div id="msg" role="status" hidden></div><div id="grp" class="r" hidden aria-live="polite"></div></div>
+  <div id="mid"><div class="r" id="leaf"></div><div class="r" id="goog"></div><canvas class="r" id="rib" aria-hidden="true"></canvas><i class="r" id="dot" aria-hidden="true"></i><p class="r" id="satMsg" hidden></p><p class="r" id="lugar" hidden><svg class="i" aria-hidden="true"><use href="#i-pin"/></svg><span id="lugarN"></span></p><span class="r" id="mapCred" hidden title="Imágenes y nombres: PNOA y CartoCiudad, © Instituto Geográfico Nacional de España">© IGN</span><div id="cdn" class="p" aria-live="assertive" hidden><b id="cdnN"></b><span id="cdnT"></span></div><div id="posB" class="p" hidden></div><canvas class="r" id="map" role="img" aria-label="Trazado completo de la ruta"></canvas><button type="button" class="r" id="b3d" hidden title="Cambiar entre el mapa y el relieve 3D">3D</button><canvas class="p" id="pv" role="img" aria-label="Bloques del entreno y potencia real"></canvas><div id="msg" role="status" hidden></div><div id="grp" class="r" hidden aria-live="polite"></div></div>
   <div id="rgt">
     <div class="g0 r"><span>Pendiente</span><b id="hG">0 %</b><span id="hE"></span></div>
     <div class="two r"><div><span>Recorrido</span><b id="kDone"></b></div><div><span>Te queda</span><b id="kLeft"></b></div></div>
     <div class="two r"><div><span>Subido</span><b id="uDone"></b></div><div><span>Por subir</span><b id="uLeft"></b></div></div>
     <div id="climb" class="r"></div>
     <div id="ghost" class="r"><span id="gL">Tu mejor marca</span><b id="gD"></b></div>
-    <div class="g0 p"><span>Objetivo</span><b id="pW"></b><span id="pPct"></span><span id="pHr" hidden></span></div>
-    <div class="p"><span id="pL1">Queda del bloque</span><b id="pLeft"></b></div>
-    <div class="p"><span>Después</span><b id="pNext"></b><span id="pNextC"></span></div>
-    <div class="p"><span>Queda en total</span><b id="pTot"></b></div>
-    <div class="p" id="pDB"><span>Distancia</span><b id="pD"></b></div>
+    <div class="p" id="pBk"><span id="pBkN"></span><em id="pPos" hidden></em></div>
+    <div class="g0 p" id="pWB"><span>Objetivo</span><b id="pW"></b><span id="pPct"></span><span id="pHr" hidden></span></div>
+    <div class="g0 p" id="pLB"><span id="pL1">Queda del bloque</span><b id="pLeft"></b></div>
     <div class="p" id="pCadB" hidden><span>Cadencia objetivo</span><b id="pCad"></b><span id="pCadH"></span></div>
+    <div class="p" id="pTB"><span>Queda en total</span><b id="pTot"></b></div>
+    <div class="p" id="pDB"><span>Distancia</span><b id="pD"></b></div>
+    <div class="p" id="pNB"><span>Después</span><b id="pNext"></b><span id="pNextC"></span></div>
   </div>
   <canvas class="r" id="ahead" role="img" aria-label="Perfil de los próximos 2 kilómetros"></canvas>
   <canvas class="r" id="hrc" role="img" aria-label="Pulso de los últimos 10 minutos"></canvas>
@@ -153,9 +154,9 @@
   <div class="row" style="flex-wrap:nowrap;align-items:start"><label style="flex:1">Platos<select id="gRing"></select><input id="gRingX" aria-label="Platos, dientes separados por comas" placeholder="52, 36" hidden></label><label style="flex:1">Casete<select id="gCas"></select><input id="gCasX" aria-label="Piñones, dientes separados por comas" placeholder="10, 11, 12" hidden></label></div>
   <div id="gNow" class="gears" aria-hidden="true" hidden></div>
   <small><span id="gSt" role="status"></span> Pon el mismo desarrollo que tengas en la app de Stages: Cota no lo cambia en la bici.</small>
-  <label class="row" style="flex-wrap:nowrap"><input type="checkbox" id="cTvWait"><span>Música de espera en la TV<small>Suena en la TV vinculada mientras no compartes ningún entreno.</small></span></label>
-  <label class="row" style="flex-wrap:nowrap"><input type="checkbox" id="cTvNews"><span>Noticias en la TV en espera<small>Titulares de actualidad en la pantalla de espera.</small></span></label>
-  <label class="row" style="flex-wrap:nowrap"><input type="checkbox" id="cTvSnd"><span>Música en la TV<small>Con la TV conectada, la música de los entrenos por potencia suena en ella y no en este aparato.</small></span></label>
+  <label class="row" style="flex-wrap:nowrap"><input type="checkbox" id="cTvWait"><span>Música de espera en TV<small>Suena en TV vinculada mientras no compartes ningún entreno.</small></span></label>
+  <label class="row" style="flex-wrap:nowrap"><input type="checkbox" id="cTvNews"><span>Noticias en TV en espera<small>Titulares de actualidad en la pantalla de espera.</small></span></label>
+  <label class="row" style="flex-wrap:nowrap"><input type="checkbox" id="cTvSnd"><span>Música en TV<small>Con TV conectada, la música de los entrenos por potencia suena en ella y no en este aparato.</small></span></label>
   <label class="row" style="flex-wrap:nowrap"><input type="checkbox" id="cCoast"><span>Seguir rodando al dejar de pedalear<small>Con la inercia de la carretera. Sin marcar, la velocidad baja a cero en unos segundos.</small></span></label>
   <label>Suavizado del desnivel<small>Cuanto más fuerte, menos saltos y rampas más redondeadas.</small><select id="cSmooth"><option value="suave">Suave (25 m)</option><option value="media">Medio (50 m)</option><option value="fuerte">Fuerte (100 m)</option></select></label>
   <label>Pendiente máxima<small>El exceso se reparte a los lados y el desnivel se mantiene.</small><select id="cMax"><option value="10">10 %</option><option value="15">15 %</option><option value="20">20 %, límite de la bici</option></select></label>
@@ -165,15 +166,19 @@
     <label class="row" style="flex-wrap:nowrap"><input type="checkbox" id="cRiv"><span>Ver a tu rival y al grupo en el perfil</span></label>
     <small>También puedes tocar el perfil pequeño durante la ruta para cambiar el tramo.</small></fieldset>
   <fieldset id="pnlF"><legend>Datos en pantalla durante el entreno</legend>
-    <small>Elige hasta seis datos y su orden. El primero se ve en grande, también en la TV.</small>
+    <small>Elige hasta seis datos y su orden. El primero se ve en grande, también en TV.</small>
     <div class="pnlG" id="pnlS"></div>
     <label>Tamaño de los números<select id="pnlZ"><option value="s">Pequeño, caben más</option><option value="m">Normal</option><option value="l">Grande</option></select></label></fieldset>
+  <fieldset><legend>Entrenar por potencia</legend>
+    <label>Potencia y objetivo<select id="cPwU"><option value="w">En vatios</option><option value="pct">En % de tu FTP</option></select></label>
+    <label>Música en las actividades de potencia<select id="cPwM"><option value="">Automático: Spotify si está conectado</option><option value="spotify">Spotify</option><option value="ia">Música de Cota (IA)</option></select></label>
+    <label class="row" style="flex-wrap:nowrap"><input type="checkbox" id="cCdn"><span>Cuenta atrás al subir de bloque<small>Números del 5 al 1 antes de cambiar a un bloque más duro. Al bajar no sale.</small></span></label></fieldset>
   <fieldset><legend>TV y ruta</legend>
-    <label>Diseño de la TV en las rutas<select id="cLay"><option value="clasico">Clásico: datos, mapa y perfil</option><option value="cabina">Cabina: datos muy grandes</option><option value="paisaje">Paisaje: el mapa a pantalla completa</option><option value="mini">Minimalista: solo lo esencial y el perfil</option></select></label>
+    <label>Diseño de TV en las rutas<select id="cLay"><option value="clasico">Clásico: datos, mapa y perfil</option><option value="cabina">Cabina: datos muy grandes</option><option value="paisaje">Paisaje: el mapa a pantalla completa</option><option value="mini">Minimalista: solo lo esencial y el perfil</option></select></label>
     <label class="row" style="flex-wrap:nowrap"><input type="checkbox" id="c3d"><span>Relieve 3D en directo<small>El mapa de la ruta en 3D, como en el sobrevuelo, mientras pedaleas. Necesita un aparato con buena gráfica.</small></span></label>
     <label class="row" style="flex-wrap:nowrap"><input type="checkbox" id="cCel"><span>Celebraciones<small>Confeti al batir un récord, coronar un puerto o completar una semana del plan.</small></span></label></fieldset>
   <label id="gBox">Clave de Google Maps<small>Para ver el satélite de Google. Sin clave se usa la foto aérea del IGN, que solo cubre España. <a href="https://console.cloud.google.com/google/maps-apis/credentials" target="_blank" rel="noopener">Crear una clave</a>: activa «Maps JavaScript API» y la facturación, y limita la clave a <b class="origin">http://localhost:8020/*</b>.</small><input id="cGkey" autocomplete="off" spellcheck="false"></label>
-  <label class="row" style="flex-wrap:nowrap"><input type="checkbox" id="cSpTv"><span>Spotify en la TV<small>Mientras compartes una ruta en la TV, tu música de Spotify suena en ella.</small></span></label>
+  <label class="row" style="flex-wrap:nowrap"><input type="checkbox" id="cSpTv"><span>Spotify en TV<small>Mientras compartes una ruta o una actividad de potencia en TV, tu música de Spotify suena en ella.</small></span></label>
   <div class="row" id="spSetR" style="flex-wrap:nowrap;justify-content:space-between" hidden><span>Spotify<small id="spSetT" style="display:block"></small></span><button type="button" id="spSetB">Conectar</button></div>
   <label class="row" id="autoL" style="flex-wrap:nowrap"><input type="checkbox" id="cAuto"><span>Subir a Strava al terminar<small>Sin preguntar, con el nombre de la ruta o del entreno.</small></span></label>
   <div class="row"><button class="main" value="ok">Guardar ajustes</button><button value="" formnovalidate>Cancelar</button><button type="button" class="quiet" id="bTrash2">Papelera</button><button type="button" class="quiet" id="bLog">Copiar registro Bluetooth</button></div>
@@ -201,30 +206,30 @@
   <div class="row"><button class="main" id="plSave">Guardar entrenamiento</button><button onclick="this.closest('dialog').close()">Cancelar</button></div>
 </div></dialog>
 <dialog id="dTv"><div class="stack">
-  <h2>Ver en la TV</h2>
+  <h2>Ver en TV</h2>
   <div id="tvWeb" class="stack" hidden>
-    <p id="tvAir" hidden><b>Con AirPlay:</b> abre el Centro de control del iPhone, pulsa «Duplicar pantalla» y elige la TV. La TV mostrará el entreno a pantalla completa y el móvil seguirá siendo el mando. Si tu TV no tiene AirPlay, vincúlala así:</p>
-    <ol style="margin:0;padding-left:22px;display:grid;gap:9px"><li>En la TV Samsung, abre la aplicación <b>Internet</b> y escribe esta dirección:<div id="tvHost" class="num"></div></li><li>Escribe aquí el código que salga en la TV.</li></ol>
-    <form id="fTw" class="row" style="display:flex"><input id="twCode" class="code" inputmode="numeric" autocomplete="off" maxlength="9" aria-label="Código de la TV" required style="width:9em"><button class="main">Vincular la TV</button></form>
+    <p id="tvAir" hidden><b>Con AirPlay:</b> abre el Centro de control del iPhone, pulsa «Duplicar pantalla» y elige tu TV. Se verá el entreno a pantalla completa y el móvil seguirá siendo el mando. Si tu TV no tiene AirPlay, vincúlala así:</p>
+    <ol style="margin:0;padding-left:22px;display:grid;gap:9px"><li>En TV Samsung, abre la aplicación <b>Internet</b> y escribe esta dirección:<div id="tvHost" class="num"></div></li><li>Escribe aquí el código que salga en TV.</li></ol>
+    <form id="fTw" class="row" style="display:flex"><input id="twCode" class="code" inputmode="numeric" autocomplete="off" maxlength="9" aria-label="Código de TV" required style="width:9em"><button class="main">Vincular TV</button></form>
     <p id="twErr" class="err" role="alert" hidden></p><p id="twSt" role="status" style="color:var(--ok)"></p>
     <p class="soft">Solo se hace una vez por TV. También sirve para cualquier otra pantalla con navegador.</p>
     <button class="quiet" id="twOff" style="justify-self:start" hidden>Desvincular mis TV</button>
   </div>
   <div id="tvNet" class="stack">
-    <p>La TV abre Cota en su propio navegador y recibe los datos en directo. Así no depende del mirror, y funciona igual con Windows y con Mac.</p>
-    <button class="main" id="tvOn" style="justify-self:start">Activar la TV</button>
+    <p>Tu TV abre Cota en su propio navegador y recibe los datos en directo. Así no depende del mirror, y funciona igual con Windows y con Mac.</p>
+    <button class="main" id="tvOn" style="justify-self:start">Activar TV</button>
     <div id="tvAddr" class="stack" hidden>
-      <ol style="margin:0;padding-left:22px;display:grid;gap:9px"><li>En la TV Samsung, abre la aplicación <b>Internet</b>. La TV y el ordenador deben estar en la misma red.</li><li>Escribe esta dirección completa:</li></ol>
+      <ol style="margin:0;padding-left:22px;display:grid;gap:9px"><li>En TV Samsung, abre la aplicación <b>Internet</b>. El ordenador y tu TV deben estar en la misma red.</li><li>Escribe esta dirección completa:</li></ol>
       <div id="tvUrl" class="num"></div><p id="tvAlt" class="soft"></p>
       <p id="tvSt" role="status"></p>
-      <p class="soft">Guárdala en los favoritos de la TV: no suele cambiar.</p>
-      <div id="tvHelp" style="background:var(--s2);border-radius:8px;padding:16px 18px" hidden><p style="font-weight:600;margin-bottom:8px">¿La TV dice que no encuentra el servidor?</p><ol style="margin:0;padding-left:22px;display:grid;gap:8px"><li>Comprueba que has escrito <b>http://</b> al principio, y no https.</li><li>En Windows, abre <b>permitir-tv.bat</b>, en la carpeta de Cota, y acepta el permiso. En Mac, permite las conexiones de «node» en Ajustes del Sistema, Red, Firewall.</li><li>Prueba la dirección en el móvil, con la misma wifi. Si ahí funciona, el problema está en la TV.</li><li>Quita la VPN, si usas una, y no uses la wifi de invitados.</li></ol></div>
-      <button class="quiet" id="tvOff" style="justify-self:start">Desactivar la TV</button>
+      <p class="soft">Guárdala en los favoritos de TV: no suele cambiar.</p>
+      <div id="tvHelp" style="background:var(--s2);border-radius:8px;padding:16px 18px" hidden><p style="font-weight:600;margin-bottom:8px">¿Tu TV dice que no encuentra el servidor?</p><ol style="margin:0;padding-left:22px;display:grid;gap:8px"><li>Comprueba que has escrito <b>http://</b> al principio, y no https.</li><li>En Windows, abre <b>permitir-tv.bat</b>, en la carpeta de Cota, y acepta el permiso. En Mac, permite las conexiones de «node» en Ajustes del Sistema, Red, Firewall.</li><li>Prueba la dirección en el móvil, con la misma wifi. Si ahí funciona, el problema está en TV.</li><li>Quita la VPN, si usas una, y no uses la wifi de invitados.</li></ol></div>
+      <button class="quiet" id="tvOff" style="justify-self:start">Desactivar TV</button>
     </div>
     <p id="tvErr" class="err" hidden></p>
   </div>
   <details><summary>Duplicar la pantalla del ordenador</summary><div class="stack" style="padding-top:16px">
-    <p class="soft">Depende de Windows y de la TV, y en algunas Samsung la imagen se congela. Úsalo solo si la TV no tiene navegador.</p>
+    <p class="soft">Depende de Windows y de TV, y en algunas Samsung la imagen se congela. Úsalo solo si TV no tiene navegador.</p>
     <div class="row" id="tvOs" role="group" aria-label="Tu equipo"><button data-os="win">Windows</button><button data-os="mac">Mac</button><button data-os="ios">iPhone o iPad</button><button data-os="and">Android</button></div>
     <ol id="tvSteps" style="margin:0;padding-left:22px;display:grid;gap:9px"></ol>
     <a class="btn" id="tvWin" href="ms-settings-connectabledevices:devicediscovery" style="justify-self:start">Abrir el panel de Windows</a>
@@ -331,7 +336,7 @@
 </div></dialog>
 <dialog id="dGrp"><div class="stack">
   <h2>Rodar en grupo</h2>
-  <p>Cada uno en su bici y en su casa, en la misma ruta. Veréis a los demás en el perfil, en el mapa y en la TV.</p>
+  <p>Cada uno en su bici y en su casa, en la misma ruta. Veréis a los demás en el perfil, en el mapa y en TV.</p>
   <div id="grpNew" class="stack"><button class="main" id="grpMk" style="justify-self:start">Crear un grupo en esta ruta</button>
   <form id="grpJ" class="row"><input id="grpC" class="code" maxlength="4" autocomplete="off" aria-label="Código del grupo" placeholder="ABCD" style="width:7em;text-transform:uppercase"><button>Unirme</button></form></div>
   <div id="grpIn" class="stack" hidden><p>Código del grupo:</p><div id="grpCode" class="num"></div><p class="soft">Pásaselo a los demás. Se unen desde «Rodar en grupo», en cualquier ruta.</p><div id="grpWho"></div><button class="quiet" id="grpOut" style="justify-self:start">Salir del grupo</button></div>

@@ -13,7 +13,7 @@ const askText = (t, v = '') => new Promise(ok => { const d = $('dAsk'), i = $('a
 const ask = t => new Promise(ok => { const d = $('dAsk'); $('askI').hidden = true; $('askT').textContent = t; d.returnValue = ''; d.onclose = () => ok(d.returnValue === 'ok'); d.showModal(); });
 
 /* ---------- Ajustes y almacenamiento ---------- */
-const cfg = { segs: [], tvLay: 'clasico', celeb: true, live3d: false, rider: 75, bike: 8, smooth: 'media', maxGrade: 20, difficulty: 100, ftp: 0, gkey: '', auto: false, music: false, vol: 70, genre: 'sorpresa', tvSound: false, spTv: true, tvWait: true, tvNews: true, coast: false, drive: null, alias: '', color: '', rankOn: true, mailWeek: true, fcMax: 0, fcRep: 0, prof: { win: 2000, col: 'pend', km: true, rivals: true, ex: 1 }, program: null, ftpLog: [] };
+const cfg = { pwUnit: 'w', cdown: true, pwMusic: '', segs: [], tvLay: 'clasico', celeb: true, live3d: false, rider: 75, bike: 8, smooth: 'media', maxGrade: 20, difficulty: 100, ftp: 0, gkey: '', auto: false, music: false, vol: 70, genre: 'sorpresa', tvSound: false, spTv: true, tvWait: true, tvNews: true, coast: false, drive: null, alias: '', color: '', rankOn: true, mailWeek: true, fcMax: 0, fcRep: 0, prof: { win: 2000, col: 'pend', km: true, rivals: true, ex: 1 }, program: null, ftpLog: [] };
 let user = null;
 let saveT, saveK = new Set(); const saveCfg = only => { // los ajustes van con la cuenta. Con «only» se envía solo ese, para no pisar lo cambiado en otro aparato
   for (const k of only ? [only] : Object.keys(cfg)) saveK.add(k);
@@ -448,7 +448,7 @@ function segLive() {
 function segRecords(r) { if (r.demo || !r.rkey) return []; const out = []; let ch = false;
   for (const g of segsOf(r.rkey)) { const q = C.segTime(r.samples, g.a, g.b); if (!q) continue; const was = g.r?.t, pb = was == null || (q.t < was - .4 && g.r.id !== r.id), same = g.r?.id === r.id; if (pb && !same) { g.r = { t: q.t, w: q.w, at: Planes?.ymd?.(r.start || Date.now()) || '', id: r.id }; ch = true; } out.push({ g, q, pb: pb || same, was: same ? null : was }); }
   if (ch) saveCfg('segs'); return out; }
-/* Celebraciones: confeti y un rótulo grande, en el móvil y en la TV */
+/* Celebraciones: confeti y un rótulo grande, en el móvil y en TV */
 function celebrate(t, s) {
   if (cfg.celeb === false) return; celebrate.last = { id: uid(), t, s, at: Date.now() }; const o = $('celeb'); if (!o) return; o.querySelector('b').textContent = t; o.querySelector('span').textContent = s || ''; o.hidden = false;
   clearTimeout(celebrate.T); celebrate.T = setTimeout(() => o.hidden = true, 4200); confetti(o.querySelector('canvas'), 4000);
@@ -560,22 +560,24 @@ function openPower(plan, sim = false, prev = null, pct = 60) {
   if (plan?.blocks.some(b => b.hz) && !cfg.fcMax) toast('Uso 185 ppm como pulso máximo. Pon el tuyo en tu perfil para que las zonas sean exactas.'); if (plan?.blocks.some(b => b.hz) && !sim && !hrm.ok) toast('Conecta el pulsómetro: en los bloques por pulso, la bici ajusta los vatios según tu pulso.');
   if (prev) { rec = prev; ride.samples = prev.samples; ride.pauses = prev.pauses || []; ride.d = last(prev.samples).d; ride.el = prev.el ?? prev.samples.length; ride.adj = prev.adj ?? ride.adj; const p = last(ride.pauses); if (!p || p[1] != null) ride.pauses.push([last(prev.samples).t + 1000, null]); }
   else rec = { id: uid(), kind: 'power', name: plan ? plan.name : 'Entreno libre por potencia', plan: plan ? { name: plan.name, blocks: plan.blocks, ...(plan.sp ? { sp: plan.sp } : {}) } : null, ftp, demo, state: 'live', start: 0, samples: ride.samples, pauses: ride.pauses, ...(plan?.ps ? { ps: plan.ps } : {}), ...(plan?.pp ? { pp: plan.pp } : {}), ...(plan?.sid ? { sid: plan.sid } : {}) };
-  $('home').hidden = true; $('ride').hidden = false; if (demo) live.gear = null; gearPlace(); gearPaint(); $('ride').className = 'pw'; $('warpL').hidden = !demo; $('bSkip').hidden = !plan; $('adjL').textContent = plan ? 'Intensidad' : 'Objetivo'; $('pL1').textContent = plan ? 'Queda del bloque' : 'Trabajo'; lastBlock = ride.block()?.i; $('rName').textContent = rec.name; if (!prev && plan?.test) rec.test = true;
-  const sp = plan?.sp && !demo ? plan.sp : ''; $('ride').classList.toggle('consp', !!sp); if (sp) { self.CotaSpot?.open(sp); for (const t of [100, 1200, 4000]) setTimeout(() => ride?.flat && panelFit(), t); } // el reproductor quita alto: se reajustan los números
+  $('home').hidden = $('sum').hidden = true; $('ride').hidden = false; if (demo) live.gear = null; gearPlace(); gearPaint(); $('ride').className = 'pw'; $('warpL').hidden = !demo; $('bSkip').hidden = !plan; $('adjL').textContent = plan ? 'Intensidad' : 'Objetivo'; $('pL1').textContent = plan ? 'Queda del bloque' : 'Trabajo'; lastBlock = ride.block()?.i; $('rName').textContent = rec.name; if (!prev && plan?.test) rec.test = true;
+  const sp = pwMus() === 'spotify'; $('ride').classList.toggle('consp', sp); drawPower.cd = -1; $('cdn').hidden = true; // un solo reproductor: Spotify (con la lista del entreno, si tiene) o la música de Cota
+  if (sp) { self.CotaSpot?.open(plan?.sp || ''); for (const t of [100, 1200, 4000]) setTimeout(() => ride?.flat && panelFit(), t); } // el reproductor quita alto: se reajustan los números
   $('bGo').textContent = prev ? 'Continuar' : 'Empezar'; lastSent = null; musUi(); unzip();
 }
 let lastBlock = 0, audio = null;
 /* Música: se genera según el bloque actual y el siguiente. Solo en los entrenos por potencia. */
 let dj = null;
-/* Cada entreno suena distinto: el estilo (si es sorpresa) y la semilla se eligen al empezar. Con «Sonido en la TV», la música la toca la TV con esa misma semilla. */
+/* Cada entreno suena distinto: el estilo (si es sorpresa) y la semilla se eligen al empezar. Con «Sonido en TV», la música la toca TV con esa misma semilla. */
 let mix = null;
 const mixNow = () => { if (!mix || mix.ride !== ride) { const k = MUSIC_GENRES.map(g => g[0]).filter(g => g !== 'sorpresa'); mix = { ride, g: k.includes(cfg.genre) ? cfg.genre : k[Math.floor(Math.random() * k.length)], seed: Math.floor(Math.random() * 1e9) }; } return mix; };
 const onTv = () => cfg.tvSound && net.on && net.clients > 0;
-function musState() { // lo que necesita la TV para tocar
+function musState() { // lo que necesita TV para tocar
   if (!cfg.music || spOn() || !onTv() || !ride?.flat || ride.state === 'ready') return null; const m = mixNow(), b = ride.block(), w = ride.cfg.warp || 1, nx = b && ride.plan[b.i + 1], run = ride.state === 'riding' && !ride.auto;
   return { g: m.g, seed: m.seed, vol: cfg.vol / 100, run, pct: ride.pct(), key: b ? b.i : 0, nx: run && nx ? { p: nx.p * ride.adj / 100, in: Math.max(0, b.left / w - (Date.now() - ride.last) / 1000) } : null };
 }
-const spOn = () => !!(rec?.plan?.sp && self.CotaSpot?.S.playing); // si suena la lista del entreno, la música de Cota calla
+const spOn = () => !!(ride?.flat && $('ride').classList.contains('consp')); // con Spotify elegido, la música de Cota no suena
+const pwMus = () => cfg.pwMusic === 'spotify' || cfg.pwMusic === 'ia' ? cfg.pwMusic : self.CotaSpot?.S.st?.connected ? 'spotify' : 'ia'; // automático: Spotify si está conectado
 function djOn() { if (dj || spOn() || !cfg.music || !ride?.flat || ride.state === 'ready' || onTv()) return; try { audio ||= new AudioContext(); audio.resume(); const m = mixNow(); dj = new Techno(audio, { genre: m.g, seed: m.seed }); dj.volume(cfg.vol / 100); } catch (e) { log('música: ' + e.message); toast('No se ha podido iniciar la música.'); } }
 function djOff() { if (!dj) return; const d = dj; dj = null; d.volume(0); setTimeout(() => d.vol.disconnect(), 400); }
 function djTick() {
@@ -596,7 +598,7 @@ function openRide(r, sim = false, prev = null, from = 0, opts = {}) {
   if (prev) { rec = prev; ride.samples = prev.samples; ride.pauses = prev.pauses || []; ride.d = last(prev.samples).d; const p = last(ride.pauses); if (!p || p[1] != null) ride.pauses.push([last(prev.samples).t + 1000, null]); }
   else rec = { id: uid(), routeId: r.id, rkey: rkey(r), name: r.name, demo, ftp: cfg.ftp, state: 'live', start: 0, samples: ride.samples, pauses: ride.pauses, smooth: cfg.smooth, maxGrade: cfg.maxGrade, ...(opts.ps ? { ps: opts.ps } : {}) };
   curRoute = r; rival = opts.rival || null; ride.rival = rival; if (rival) { rec.rival = rival.name; from = 0; }
-  $('home').hidden = true; $('ride').hidden = false; if (demo) live.gear = null; gearPlace(); gearPaint(); $('ride').className = ''; $('diff').value = cfg.difficulty; $('diffO').textContent = cfg.difficulty + ' %';
+  $('home').hidden = $('sum').hidden = true; $('ride').hidden = false; if (demo) live.gear = null; gearPlace(); gearPaint(); $('ride').className = ''; $('diff').value = cfg.difficulty; $('diffO').textContent = cfg.difficulty + ' %';
   $('warpL').hidden = !demo; $('fromL').hidden = !!prev; $('from').value = 0; $('from').max = Math.floor(ride.route.total / 1000); if (prev && prev.samples[0].o) ride.o = prev.samples[0].o; $('bGo').textContent = prev ? 'Continuar' : 'Empezar'; lastSent = null; $('rName').textContent = r.name; ghost = rival ? C.ghostSamples(rival.g) : null; $('gL').textContent = rival ? 'Contra ' + rival.name : 'Tu mejor marca'; $('fromL').hidden = !!prev || !!rival; $('bGrp').hidden = !!prev || PREVIEW; if (!prev && from) { ride.from(from); $('from').value = nf(ride.d / 1000, 1).replace(',', '.'); } pastRides = null; const me = ride; all('rides').then(q => { if (ride === me) pastRides = q.filter(x => x.state === 'done' && x.routeId === r.id && !!x.demo === demo && x.samples.length > 30); if (prev && ride === me) pickGhost(); }); unzip(); satOpen(ride.route); self.CotaSpot?.open();
 }
 let ghost = null, pastRides = null, curRoute = null;
@@ -660,35 +662,54 @@ const zone = p => p < 56 ? '#7d7d7d' : p < 76 ? '#3b82b8' : p < 91 ? '#4fa362' :
 function blocks(cv, segs, ftp, trace = null, pos = null, minSpan = 0, left = 0) {
   const [x, W, h] = ctx2(cv), w = W - left, total = Math.max(minSpan, segs.reduce((t, b) => t + b.s, 0)) || 1, top = Math.max(125, ...segs.map(b => b.p + 12)), Y = p => h - Math.min(p, top) / top * (h - 8); let a = 0;
   x.font = '600 17px "Barlow Condensed",sans-serif'; x.textAlign = 'center';
-  for (const b of segs) { const X = left + a / total * w, bw = b.s / total * w; x.fillStyle = zone(b.p); x.globalAlpha = pos != null && a + b.s <= pos ? .55 : 1; x.fillRect(X, Y(b.p), Math.max(1, bw - (bw > 4 && !b.run ? 1.5 : 0)), h); x.globalAlpha = 1; if (bw > 46 && !b.run) { const up = Y(b.p) - 7 < 16; x.fillStyle = up ? '#000' : '#fff'; x.fillText(b.hz ? 'Z' + b.hz + ' pulso' : Math.round(b.p) + ' %', X + bw / 2, up ? Y(b.p) + 20 : Y(b.p) - 7); } if (b.hz && !b.run) { x.fillStyle = 'rgba(255,90,77,.9)'; x.fillRect(X, h - 5, Math.max(1, bw - 1.5), 5); } a += b.s; }
+  for (const b of segs) { const X = left + a / total * w, bw = b.s / total * w; x.fillStyle = zone(b.p); x.globalAlpha = pos != null && a + b.s <= pos ? .55 : 1; x.fillRect(X, Y(b.p), Math.max(1, bw - (bw > 4 && !b.run ? 1.5 : 0)), h); x.globalAlpha = 1; if (bw > 46 && !b.run) { const up = Y(b.p) - 7 < 16; x.fillStyle = up ? '#000' : '#fff'; x.fillText(b.hz ? 'Z' + b.hz + ' pulso' : Math.round(b.p) + ' %', X + bw / 2, up ? Y(b.p) + 20 : Y(b.p) - 7); } if (b.hz && !b.run) { x.fillStyle = 'rgba(255,90,77,.9)'; x.fillRect(X, h - 5, Math.max(1, bw - 1.5), 5); }
+    if (b.pos === 'pie' && bw > 2) { const y0 = Y(b.p), bh = h - y0; x.save(); x.beginPath(); x.rect(X, y0, Math.max(1, bw - 1.5), bh); x.clip(); x.strokeStyle = 'rgba(0,0,0,.32)'; x.lineWidth = 4; x.beginPath(); for (let k = -bh; k < bw + bh; k += 14) { x.moveTo(X + k, h); x.lineTo(X + k + bh, y0); } x.stroke(); x.restore(); if (bw > 58 && bh > 48) { x.fillStyle = '#000'; x.font = '700 15px "Barlow Condensed",sans-serif'; x.fillText('DE PIE', X + bw / 2, h - 10); x.font = '600 17px "Barlow Condensed",sans-serif'; } } // de pie: rayado
+    a += b.s; }
   x.setLineDash([6, 5]); x.strokeStyle = '#ffffffb0'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(left, Y(100)); x.lineTo(W, Y(100)); x.stroke(); x.setLineDash([]); x.textAlign = 'right'; x.fillStyle = '#fff'; if (h > 150) x.fillText('FTP', W - 8, Y(100) - 6);
   if (trace && trace.length > 1) { const st = Math.max(1, Math.round(trace.length / w * 2)), line = (c, lw) => { x.strokeStyle = c; x.lineWidth = lw; x.lineJoin = 'round'; x.beginPath(); for (let i = 0; i < trace.length; i += st) { let q = 0, k = 0; for (let j = i; j < Math.min(trace.length, i + st); j++) { q += trace[j].p; k++; } x.lineTo(left + i / total * w, Y(q / k / ftp * 100)); } x.stroke(); }; line('#000', 6); line('#fff', 2.5); }
   if (pos != null) { x.fillStyle = '#ffd60a'; x.fillRect(left + pos / total * w - 2, 0, 4, h); }
 }
 const doneSegs = (s, ftp, run) => { const o = []; for (const q of s) { const l = last(o); if (l && (l.tg === q.tg || (q.th && l.th)) && l.b === q.b) { l.s++; if (q.th) l.p = (l.p * (l.s - 1) + q.tg / ftp * 100) / l.s; } else o.push({ s: 1, tg: q.tg, th: q.th, b: q.b, p: q.tg / ftp * 100, run }); } return o; };
+const pwPct = () => cfg.pwUnit === 'pct' && !!ride?.cfg?.ftp; // mostrar la potencia como % de tu FTP
+const posOf = q => q?.pos === 'pie'; // postura del bloque: de pie (salto) o sentado
+function vpLabel() { const l = $('vP').previousElementSibling, t = ride?.flat && pwPct() ? 'Potencia, % de tu FTP' : 'Potencia, W'; if (l.textContent !== t) l.textContent = t; }
 function drawPower(set, kv, r, n) {
-  const b = ride.block(), ftp = ride.cfg.ftp, w = ride.watts(), km = ride.d / 1000;
-  set('pW', nf(w) + ' W'); set('pPct', nf(ride.pct()) + ' % de ' + nf(ftp) + ' W'); const ht = ride.hrTarget(); $('pHr').hidden = !ht; if (ht) { set('pHr', `Pulso ${ht.bpm} ppm, zona ${ht.z} (${ht.lo}-${ht.hi})`); const h = r.h; $('pHr').style.color = !h ? '' : h < ht.lo ? 'var(--soft)' : h > ht.hi ? 'var(--bad)' : 'var(--ok)'; }
-  if (b) { const nx = ride.plan[b.i + 1]; set('pLeft', hms(Math.ceil(b.left))); set('pNext', nx ? `${nf(nx.p * ride.adj / 100)} %, ${hms(nx.s)}` : 'Fin'); set('pNextC', nx?.c && nx.c !== ride.cadence() ? `a ${nx.c} rpm` : ''); set('pTot', hms(Math.ceil(ride.length - ride.el))); }
-  else { kv('pLeft', nf(ride.samples.reduce((t, q) => t + q.p, 0) / 1000), 'kJ'); set('pNext', 'Libre'); set('pTot', 'Libre'); }
-  const ct = ride.cadence(), cc = Math.round(r.c || 0), cd = ct && cc >= 30 ? cc - ct : 0; $('pCadB').hidden = !ct; $('pDB').hidden = !!ct; // con cadencia marcada, ocupa el sitio de la distancia
-  set('pCad', ct ? ct + ' rpm' : ''); set('pCadH', !ct ? '' : cc < 30 ? '' : cd < -3 ? 'Sube la cadencia' : cd > 3 ? 'Baja la cadencia' : 'Bien'); $('pCad').style.color = !ct || cc < 30 ? '' : Math.abs(cd) > 3 ? 'var(--bad)' : 'var(--ok)';
-  set('vT', hms(n)); kv('pD', nf(km, 2), 'km'); $('adjO').textContent = nf(ride.adj) + ' %';
+  const b = ride.block(), ftp = ride.cfg.ftp, w = ride.watts(), km = ride.d / 1000, pc = pwPct(), P = ride.plan, A = ride.adj / 100;
+  const tgt = pp => pc ? nf(pp) + ' %' : nf(ftp * pp / 100) + ' W';
+  set('pW', tgt(ride.pct())); set('pPct', pc ? `${nf(w)} W, con tu FTP de ${nf(ftp)} W` : `${nf(ride.pct())} % de tu FTP (${nf(ftp)} W)`);
+  const ht = ride.hrTarget(); $('pHr').hidden = !ht; if (ht) { set('pHr', `Pulso ${ht.bpm} ppm, zona ${ht.z} (${ht.lo}-${ht.hi})`); const h = r.h; $('pHr').style.color = !h ? '' : h < ht.lo ? 'var(--soft)' : h > ht.hi ? 'var(--bad)' : 'var(--ok)'; }
+  let cd = 0, nx = null;
+  if (b) {
+    const q = P[b.i], pos = posOf(q); nx = P[b.i + 1] || null;
+    set('pBkN', `Bloque ${b.i + 1} de ${P.length}`); $('pPos').hidden = false; set('pPos', pos ? 'De pie' : 'Sentado'); $('pPos').classList.toggle('up', pos); $('posB').hidden = !pos; set('posB', 'De pie'); $('posB').classList.add('up');
+    set('pLeft', hms(Math.ceil(b.left))); set('pTot', hms(Math.ceil(ride.length - ride.el)));
+    set('pNext', nx ? `${nx.hz ? 'Pulso en zona ' + nx.hz : tgt(nx.p * A)} durante ${hms(nx.s)}` : 'Fin del entreno');
+    set('pNextC', nx ? [nx.c ? `a ${nx.c} rpm` : '', posOf(nx) ? 'de pie' : pos ? 'sentado' : ''].filter(Boolean).join(', ') : '');
+    const up = nx && !nx.hz && !q.hz && nx.p > q.p; // la cuenta atrás solo avisa cuando el siguiente bloque es más duro
+    if (cfg.cdown !== false && up && ride.state === 'riding' && !ride.auto && b.left > 0 && b.left <= 5) cd = Math.ceil(b.left);
+  } else { set('pBkN', ''); set('pPos', ''); $('pPos').hidden = $('posB').hidden = true; kv('pLeft', nf(ride.samples.reduce((t, q) => t + q.p, 0) / 1000), 'kJ'); set('pNext', 'Libre'); set('pNextC', ''); set('pTot', 'Libre'); }
+  if (cd !== drawPower.cd) { drawPower.cd = cd; const o = $('cdn'); o.hidden = !cd; if (cd) { set('cdnN', String(cd)); set('cdnT', `Sube a ${tgt(nx.p * A)}${posOf(nx) ? ', de pie' : ''}`); o.classList.remove('go'); void o.offsetWidth; o.classList.add('go'); } }
+  const ct = ride.cadence(), cc = Math.round(r.c || 0), dc = ct && cc >= 30 ? cc - ct : 0; $('pCadB').hidden = !ct; $('pDB').hidden = !!b; // la distancia solo en el entreno libre
+  set('pCad', ct ? ct + ' rpm' : ''); set('pCadH', !ct ? '' : cc < 30 ? '' : dc < -3 ? 'Sube la cadencia' : dc > 3 ? 'Baja la cadencia' : 'Bien'); $('pCad').style.color = !ct || cc < 30 ? '' : Math.abs(dc) > 3 ? 'var(--bad)' : 'var(--ok)';
+  set('vT', hms(n)); if (b) set('pD', ''); else kv('pD', nf(km, 2), 'km'); $('adjO').textContent = nf(ride.adj) + ' %';
   blocks($('pv'), pvSegs(), ftp, ride.samples, n); say(set, 'Pulsa Empezar');
 }
 function pvSegs() {
-  const b = ride.block(), ftp = ride.cfg.ftp, n = ride.samples.length, past = doneSegs(ride.samples, ftp, true), fut = !b ? [{ s: Math.max(60, 600 - n, n * .12), p: ride.pct() }] : ride.plan.slice(b.i).map((q, i) => ({ s: i ? q.s : b.left, p: i || !q.hz ? q.p * (q.hz ? 1 : ride.adj / 100) : ride.pct(), hz: q.hz })).filter(q => q.s > 0);
+  const b = ride.block(), ftp = ride.cfg.ftp, n = ride.samples.length, past = doneSegs(ride.samples, ftp, true).map(q => ride.plan?.[q.b]?.pos ? { ...q, pos: ride.plan[q.b].pos } : q), fut = !b ? [{ s: Math.max(60, 600 - n, n * .12), p: ride.pct() }] : ride.plan.slice(b.i).map((q, i) => ({ s: i ? q.s : b.left, p: i || !q.hz ? q.p * (q.hz ? 1 : ride.adj / 100) : ride.pct(), hz: q.hz, pos: q.pos })).filter(q => q.s > 0);
   return past.concat(fut);
 }
 /* Panel a tu gusto: qué datos se ven durante el entreno, en qué orden y a qué tamaño. El primero va en grande */
 const PF = { p3: ['Potencia 3 s', 'W'], p: ['Potencia', 'W'], p10: ['Potencia 10 s', 'W'], wkg: ['Vatios por kilo', 'W/kg'], c: ['Cadencia', 'rpm'], h: ['Pulso', 'ppm'], v: ['Velocidad', 'km/h'], g: ['Pendiente', '%'], ele: ['Altitud', 'm'], np: ['Potencia normalizada', 'W'], kj: ['Energía', 'kJ'], pct: ['De tu FTP', '%'] };
 const PF_BASE = { p3: 'vP', c: 'vC', h: 'vH', v: 'vV' }, PF_DEF = ['p3', 'c', 'h', 'v'];
-const panelF = () => cfg.panel?.f?.length ? cfg.panel.f : PF_DEF;
+const PF_PW = ['p3', 'c', 'h'], PWK = ['p3', 'p', 'p10', 'np']; // en potencia, la velocidad no aporta: por defecto potencia, cadencia y pulso
+const panelOwn = () => cfg.panel?.f?.length && cfg.panel.f.join() !== PF_DEF.join(); // elegido a mano (al guardar Ajustes se guarda también el de serie)
+const panelF = () => panelOwn() ? cfg.panel.f : ride?.flat ? PF_PW : PF_DEF;
+const pfUnit = key => ride?.flat && pwPct() && PWK.includes(key) ? '% FTP' : PF[key][1];
 function panelApply() {
-  const f = panelF(), lft = $('lft'), k = f.join() + (cfg.panel?.size || 'm'); if (lft._k === k) return; lft._k = k; lft.dataset.sz = cfg.panel?.size || 'm';
+  const f = panelF(), lft = $('lft'), k = f.join() + (cfg.panel?.size || 'm') + (ride?.flat && pwPct() ? '%' : ''); if (lft._k === k) return; lft._k = k; lft.dataset.sz = cfg.panel?.size || 'm';
   lft.querySelectorAll('.pfx').forEach(e => e.remove());
   for (const [key, id] of Object.entries(PF_BASE)) { const box = $(id).parentElement, i = f.indexOf(key); box.hidden = i < 0; box.style.order = i < 0 ? '' : i; box.classList.toggle('pw0', i === 0); }
-  f.forEach((key, i) => { if (PF_BASE[key]) return; const e = document.createElement('div'); e.className = 'pfx' + (i ? '' : ' pw0'); e.style.order = i; e.innerHTML = `<span>${PF[key][0]}${PF[key][1] ? ', ' + PF[key][1] : ''}</span><b id="pf-${key}">--</b><small></small>`; const g = $('gear'); g.parentElement === lft ? lft.insertBefore(e, g) : lft.append(e); });
+  f.forEach((key, i) => { if (PF_BASE[key]) return; const e = document.createElement('div'); e.className = 'pfx' + (i ? '' : ' pw0'); e.style.order = i; e.innerHTML = `<span>${PF[key][0]}${pfUnit(key) ? ', ' + pfUnit(key) : ''}</span><b id="pf-${key}">--</b><small></small>`; const g = $('gear'); g.parentElement === lft ? lft.insertBefore(e, g) : lft.append(e); });
   if ($('gear').parentElement === lft) $('gear').style.order = 99; requestAnimationFrame(panelFit);
 }
 /* Que quepan: el tamaño elegido se aplica y, si los números no caben en la columna, se reducen lo justo */
@@ -706,15 +727,16 @@ function panelVals(r, q, p3) {
     case 'wkg': return nf(p3 / (cfg.rider || 75), 1); case 'g': return ride.flat ? '--' : nf(q.grade, 1).replace(/^-0,0$/, '0,0'); case 'ele': return ride.flat ? '--' : nf(q.ele);
     case 'np': { if (panelVals.n !== n) { panelVals.n = n; panelVals.np = n >= 30 ? C.summarize(s).np || 0 : 0; } return panelVals.np ? nf(panelVals.np) : '--'; }
     case 'kj': return nf(s.reduce((a, x) => a + x.p, 0) / 1000); case 'pct': return ride.cfg.ftp ? nf(p3 / ride.cfg.ftp * 100) : '--'; } return '--'; };
-  for (const key of f) { const v = val(key); out.push([PF[key][0], v, PF[key][1]]); if (!PF_BASE[key]) { const e = $('pf-' + key); if (e && e.textContent !== v) e.textContent = v; } }
-  panelVals.out = cfg.panel?.f?.length ? out : null;
+  const pc = ride.flat && pwPct(), ftp = ride.cfg.ftp, asPct = v => nf(parseFloat(String(v).replace(/\./g, '').replace(',', '.')) / ftp * 100) + ' %';
+  for (const key of f) { let v = val(key); if (pc && PWK.includes(key) && v !== '--') v = asPct(v); out.push([key === 'p3' && !panelOwn() ? 'Potencia' : PF[key][0], v, pfUnit(key)]); if (!PF_BASE[key]) { const e = $('pf-' + key); if (e && e.textContent !== v) e.textContent = v; } }
+  panelVals.out = panelOwn() || ride.flat ? out : null; // en potencia, TV usa siempre estos datos y sus nombres
 }
 function draw(force) {
   const rt = ride.route, d = ride.d, q = rt.at(d), r = ride.r || (demo ? { p: 0, c: 0, h: null } : { p: Math.round(live.p || 0), c: Math.round(live.c || 0), h: hrm.ok && Date.now() - (live.tHr || 0) < 10000 ? live.h : null }), s = ride.samples, n = s.length;
   const set = (id, t) => { if ($(id).textContent !== t) $(id).textContent = t; };
   const p3 = live.hist.length && ride.state !== 'ready' || !demo ? live.hist.reduce((a, b) => a + b[1], 0) / (live.hist.length || 1) : 0;
-  set('vP', nf(p3)); set('vC', nf(r.c || 0)); set('vH', r.h ? String(r.h) : '--'); set('vV', nf(ride.v * 3.6, 1)); panelVals(r, q, p3);
-  if (n && (force || n !== draw.n)) { draw.n = n; const m = C.summarize(s); set('vPa', (ride.flat ? `Objetivo ${nf(ride.watts())}. ` : '') + `Media ${nf(m.avgP)}`); set('vHa', m.avgH ? `Media ${nf(m.avgH)}` : ''); set('vVa', `Media ${nf(m.avgV * 3.6, 1)}`); } else if (!n) for (const k of ['vPa', 'vHa', 'vVa']) set(k, '');
+  set('vP', ride.flat && pwPct() ? nf(p3 / ride.cfg.ftp * 100) + ' %' : nf(p3)); vpLabel(); set('vC', nf(r.c || 0)); set('vH', r.h ? String(r.h) : '--'); set('vV', nf(ride.v * 3.6, 1)); panelVals(r, q, p3);
+  if (n && (force || n !== draw.n)) { draw.n = n; const m = C.summarize(s); set('vPa', ride.flat && pwPct() ? `Objetivo ${nf(ride.pct())} %. Media ${nf(m.avgP / ride.cfg.ftp * 100)} %` : (ride.flat ? `Objetivo ${nf(ride.watts())}. ` : '') + `Media ${nf(m.avgP)}`); set('vHa', m.avgH ? `Media ${nf(m.avgH)}` : ''); set('vVa', `Media ${nf(m.avgV * 3.6, 1)}`); } else if (!n) for (const k of ['vPa', 'vHa', 'vVa']) set(k, '');
   const kv = (id, v, u) => { const h = `${v} <i>${u}</i>`; if ($(id)._h !== h) { $(id)._h = h; $(id).innerHTML = h; } };
   if (ride.flat) return drawPower(set, kv, r, n);
   kv('kDone', nf((d - ride.o.d) / 1000, 2), 'km'); kv('kLeft', nf((rt.total - d) / 1000, 2), 'km'); kv('uDone', nf(q.up - ride.o.up), 'm'); kv('uLeft', nf(Math.max(0, Math.round(rt.gain) - Math.round(q.up))), 'm'); set('vT', hms(n));
@@ -1138,7 +1160,7 @@ function freeCard() {
 }
 const rpmOf = b => { const c = b.map(q => q.c).filter(Boolean); if (!c.length) return ''; const a = Math.min(...c), z = Math.max(...c); return `<span><b>${a === z ? a : a + '-' + z}</b>rpm</span>`; };
 function planCard(p) {
-  const lib = p.id.startsWith('l-'), t = planTime(p.blocks), d = sheet(`<canvas></canvas><div><h2>${esc(p.name)}</h2><div class="facts"><span><b>${hm(t)}</b>${p.test ? 'como mucho' : ''}</span><span><b>${p.blocks.length}</b>bloques</span>${cfg.ftp ? `<span><b>${nf(Math.max(...p.blocks.map(b => b.p)) * cfg.ftp / 100)}</b>W en el más duro</span>` : ''}${rpmOf(p.blocks)}</div>${p.text ? `<p>${esc(p.text)}</p>` : ''}${p.sp ? `<p><a href="https://open.spotify.com/playlist/${encodeURIComponent(p.sp)}" target="_blank" rel="noopener">Abrir su lista en Spotify</a></p>` : ''}<div class="row">${startBtns}<button data-a="ed">${lib ? 'Copiar y editar' : 'Editar'}</button>${PREVIEW ? '' : '<button data-a="send">Enviar</button>'}${lib ? '' : '<button class="quiet" data-a="del">Borrar</button>'}</div></div>`);
+  const lib = p.id.startsWith('l-'), t = planTime(p.blocks), d = sheet(`<canvas></canvas><div><h2>${esc(p.name)}</h2><div class="facts"><span><b>${hm(t)}</b>${p.test ? 'como mucho' : ''}</span><span><b>${p.blocks.length}</b>bloques</span>${cfg.ftp ? `<span><b>${nf(Math.max(...p.blocks.map(b => b.p)) * cfg.ftp / 100)}</b>W en el más duro</span>` : ''}${rpmOf(p.blocks)}${p.blocks.some(b => b.pos === 'pie') ? `<span><b>${p.blocks.filter(b => b.pos === 'pie').length}</b>de pie</span>` : ''}</div>${p.text ? `<p>${esc(p.text)}</p>` : ''}${p.sp ? `<p><a href="https://open.spotify.com/playlist/${encodeURIComponent(p.sp)}" target="_blank" rel="noopener">Abrir su lista en Spotify</a></p>` : ''}<div class="row">${startBtns}<button data-a="ed">${lib ? 'Copiar y editar' : 'Editar'}</button>${PREVIEW ? '' : '<button data-a="send">Enviar</button>'}${lib ? '' : '<button class="quiet" data-a="del">Borrar</button>'}</div></div>`);
   blocks(d.querySelector('canvas'), p.blocks, cfg.ftp || 1);
   for (const b of d.querySelectorAll('[data-a]')) b.onclick = async () => { const a = b.dataset.a; if (a === 'send') return shareOpen('plan', p, p.name); if (a === 'del') { if (await ask(`¿Borrar el entrenamiento «${p.name}»? Estará 30 días en la papelera.`)) { d.close(); await trash('plans', p.id); home(); } return; } d.close(); if (a === 'ed') return editPlan(p, lib); openPower(p, a === 'sim'); };
 }
@@ -1151,9 +1173,10 @@ function rows() {
   const box = $('plRows'); box.textContent = '';
   ed.blocks.forEach((b, i) => {
     const el = document.createElement('div'); el.className = 'blk';
-    el.innerHTML = `<label>Min<input type="number" min="0" max="300" value="${Math.floor(b.s / 60)}"></label><label>Seg<input type="number" min="0" max="59" value="${b.s % 60}"></label><label>% FTP<input type="number" min="20" max="250" value="${b.p}"></label><label>Rpm<input type="number" min="40" max="130" placeholder="Libre" value="${b.c || ''}"></label><b></b><span class="row"><button title="Subir" aria-label="Subir el bloque ${i + 1}">▲</button><button title="Bajar" aria-label="Bajar el bloque ${i + 1}">▼</button><button title="Duplicar" aria-label="Duplicar el bloque ${i + 1}">⧉</button><button title="Quitar" aria-label="Quitar el bloque ${i + 1}">✕</button></span>`;
+    el.innerHTML = `<label>Min<input type="number" min="0" max="300" value="${Math.floor(b.s / 60)}"></label><label>Seg<input type="number" min="0" max="59" value="${b.s % 60}"></label><label>% FTP<input type="number" min="20" max="250" value="${b.p}"></label><label>Rpm<input type="number" min="40" max="130" placeholder="Libre" value="${b.c || ''}"></label><label>Postura<select><option value="">Sentado</option><option value="pie"${b.pos === 'pie' ? ' selected' : ''}>De pie</option></select></label><b></b><span class="row"><button title="Subir" aria-label="Subir el bloque ${i + 1}">▲</button><button title="Bajar" aria-label="Bajar el bloque ${i + 1}">▼</button><button title="Duplicar" aria-label="Duplicar el bloque ${i + 1}">⧉</button><button title="Quitar" aria-label="Quitar el bloque ${i + 1}">✕</button></span>`;
     const f = el.querySelectorAll('input'), w = el.querySelector('b'), watts = () => w.textContent = cfg.ftp ? nf(cfg.ftp * b.p / 100) + ' W' : ''; watts();
     f.forEach(q => q.oninput = () => { b.s = Math.round(C.clamp(+f[0].value || 0, 0, 300) * 60 + C.clamp(+f[1].value || 0, 0, 59)); b.p = C.clamp(+f[2].value || 0, 0, 250); const c = Math.round(+f[3].value || 0); if (c >= 40 && c <= 130) b.c = c; else delete b.c; watts(); prev(); });
+    el.querySelector('select').onchange = e => { if (e.target.value === 'pie') b.pos = 'pie'; else delete b.pos; prev(); };
     const k = el.querySelectorAll('button'), B = ed.blocks, act = fn => () => { fn(); rows(); };
     k[0].onclick = act(() => i && B.splice(i - 1, 0, B.splice(i, 1)[0])); k[1].onclick = act(() => i < B.length - 1 && B.splice(i + 1, 0, B.splice(i, 1)[0])); k[2].onclick = act(() => B.splice(i, 0, { ...b })); k[3].onclick = act(() => B.splice(i, 1)); box.append(el);
   }); prev();
@@ -1164,7 +1187,7 @@ $('sAdd').onclick = () => { const v = (id, a, b) => C.clamp(+$(id).value || a, a
 $('plSave').onclick = async () => { const e = $('plErr'), bad = ed.blocks.findIndex(b => b.s < 5 || b.p < 20); e.hidden = true; if (!ed.blocks.length || bad >= 0) { e.textContent = bad >= 0 ? `El bloque ${bad + 1} debe durar 5 segundos o más y tener al menos un 20 %.` : 'Añade al menos un bloque.'; e.hidden = false; return; } ed.name = $('plName').value.trim() || 'Entrenamiento'; await put('plans', ed); $('dPlan').close(); home(); };
 
 /* ---------- TV ----------
-   El mirror lo hace el sistema (Miracast, AirPlay o Smart View). Cota explica cómo, detecta la TV
+   El mirror lo hace el sistema (Miracast, AirPlay o Smart View). Cota explica cómo, detecta TV
    si está como segunda pantalla y se abre en ella a pantalla completa. */
 let tvOn = false, tvScreens = null, idleT = 0;
 const TV = {
@@ -1183,19 +1206,19 @@ $('tvGo').onclick = async () => {
   const opt = { navigationUI: 'hide' }; let asked = false;
   if (screen.isExtended && window.getScreenDetails) try {
     asked = !tvScreens; tvScreens ||= await getScreenDetails(); const o = tvScreens.screens.filter(q => q !== tvScreens.currentScreen), t = o.find(q => /samsung/i.test(q.label)) || o.find(q => !q.isInternal) || o[0] || tvScreens.screens.find(q => /samsung/i.test(q.label)); if (t) opt.screen = t;
-  } catch (e) { log('TV: ' + e.message); toast('Sin permiso para usar la otra pantalla. Arrastra la ventana de Cota a la TV y vuelve a pulsar.'); if (asked) return; }
+  } catch (e) { log('TV: ' + e.message); toast('Sin permiso para usar la otra pantalla. Arrastra la ventana de Cota a TV y vuelve a pulsar.'); if (asked) return; }
   try { await el.requestFullscreen(opt); tvOn = true; el.classList.add('tv'); $('bTv').classList.add('lit'); $('bTv2').classList.add('lit'); $('dTv').close(); nudge(); wake(); setTimeout(() => dispatchEvent(new Event('resize')), 300); }
   catch (e) { log('TV: ' + e.message); $('tvMsg').textContent = asked ? 'Permiso concedido. Pulsa otra vez «Pasar a pantalla completa».' : 'El navegador no ha permitido la pantalla completa. Pulsa F11.'; }
 };
-/* TV por wifi: manda a la TV los mismos textos que se ven aquí, cuatro veces por segundo. */
+/* TV por wifi: manda a TV los mismos textos que se ven aquí, cuatro veces por segundo. */
 const DEV = uid(); // distingue esta ventana de otras con la misma cuenta
 const net = { on: false, clients: 0, busy: false, sent: null, tb: 0, t: 0 };
-const IDS = ['rName', 'vT', 'vP', 'vPa', 'vC', 'vH', 'vHa', 'vV', 'vVa', 'hG', 'hE', 'kDone', 'kLeft', 'uDone', 'uLeft', 'pW', 'pPct', 'pL1', 'pLeft', 'pNext', 'pNextC', 'pTot', 'pD', 'pCad', 'pCadH'];
+const IDS = ['rName', 'vT', 'vP', 'vPa', 'vC', 'vH', 'vHa', 'vV', 'vVa', 'hG', 'hE', 'kDone', 'kLeft', 'uDone', 'uLeft', 'pW', 'pPct', 'pL1', 'pLeft', 'pNext', 'pNextC', 'pTot', 'pD', 'pCad', 'pCadH', 'pBkN', 'pPos'];
 const push = async (t, d) => { const r = await fetch('/api/tv/push?t=' + t, { method: 'POST', headers: { 'x-cota-dev': DEV }, body: JSON.stringify(d) }); if (r.ok) net.clients = (await r.json()).clients; };
 function tvShow(i) {
   net.on = i.on; net.clients = i.clients; $('tvOn').hidden = i.on; $('tvAddr').hidden = !i.on; if (!tvOn) for (const b of ['bTv', 'bTv2']) $(b).classList.toggle('lit', i.on && i.clients > 0); if (!i.on) return;
   if (i.web) { $('tvHost').textContent = i.urls[0]; $('twSt').textContent = i.clients ? 'Pantalla conectada. Ya puedes empezar.' : i.tvs ? 'Tu TV está vinculada. Abre en ella la dirección de arriba.' : ''; $('twOff').hidden = !i.tvs; return; }
-  $('tvUrl').textContent = i.urls[0] || 'Sin conexión de red'; $('tvAlt').textContent = i.urls.length > 1 ? 'Si no funciona, prueba con ' + i.urls.slice(1).join(' o ') : ''; $('tvHelp').hidden = i.clients > 0; $('tvSt').textContent = i.clients ? 'TV conectada. Ya puedes empezar.' : i.hit ? 'La TV llega al ordenador, pero falta el código. Escribe la dirección completa.' : 'Esperando a la TV.'; $('tvSt').style.color = i.clients ? 'var(--ok)' : 'var(--cap)';
+  $('tvUrl').textContent = i.urls[0] || 'Sin conexión de red'; $('tvAlt').textContent = i.urls.length > 1 ? 'Si no funciona, prueba con ' + i.urls.slice(1).join(' o ') : ''; $('tvHelp').hidden = i.clients > 0; $('tvSt').textContent = i.clients ? 'TV conectada. Ya puedes empezar.' : i.hit ? 'El ordenador ya ve tu TV, pero falta el código. Escribe la dirección completa.' : 'Esperando a TV.'; $('tvSt').style.color = i.clients ? 'var(--ok)' : 'var(--cap)';
 }
 const tvAsk = async (p, post) => { const r = await fetch('/api/tv' + p, post ? { method: 'POST' } : {}), j = await r.json(); if (!r.ok) throw new Error(j.error); tvShow(j); };
 async function tvNet() { $('tvNet').hidden = PREVIEW || SRV.web; $('tvWeb').hidden = !SRV.web; $('dTv').querySelector('details').open = PREVIEW; if (PREVIEW) return; $('tvErr').hidden = true; try { await tvAsk(''); while (true) { await wait(1500); if (!$('dTv').open) break; await tvAsk(''); } } catch {} }
@@ -1204,9 +1227,9 @@ $('twOff').onclick = async () => { if (await ask('¿Desvincular todas tus TV? Pa
 for (const [b, p] of [['tvOn', '/on'], ['tvOff', '/off']]) $(b).onclick = async () => { $('tvErr').hidden = true; try { await tvAsk(p, true); net.sent = null; } catch (e) { $('tvErr').textContent = e instanceof TypeError || e.message === 'No encontrado.' ? 'Cota está cerrada o sigue abierta la versión anterior. Cierra esta ventana y todas las ventanas negras de Cota, y vuelve a abrir «iniciar».' : e.message; $('tvErr').hidden = false; } };
 const tvState1 = () => { const c = celebrate.last; return { ...tvState0(), cel: c && Date.now() - c.at < 6000 ? c : null, lay: cfg.tvLay || 'clasico', panel: cfg.panel || null }; };
 function tvState0() {
-  if ($('sum').hidden === false) return { mode: 'sum', title: $('sTitle').textContent, tot: [...$('tot').children].slice(0, 12).map(e => [e.children[0].textContent, e.children[1].textContent]) };
+  if (!ride && $('sum').hidden === false) return { mode: 'sum', title: $('sTitle').textContent, tot: [...$('tot').children].slice(0, 12).map(e => [e.children[0].textContent, e.children[1].textContent]) };
   if (!ride) return { mode: 'home', espera: cfg.tvWait, news: cfg.tvNews, vol: cfg.vol / 100 };
-  const t = {}, gear = gearNow(); for (const i of IDS) t[i] = $(i).textContent; const o = { mode: ride.flat ? 'power' : 'ride', t, gear, pv: panelVals.out || null, msg: $('msg').hidden ? '' : $('msg').textContent, bp: net.bp || 0, sp: !ride.flat && self.CotaSpot?.tvFlag?.() ? 1 : 0 }; if (ride.flat) return { ...o, mus: musState() };
+  const t = {}, gear = gearNow(); for (const i of IDS) t[i] = $(i).textContent; const o = { mode: ride.flat ? 'power' : 'ride', t, gear, pv: panelVals.out || null, msg: $('msg').hidden ? '' : $('msg').textContent, bp: net.bp || 0, sp: self.CotaSpot?.tvFlag?.() ? 1 : 0 }; if (ride.flat) return { ...o, mus: musState(), cd: drawPower.cd > 0 ? { n: drawPower.cd, t: $('cdnT').textContent } : null, pos: !$('posB').hidden };
   const k = $('climb').children, n = ride.samples.length; const hp = hrPts(ride.samples, ride.d - 480), hs = Math.max(1, Math.ceil(hp.length / 140)); return { ...o, hr: hp.filter((p, i) => i % hs === 0 || i === hp.length - 1).map(p => [Math.round(p[0]), p[1]]), fcMax: cfg.fcMax || 185, lugar: place.name, route: rec.id, d: ride.d, v: ride.v * (ride.cfg.warp || 1), moving: ride.state === 'riding' && !ride.auto, climb: [...k].filter(e => e.tagName !== 'DIV').map(e => e.textContent).concat(['', '']).slice(0, 3).concat($('climb').querySelector('i') ? parseInt($('climb').querySelector('i').style.width) : null), ghost: ghost && n ? ghost[Math.min(n, ghost.length) - 1].d : null, oth: others(n).filter(o => o.id !== 'g').map(o => [Math.round(o.d), o.color, o.name]), gName: rival ? rival.name : '', gTxt: $('ghost').hidden ? '' : $('gD').textContent, gOk: $('gD').style.color.includes('ok') };
 }
 function tvRoute() {
@@ -1316,8 +1339,8 @@ $('bStrava').onclick = async () => { if (PREVIEW) return toast('Strava está dis
 $('fStrava').onsubmit = async e => { e.preventDefault(); const r = await fetch('/api/strava/config', { method: 'POST', body: JSON.stringify({ clientId: $('cId').value, clientSecret: $('cSecret').value }) }).catch(() => null), j = r ? await r.json() : { error: noSrv() }; if (r?.ok) location.href = '/strava/login'; else { $('eStrava').textContent = j.error; $('eStrava').hidden = false; } };
 
 /* ---------- Ajustes ---------- */
-$('bSettings').onclick = () => { $('cFtp').value = cfg.ftp || ''; $('cGkey').value = cfg.gkey; $('gBox').hidden = $('autoL').hidden = PREVIEW; $('cAuto').checked = cfg.auto; $('acc').open = false; $('cRider').value = cfg.rider; $('cBike').value = cfg.bike; $('cSmooth').value = cfg.smooth; $('cMax').value = cfg.maxGrade; $('cCoast').checked = cfg.coast; $('cTvSnd').checked = cfg.tvSound; $('cSpTv').checked = cfg.spTv !== false; $('cTvWait').checked = cfg.tvWait; $('cTvNews').checked = cfg.tvNews; $('cWin').value = cfg.prof.win; $('cCol').value = cfg.prof.col; $('cEx').value = cfg.prof.ex; $('cKm').checked = cfg.prof.km !== false; $('cRiv').checked = cfg.prof.rivals !== false; pnlDlg(); $('cLay').value = cfg.tvLay || 'clasico'; $('c3d').checked = !!cfg.live3d; $('cCel').checked = cfg.celeb !== false; gearDlg.k = ''; gearDlg(); $('dSet').returnValue = ''; $('dSet').showModal(); };
-$('dSet').onclose = async () => { if ($('dSet').returnValue !== 'ok') return; const gk = $('cGkey').value.trim(), dv = gearRead(); if (!dv) toast('No he guardado el desarrollo: platos de 20 a 80 dientes y piñones de 8 a 60, separados por comas.'); else if (!sameT(dv.rings, cfg.drive.rings) || !sameT(dv.cogs, cfg.drive.cogs)) cfg.drive = { ...dv, f: {}, r: {} }; if (gk !== cfg.gkey && self.google) toast('Recarga la página para usar la clave nueva.'); Object.assign(cfg, { ftp: Math.round(C.clamp(+$('cFtp').value || 0, 0, 600)), gkey: gk, auto: $('cAuto').checked, coast: $('cCoast').checked, tvSound: $('cTvSnd').checked, spTv: $('cSpTv').checked, tvWait: $('cTvWait').checked, tvNews: $('cTvNews').checked, rider: C.clamp(+$('cRider').value || 75, 30, 200), bike: C.clamp(+$('cBike').value || 8, 4, 30), smooth: $('cSmooth').value, maxGrade: +$('cMax').value, prof: { win: +$('cWin').value, col: $('cCol').value, ex: +$('cEx').value, km: $('cKm').checked, rivals: $('cRiv').checked }, panel: pnlRead(), tvLay: $('cLay').value, live3d: $('c3d').checked, celeb: $('cCel').checked }); saveCfg(); $('lft')._k = ''; cache.clear(); if (bike.ok && ctl.mode === 'stages' && !ctl.busy) { ctl.busy = true; try { await request(C.stages.weight(cfg.rider, cfg.bike), 3); } catch {} ctl.busy = false; } home(); };
+$('bSettings').onclick = () => { $('cFtp').value = cfg.ftp || ''; $('cGkey').value = cfg.gkey; $('gBox').hidden = $('autoL').hidden = PREVIEW; $('cAuto').checked = cfg.auto; $('acc').open = false; $('cRider').value = cfg.rider; $('cBike').value = cfg.bike; $('cSmooth').value = cfg.smooth; $('cMax').value = cfg.maxGrade; $('cCoast').checked = cfg.coast; $('cTvSnd').checked = cfg.tvSound; $('cSpTv').checked = cfg.spTv !== false; $('cTvWait').checked = cfg.tvWait; $('cTvNews').checked = cfg.tvNews; $('cWin').value = cfg.prof.win; $('cCol').value = cfg.prof.col; $('cEx').value = cfg.prof.ex; $('cKm').checked = cfg.prof.km !== false; $('cRiv').checked = cfg.prof.rivals !== false; pnlDlg(); $('cLay').value = cfg.tvLay || 'clasico'; $('cPwU').value = cfg.pwUnit === 'pct' ? 'pct' : 'w'; $('cPwM').value = ['spotify', 'ia'].includes(cfg.pwMusic) ? cfg.pwMusic : ''; $('cCdn').checked = cfg.cdown !== false; $('c3d').checked = !!cfg.live3d; $('cCel').checked = cfg.celeb !== false; gearDlg.k = ''; gearDlg(); $('dSet').returnValue = ''; $('dSet').showModal(); };
+$('dSet').onclose = async () => { if ($('dSet').returnValue !== 'ok') return; const gk = $('cGkey').value.trim(), dv = gearRead(); if (!dv) toast('No he guardado el desarrollo: platos de 20 a 80 dientes y piñones de 8 a 60, separados por comas.'); else if (!sameT(dv.rings, cfg.drive.rings) || !sameT(dv.cogs, cfg.drive.cogs)) cfg.drive = { ...dv, f: {}, r: {} }; if (gk !== cfg.gkey && self.google) toast('Recarga la página para usar la clave nueva.'); Object.assign(cfg, { ftp: Math.round(C.clamp(+$('cFtp').value || 0, 0, 600)), gkey: gk, auto: $('cAuto').checked, coast: $('cCoast').checked, tvSound: $('cTvSnd').checked, spTv: $('cSpTv').checked, tvWait: $('cTvWait').checked, tvNews: $('cTvNews').checked, rider: C.clamp(+$('cRider').value || 75, 30, 200), bike: C.clamp(+$('cBike').value || 8, 4, 30), smooth: $('cSmooth').value, maxGrade: +$('cMax').value, prof: { win: +$('cWin').value, col: $('cCol').value, ex: +$('cEx').value, km: $('cKm').checked, rivals: $('cRiv').checked }, panel: pnlRead(), tvLay: $('cLay').value, pwUnit: $('cPwU').value, pwMusic: $('cPwM').value, cdown: $('cCdn').checked, live3d: $('c3d').checked, celeb: $('cCel').checked }); saveCfg(); $('lft')._k = ''; cache.clear(); if (bike.ok && ctl.mode === 'stages' && !ctl.busy) { ctl.busy = true; try { await request(C.stages.weight(cfg.rider, cfg.bike), 3); } catch {} ctl.busy = false; } home(); };
 function pnlDlg() { const f = panelF(), opt = v => `<option value="">Nada</option>` + Object.entries(PF).map(([k, [l]]) => `<option value="${k}"${k === v ? ' selected' : ''}>${l}</option>`).join('');
   $('pnlS').innerHTML = Array.from({ length: 6 }, (_, i) => `<label>${i ? i + 1 + '.º dato' : 'Dato grande'}<select data-i="${i}">${opt(f[i] || '')}</select></label>`).join(''); $('pnlZ').value = cfg.panel?.size || 'm'; }
 function pnlRead() { const f = [...$('pnlS').querySelectorAll('select')].map(s => s.value).filter((v, i, a) => v && a.indexOf(v) === i); return { f: f.length ? f : PF_DEF.slice(), size: $('pnlZ').value }; }
@@ -1369,7 +1392,7 @@ async function adopt() { // pasa a la primera cuenta las rutas y entrenos guarda
   old.close(); localStorage.setItem('cota-mig', '1');
 }
 requestAnimationFrame(spin);
-self.COTA_APP = { celebrate, segsOf, inbox, trashOpen, calendar, panelF, C, $, cfg, live, PREVIEW, IGN, ask, toast, home, put, del, uid, facts, profile, ctx2, clearFilters, net: () => net, ride: () => ride, rec: () => rec, grp: () => grp, others, all, summary, afterRide, rkey, offi, routeByKey, saveCfg, flush, pendL, CAT, build, openRide, openPower, routeCard }; // lo que usa mapa.js, y las pruebas // lo que usa mapa.js
+self.COTA_APP = { tvState: () => tvState1(), spOn: () => spOn(), pwMus: () => pwMus(), musState: () => musState(), pvSegs: () => pvSegs(), planCard, editPlan, drawPower: (...a) => drawPower(...a), celebrate, segsOf, inbox, trashOpen, calendar, panelF, C, $, cfg, live, PREVIEW, IGN, ask, toast, home, put, del, uid, facts, profile, ctx2, clearFilters, net: () => net, ride: () => ride, rec: () => rec, grp: () => grp, others, all, summary, afterRide, rkey, offi, routeByKey, saveCfg, flush, pendL, CAT, build, openRide, openPower, routeCard }; // lo que usa mapa.js, y las pruebas // lo que usa mapa.js
 (async () => {
   await Promise.race([Promise.all(['600 17px "Barlow Condensed"', '700 22px "Barlow Condensed"', '500 15px Barlow'].map(f => document.fonts.load(f))), wait(1500)]).catch(() => {});
   if (PREVIEW) return enter({ id: 'prueba', first: false, email: '', settings: { }, strava: null }).then(() => { if (!cfg.ftp) { cfg.ftp = 200; home(); } });
