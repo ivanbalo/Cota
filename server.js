@@ -20,7 +20,7 @@ const DIR = process.env.COTA_DATA || path.join(__dirname, 'datos'), DATA = path.
 const OLD = path.join(process.env.COTA_DATA || __dirname, 'strava.json'); // versión anterior, sin cuentas
 const FILES = { '/': ['index.html', 'text/html; charset=utf-8'], '/core.js': ['core.js', 'text/javascript; charset=utf-8'], '/ruta-ejemplo.js': ['ruta-ejemplo.js', 'text/javascript; charset=utf-8'],
   '/leaflet.js': ['leaflet/leaflet.js', 'text/javascript; charset=utf-8'], '/leaflet.css': ['leaflet/leaflet.css', 'text/css; charset=utf-8'] };
-FILES['/manual'] = ['manual.html', 'text/html; charset=utf-8']; FILES['/dreamfit'] = ['dreamfit.html', 'text/html; charset=utf-8']; FILES['/vuelo'] = ['vuelo.html', 'text/html; charset=utf-8'];
+FILES['/manual'] = ['manual.html', 'text/html; charset=utf-8']; FILES['/technogym'] = ['technogym.html', 'text/html; charset=utf-8']; FILES['/vuelo'] = ['vuelo.html', 'text/html; charset=utf-8'];
 for (const f of ['maplibre-gl.js', 'maplibre-gl.css']) FILES['/maplibre/' + f] = ['maplibre/' + f, f.endsWith('js') ? 'text/javascript; charset=utf-8' : 'text/css; charset=utf-8'];
 for (const f of ['app.js', 'music.js', 'app.css', 'rutas-asturias.js', 'zonas.js', 'mapa.js', 'planes.js', 'vuelo.js', 'spotify.js', 'imagen.js', 'sw.js']) FILES['/' + f] = [f, (f.endsWith('js') ? 'text/javascript' : 'text/css') + '; charset=utf-8'];
 for (const f of ['barlow-latin-400-normal', 'barlow-latin-500-normal', 'barlow-latin-600-normal', 'barlow-condensed-latin-600-normal', 'barlow-condensed-latin-700-normal']) FILES[`/fuentes/${f}.woff2`] = [`fuentes/${f}.woff2`, 'font/woff2'];
@@ -80,8 +80,11 @@ function plantPacks(u, sd) { // paquetes de entrenamientos: van a «Entrenar por
 function plantPrograms(u, sd) { // planes de más (programs): se añaden a «Mis planes» una sola vez, sin cambiar «Tu plan»
   for (const k of sd?.programs || []) {
     if (!k?.id || (u.seeds || []).includes(k.id)) continue; u.settings ||= {};
-    const p = { id: 'semilla-' + k.id, ...JSON.parse(JSON.stringify(k.program)) }; u.settings.programs = [...(u.settings.programs || []).filter(x => x.id !== p.id), p];
-    if (!u.settings.progActive) u.settings.progActive = p.id;
+    const p = { id: 'semilla-' + k.id, ...JSON.parse(JSON.stringify(k.program)) }, L = u.settings.programs || [];
+    const old = k.replaces && L.find(x => x.id === 'semilla-' + k.replaces); // una versión anterior del mismo plan: se actualiza conservando lo hecho y las fechas
+    if (old) for (const x of p.s) { const o = (old.s || []).find(y => y.w === x.w && !y.x) ; if (o) for (const f of ['date', 'done', 'moved']) if (o[f] !== undefined) x[f] = o[f]; }
+    u.settings.programs = [...L.filter(x => x.id !== p.id && x !== old), p];
+    if (!u.settings.progActive || (old && u.settings.progActive === old.id)) u.settings.progActive = p.id;
     u.seeds = [...(u.seeds || []), k.id]; save(); console.log('Plan preparado añadido a una cuenta:', k.id);
   }
 }
