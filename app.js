@@ -560,7 +560,7 @@ function openPower(plan, sim = false, prev = null, pct = 60) {
   demo = !!sim; finishing = false; const ftp = prev ? prev.ftp : cfg.ftp;
   ride = new C.PowerRide(plan ? plan.blocks : null, { rider: cfg.rider, bike: cfg.bike, ftp, pct, sim: demo, warp: demo ? +$('warp').value : 1, fcMax: cfg.fcMax || 185 });
   if (plan?.blocks.some(b => b.hz) && !cfg.fcMax) toast('Uso 185 ppm como pulso máximo. Pon el tuyo en tu perfil para que las zonas sean exactas.'); if (plan?.blocks.some(b => b.hz) && !sim && !hrm.ok) toast('Conecta el pulsómetro: en los bloques por pulso, la bici ajusta los vatios según tu pulso.');
-  if (prev) { rec = prev; ride.samples = prev.samples; ride.pauses = prev.pauses || []; ride.d = last(prev.samples).d; ride.el = prev.el ?? prev.samples.length; ride.adj = prev.adj ?? ride.adj; const p = last(ride.pauses); if (!p || p[1] != null) ride.pauses.push([last(prev.samples).t + 1000, null]); }
+  if (prev) { rec = prev; ride.samples = prev.samples; ride.pauses = prev.pauses || []; ride.d = last(prev.samples).d; ride.el = prev.el ?? prev.samples.length; ride.adj = prev.adj ?? ride.adj; if (prev.ftpT) { ride.ftpT = prev.ftpT; ride.cfg.ftp = prev.ftpT.ftp; } const p = last(ride.pauses); if (!p || p[1] != null) ride.pauses.push([last(prev.samples).t + 1000, null]); }
   else rec = { id: uid(), kind: 'power', name: plan ? plan.name : 'Entreno libre por potencia', plan: plan ? { name: plan.name, blocks: plan.blocks, ...(plan.sp ? { sp: plan.sp } : {}) } : null, ftp, demo, state: 'live', start: 0, samples: ride.samples, pauses: ride.pauses, ...(plan?.ps ? { ps: plan.ps } : {}), ...(plan?.pp ? { pp: plan.pp } : {}), ...(plan?.sid ? { sid: plan.sid } : {}) };
   $('home').hidden = $('sum').hidden = true; $('ride').hidden = false; if (demo) live.gear = null; gearPlace(); gearPaint(); $('ride').className = 'pw'; $('warpL').hidden = !demo; $('bSkip').hidden = !plan; $('adjL').textContent = plan ? 'Intensidad' : 'Objetivo'; $('pL1').textContent = plan ? 'Queda del bloque' : 'Trabajo'; lastBlock = ride.block()?.i; $('rName').textContent = rec.name; if (!prev && plan?.test) rec.test = true;
   const sp = pwMus() === 'spotify'; $('ride').classList.toggle('consp', sp); drawPower.cd = -1; $('cdn').hidden = true; // un solo reproductor: Spotify (con la lista del entreno, si tiene) o la música de Cota
@@ -664,8 +664,8 @@ const zone = p => p < 56 ? '#7d7d7d' : p < 76 ? '#3b82b8' : p < 91 ? '#4fa362' :
 function blocks(cv, segs, ftp, trace = null, pos = null, minSpan = 0, left = 0) {
   const [x, W, h] = ctx2(cv), w = W - left, total = Math.max(minSpan, segs.reduce((t, b) => t + b.s, 0)) || 1, top = Math.max(125, ...segs.map(b => b.p + 12)), Y = p => h - Math.min(p, top) / top * (h - 8); let a = 0;
   x.font = '600 17px "Barlow Condensed",sans-serif'; x.textAlign = 'center';
-  for (const b of segs) { const X = left + a / total * w, bw = b.s / total * w; x.fillStyle = zone(b.p); x.globalAlpha = pos != null && a + b.s <= pos ? .55 : 1; x.fillRect(X, Y(b.p), Math.max(1, bw - (bw > 4 && !b.run ? 1.5 : 0)), h); x.globalAlpha = 1; if (bw > 46 && !b.run) { const up = Y(b.p) - 7 < 16; x.fillStyle = up ? '#000' : '#fff'; x.fillText(b.hz ? 'Z' + b.hz + ' pulso' : Math.round(b.p) + ' %', X + bw / 2, up ? Y(b.p) + 20 : Y(b.p) - 7); } if (b.hz && !b.run) { x.fillStyle = 'rgba(255,90,77,.9)'; x.fillRect(X, h - 5, Math.max(1, bw - 1.5), 5); }
-    if (b.pos === 'pie' && bw > 2) { const y0 = Y(b.p), bh = h - y0; x.save(); x.beginPath(); x.rect(X, y0, Math.max(1, bw - 1.5), bh); x.clip(); x.strokeStyle = 'rgba(0,0,0,.32)'; x.lineWidth = 4; x.beginPath(); for (let k = -bh; k < bw + bh; k += 14) { x.moveTo(X + k, h); x.lineTo(X + k + bh, y0); } x.stroke(); x.restore(); if (bw > 58 && bh > 48) { x.fillStyle = '#000'; x.font = '700 15px "Barlow Condensed",sans-serif'; x.fillText('DE PIE', X + bw / 2, h - 10); x.font = '600 17px "Barlow Condensed",sans-serif'; } } // de pie: rayado
+  for (const b of segs) { const X = left + a / total * w, bw = b.s / total * w; x.fillStyle = zone(b.p); x.globalAlpha = pos != null && a + b.s <= pos ? .55 : 1; x.fillRect(X, Y(b.p), Math.max(1, bw - (bw > 4 && !b.run ? 1.5 : 0)), h); x.globalAlpha = 1; if (bw > 46 && !b.run) { const up = Y(b.p) - 7 < 16; x.fillStyle = up ? '#000' : '#fff'; x.fillText(b.man ? 'A tope' : b.hz ? 'Z' + b.hz + ' pulso' : Math.round(b.p) + ' %', X + bw / 2, up ? Y(b.p) + 20 : Y(b.p) - 7); } if (b.hz && !b.run) { x.fillStyle = 'rgba(255,90,77,.9)'; x.fillRect(X, h - 5, Math.max(1, bw - 1.5), 5); }
+    if ((b.pos || b.sw) && bw > 2) for (const [s0, s1] of C.pieSpans(b, b.o || 0, b.s)) { const sx = X + s0 / total * w, sw = (s1 - s0) / total * w, y0 = Y(b.p), bh = h - y0; if (sw < .8) continue; x.save(); x.beginPath(); x.rect(sx, y0, Math.max(1, Math.min(sw, X + bw - 1.5 - sx)), bh); x.clip(); x.strokeStyle = 'rgba(0,0,0,.32)'; x.lineWidth = 4; x.beginPath(); for (let k = -bh; k < sw + bh; k += 14) { x.moveTo(sx + k, h); x.lineTo(sx + k + bh, y0); } x.stroke(); x.restore(); if (sw > 58 && bh > 48) { x.fillStyle = '#000'; x.font = '700 15px "Barlow Condensed",sans-serif'; x.fillText('DE PIE', sx + sw / 2, h - 10); x.font = '600 17px "Barlow Condensed",sans-serif'; } } // de pie: rayado, también en los saltos dentro del bloque
     a += b.s; }
   x.setLineDash([6, 5]); x.strokeStyle = '#ffffffb0'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(left, Y(100)); x.lineTo(W, Y(100)); x.stroke(); x.setLineDash([]); x.textAlign = 'right'; x.fillStyle = '#fff'; if (h > 150) x.fillText('FTP', W - 8, Y(100) - 6);
   if (trace && trace.length > 1) { const st = Math.max(1, Math.round(trace.length / w * 2)), line = (c, lw) => { x.strokeStyle = c; x.lineWidth = lw; x.lineJoin = 'round'; x.beginPath(); for (let i = 0; i < trace.length; i += st) { let q = 0, k = 0; for (let j = i; j < Math.min(trace.length, i + st); j++) { q += trace[j].p; k++; } x.lineTo(left + i / total * w, Y(q / k / ftp * 100)); } x.stroke(); }; line('#000', 6); line('#fff', 2.5); }
@@ -676,22 +676,25 @@ function blocks(cv, segs, ftp, trace = null, pos = null, minSpan = 0, left = 0) 
 }
 const doneSegs = (s, ftp, run) => { const o = []; for (const q of s) { const l = last(o); if (l && (l.tg === q.tg || (q.th && l.th)) && l.b === q.b) { l.s++; if (q.th) l.p = (l.p * (l.s - 1) + q.tg / ftp * 100) / l.s; } else o.push({ s: 1, tg: q.tg, th: q.th, b: q.b, p: q.tg / ftp * 100, run }); } return o; };
 const pwPct = () => cfg.pwUnit === 'pct' && !!ride?.cfg?.ftp; // mostrar la potencia como % de tu FTP
-const posOf = q => q?.pos === 'pie'; // postura del bloque: de pie (salto) o sentado
+const posOf = q => C.pieAt(q, 0); // postura con la que empieza el bloque: de pie (salto) o sentado. Con sw, cambia dentro del bloque
 function vpLabel() { const l = $('vP').previousElementSibling, t = ride?.flat && pwPct() ? 'Potencia, % de tu FTP' : 'Potencia, W'; if (l.textContent !== t) l.textContent = t; }
 function drawPower(set, kv, r, n) {
   const b = ride.block(), ftp = ride.cfg.ftp, w = ride.watts(), km = ride.d / 1000, pc = pwPct(), P = ride.plan, A = ride.adj / 100;
   const tgt = pp => pc ? nf(pp) + ' %' : nf(ftp * pp / 100) + ' W';
-  set('pW', tgt(ride.pct())); set('pPct', pc ? `${nf(w)} W, con tu FTP de ${nf(ftp)} W` : `${nf(ride.pct())} % de tu FTP (${nf(ftp)} W)`);
+  const man = ride.manual(); set('pW', man ? 'A tope' : tgt(ride.pct())); set('pPct', man ? 'Carga a mano: súbela con los botones de la bici' : pc ? `${nf(w)} W, con tu FTP de ${nf(ftp)} W` : `${nf(ride.pct())} % de tu FTP (${nf(ftp)} W)`);
+  if (ride.ftpT && !rec.ftpT) { rec.ftpT = ride.ftpT; toast(`Test hecho: ${nf(ride.ftpT.avg)} W de media en 5 minutos. Tu FTP queda en ${nf(ride.ftpT.ftp)} W y los bloques que quedan van con él.`); persist(); }
   const ht = ride.hrTarget(); $('pHr').hidden = !ht; if (ht) { set('pHr', `Pulso ${ht.bpm} ppm, zona ${ht.z} (${ht.lo}-${ht.hi})`); const h = r.h; $('pHr').style.color = !h ? '' : h < ht.lo ? 'var(--soft)' : h > ht.hi ? 'var(--bad)' : 'var(--ok)'; }
   let cd = 0, nx = null, pw = '', frac = 0, pos = false;
   if (b) {
-    const q = P[b.i]; pos = posOf(q); nx = P[b.i + 1] || null; frac = C.clamp(b.left / Math.max(1, b.end - b.start), 0, 1);
-    if (nx && posOf(nx) !== pos && ride.state === 'riding' && b.left > 0 && b.left <= 10) pw = posOf(nx) ? 'Prepárate para ponerte de pie' : 'Prepárate para sentarte'; // avisa del cambio de postura aunque la potencia no suba
+    const q = P[b.i], tb = ride.el - b.start, si = C.swIn(q, tb); pos = C.pieAt(q, tb); nx = P[b.i + 1] || null; frac = C.clamp(b.left / Math.max(1, b.end - b.start), 0, 1);
+    if (ride.state === 'riding' && b.left > 0) { // avisa del cambio de postura aunque la potencia no suba: 10 s antes si es al cambiar de bloque, 5 s si es un salto dentro del bloque
+      if (si < b.left && si <= 5) pw = pos ? 'Prepárate para sentarte' : 'Prepárate para ponerte de pie';
+      else if (b.left <= 10 && nx && posOf(nx) !== C.pieAt(q, q.s - .5)) pw = posOf(nx) ? 'Prepárate para ponerte de pie' : 'Prepárate para sentarte'; }
     set('pBkN', `Bloque ${b.i + 1} de ${P.length}`); $('pPos').hidden = false; set('pPos', pos ? 'De pie' : 'Sentado'); $('pPos').classList.toggle('up', pos); $('posB').hidden = !pos; set('posB', 'De pie'); $('posB').classList.add('up');
     set('pLeft', hms(Math.ceil(b.left))); set('pTot', hms(Math.ceil(ride.length - ride.el)));
-    set('pNext', nx ? `${nx.hz ? 'Pulso en zona ' + nx.hz : tgt(nx.p * A)} durante ${hms(nx.s)}` : 'Fin del entreno');
-    set('pNextC', nx ? [nx.c ? `a ${nx.c} rpm` : '', posOf(nx) ? 'de pie' : pos ? 'sentado' : ''].filter(Boolean).join(', ') : '');
-    const up = nx && !nx.hz && !q.hz && nx.p > q.p; // la cuenta atrás solo avisa cuando el siguiente bloque es más duro
+    set('pNext', nx ? `${nx.man ? 'Test a tope' : nx.hz ? 'Pulso en zona ' + nx.hz : tgt(nx.p * A)} durante ${hms(nx.s)}` : 'Fin del entreno');
+    set('pNextC', nx ? [nx.c ? `a ${nx.c} rpm` : '', nx.sw ? `saltos cada ${nx.sw} s` : posOf(nx) ? 'de pie' : pos ? 'sentado' : '', nx.man ? 'carga a mano' : ''].filter(Boolean).join(', ') : '');
+    const up = nx && !nx.hz && !q.hz && (nx.p > q.p || nx.man); // la cuenta atrás solo avisa cuando el siguiente bloque es más duro
     if (cfg.cdown !== false && up && ride.state === 'riding' && !ride.auto && b.left > 0 && b.left <= 5) cd = Math.ceil(b.left);
   } else { set('pBkN', ''); set('pPos', ''); $('pPos').hidden = $('posB').hidden = true; kv('pLeft', nf(ride.samples.reduce((t, q) => t + q.p, 0) / 1000), 'kJ'); set('pNext', 'Libre'); set('pNextC', ''); set('pTot', 'Libre'); }
   set('posW', pw); $('posW').hidden = !pw;
@@ -701,15 +704,15 @@ function drawPower(set, kv, r, n) {
   for (const e of [$('pBar'), $('kBar')]) { e.hidden = !b; e.firstElementChild.style.width = (frac * 100).toFixed(1) + '%'; e.classList.toggle('end', !!b && b.left <= 10); }
   /* La potencia en color: verde dentro del ±5 % del objetivo, ámbar si te quedas corto y rojo si te pasas */
   const p3 = draw.p3 || 0, tw = ride.watts(), qb = b && P[b.i], big = panelF()[0], bigE = PWK.includes(big) || big === 'pct' ? $(PF_BASE[big] || 'pf-' + big) : null;
-  const pcol = b && !qb.hz && ride.state === 'riding' && tw > 0 && p3 >= 20 ? (p3 < tw * .95 ? 'lo' : p3 > tw * 1.05 ? 'hi' : 'ok') : '', COL = { ok: 'var(--ok)', lo: 'var(--warn)', hi: 'var(--bad)' };
+  const pcol = b && !qb.hz && !man && ride.state === 'riding' && tw > 0 && p3 >= 20 ? (p3 < tw * .95 ? 'lo' : p3 > tw * 1.05 ? 'hi' : 'ok') : '', COL = { ok: 'var(--ok)', lo: 'var(--warn)', hi: 'var(--bad)' };
   for (const e of [$('vP'), ...document.querySelectorAll('#lft .pfx b')]) { const c = e === bigE ? COL[pcol] || '' : ''; if (e.style.color !== c) e.style.color = c; }
   drawPower.pcol = bigE || cfg.pwClase ? pcol : '';
-  if (cd !== drawPower.cd) { drawPower.cd = cd; const o = $('cdn'); o.hidden = !cd; if (cd) { set('cdnN', String(cd)); set('cdnT', `Sube a ${tgt(nx.p * A)}${posOf(nx) ? ', de pie' : ''}`); o.classList.remove('go'); void o.offsetWidth; o.classList.add('go'); } }
+  if (cd !== drawPower.cd) { drawPower.cd = cd; const o = $('cdn'); o.hidden = !cd; if (cd) { set('cdnN', String(cd)); set('cdnT', nx.man ? 'Test de 5 minutos: a tope, carga a mano' : `Sube a ${tgt(nx.p * A)}${posOf(nx) ? ', de pie' : ''}`); o.classList.remove('go'); void o.offsetWidth; o.classList.add('go'); } }
   const ct = ride.cadence(), cc = Math.round(r.c || 0), dc = ct && cc >= 30 ? cc - ct : 0; $('pCadB').hidden = !ct; $('pDB').hidden = !!b; // la distancia solo en el entreno libre
   set('pCad', ct ? ct + ' rpm' : ''); set('pCadH', !ct ? '' : cc < 30 ? '' : dc < -3 ? 'Sube la cadencia' : dc > 3 ? 'Baja la cadencia' : 'Bien'); $('pCad').style.color = !ct || cc < 30 ? '' : Math.abs(dc) > 3 ? 'var(--bad)' : 'var(--ok)';
   set('vT', hms(n)); if (b) set('pD', ''); else kv('pD', nf(km, 2), 'km'); $('adjO').textContent = nf(ride.adj) + ' %';
   /* Modo clase: tres datos enormes */
-  set('kPl', pc ? 'Potencia, % de tu FTP' : 'Potencia, W'); set('kPv', pc ? nf(p3 / ftp * 100) + ' %' : nf(p3)); set('kPs', b && qb.hz ? `Pulso en zona ${qb.hz}` : `Objetivo ${tgt(ride.pct())}`); $('kPv').style.color = COL[pcol] || '';
+  set('kPl', pc ? 'Potencia, % de tu FTP' : 'Potencia, W'); set('kPv', pc ? nf(p3 / ftp * 100) + ' %' : nf(p3)); set('kPs', man ? 'A tope, carga a mano' : b && qb.hz ? `Pulso en zona ${qb.hz}` : `Objetivo ${tgt(ride.pct())}`); $('kPv').style.color = COL[pcol] || '';
   set('kCv', nf(cc)); set('kCs', ct ? `Objetivo ${ct} rpm` : 'Cadencia libre'); $('kCv').style.color = $('pCad').style.color; drawPower.ccol = !ct || cc < 30 ? '' : Math.abs(dc) > 3 ? 'hi' : 'ok';
   set('kTl', b ? 'Queda del bloque' : 'Tiempo'); set('kTv', b ? hms(Math.ceil(b.left)) : hms(n)); set('kTs', b ? `Bloque ${b.i + 1} de ${P.length}, ${pos ? 'de pie' : 'sentado'}` : 'Entreno libre');
   blocks($('pv'), pvSegs(), ftp, ride.samples, n); say(set, 'Pulsa Empezar');
@@ -718,7 +721,9 @@ function clsApply() { const on = !!cfg.pwClase && !!ride?.flat; $('ride').classL
 $('bEase').onclick = () => { if (!ride?.flat || ride.ease) return; const b = ride.block(), ct = (b && ride.plan[b.i].c) || 90; ride.ease = true; ride.easeTo = Math.round(ct * .9); lastSent = null; toast(`Carga suelta. Vuelve cuando llegues a ${ride.easeTo} rpm.`); draw(true); };
 $('bCls').onclick = () => { cfg.pwClase = !cfg.pwClase; saveCfg('pwClase'); clsApply(); };
 function pvSegs() {
-  const b = ride.block(), ftp = ride.cfg.ftp, n = ride.samples.length, past = doneSegs(ride.samples, ftp, true).map(q => ride.plan?.[q.b]?.pos ? { ...q, pos: ride.plan[q.b].pos } : q), fut = !b ? [{ s: Math.max(60, 600 - n, n * .12), p: ride.pct() }] : ride.plan.slice(b.i).map((q, i) => ({ s: i ? q.s : b.left, p: i || !q.hz ? q.p * (q.hz ? 1 : ride.adj / 100) : ride.pct(), hz: q.hz, pos: q.pos })).filter(q => q.s > 0);
+  const b = ride.block(), ftp = ride.cfg.ftp, n = ride.samples.length, seen = {}, PS = q => q ? { pos: q.pos, sw: q.sw, so: q.so, man: q.man } : {};
+  const past = doneSegs(ride.samples, ftp, true).map(q => { const o = seen[q.b] || 0; seen[q.b] = o + q.s; const pl = ride.plan?.[q.b]; return pl && (pl.pos || pl.sw || pl.man) ? { ...q, ...PS(pl), o } : q; });
+  const fut = !b ? [{ s: Math.max(60, 600 - n, n * .12), p: ride.pct() }] : ride.plan.slice(b.i).map((q, i) => ({ s: i ? q.s : b.left, p: i || !q.hz ? q.p * (q.hz ? 1 : ride.adj / 100) : ride.pct(), hz: q.hz, man: q.man, ...PS(q), o: i ? 0 : q.s - b.left })).filter(q => q.s > 0);
   return past.concat(fut);
 }
 /* Panel a tu gusto: qué datos se ven durante el entreno, en qué orden y a qué tamaño. El primero va en grande */
@@ -759,7 +764,7 @@ function draw(force) {
   const set = (id, t) => { if ($(id).textContent !== t) $(id).textContent = t; };
   const p3 = live.hist.length && ride.state !== 'ready' || !demo ? live.hist.reduce((a, b) => a + b[1], 0) / (live.hist.length || 1) : 0;
   draw.p3 = p3; set('vP', ride.flat && pwPct() ? nf(p3 / ride.cfg.ftp * 100) + ' %' : nf(p3)); vpLabel(); set('vC', nf(r.c || 0)); set('vH', r.h ? String(r.h) : '--'); set('vV', nf(ride.v * 3.6, 1)); panelVals(r, q, p3);
-  if (n && (force || n !== draw.n)) { draw.n = n; const m = C.summarize(s); set('vPa', ride.flat && pwPct() ? `Objetivo ${nf(ride.pct())} %. Media ${nf(m.avgP / ride.cfg.ftp * 100)} %` : (ride.flat ? `Objetivo ${nf(ride.watts())}. ` : '') + `Media ${nf(m.avgP)}`); set('vHa', m.avgH ? `Media ${nf(m.avgH)}` : ''); set('vVa', `Media ${nf(m.avgV * 3.6, 1)}`); } else if (!n) for (const k of ['vPa', 'vHa', 'vVa']) set(k, '');
+  if (n && (force || n !== draw.n)) { draw.n = n; const m = C.summarize(s); set('vPa', ride.flat && ride.manual() ? `A tope. Media ${nf(m.avgP)}` : ride.flat && pwPct() ? `Objetivo ${nf(ride.pct())} %. Media ${nf(m.avgP / ride.cfg.ftp * 100)} %` : (ride.flat ? `Objetivo ${nf(ride.watts())}. ` : '') + `Media ${nf(m.avgP)}`); set('vHa', m.avgH ? `Media ${nf(m.avgH)}` : ''); set('vVa', `Media ${nf(m.avgV * 3.6, 1)}`); } else if (!n) for (const k of ['vPa', 'vHa', 'vVa']) set(k, '');
   const kv = (id, v, u) => { const h = `${v} <i>${u}</i>`; if ($(id)._h !== h) { $(id)._h = h; $(id).innerHTML = h; } };
   if (ride.flat) return drawPower(set, kv, r, n);
   kv('kDone', nf((d - ride.o.d) / 1000, 2), 'km'); kv('kLeft', nf((rt.total - d) / 1000, 2), 'km'); kv('uDone', nf(q.up - ride.o.up), 'm'); kv('uLeft', nf(Math.max(0, Math.round(rt.gain) - Math.round(q.up))), 'm'); set('vT', hms(n));
@@ -892,6 +897,7 @@ const GOALTX = { ftp: 'Series de sweet spot, umbral y VO2 máx., un test cada 4 
 /* Planes de la cuenta: varios, cada uno con sus actividades. El activo es «Tu plan» del inicio y el del correo semanal */
 const progs = () => cfg.programs ||= [], prog = () => progs().find(p => p.id === cfg.progActive) || null, saveProgs = () => { saveCfg('programs'); saveCfg('progActive'); };
 const today = () => Planes.ymd(Date.now());
+const guideA = (P, x) => P.guide && x?.w ? `<a class="btn quiet" href="${esc(P.guide)}#s${x.w}" target="_blank" rel="noopener">Guía de la clase</a>` : ''; // planes con guía: lo que se busca en cada clase
 function drawProgram(routes) {
   const P = prog(), box = $('planBox'); box.textContent = ''; if (!self.Planes) return;
   if (!P) { $('planLine').textContent = 'Un calendario de sesiones para tu objetivo, que se reajusta si te saltas un día.'; box.innerHTML = `<div class="pgNo"><div><h3>Crea tu plan</h3><p class="soft">Elige objetivo, semanas y días, y Cota te dice qué toca cada día: series, fondo, pulso o una ruta.</p></div><button class="main">${ico('i-plus')}Crear un plan</button></div>`; box.querySelector('button').onclick = progNew; return; }
@@ -902,15 +908,15 @@ function drawProgram(routes) {
   const el = document.createElement('div'); el.className = 'pgNow';
   if (now && !now.done) {
     const r = now.t === 'ruta' ? pickRoute(routes, now) : null, b = Planes.blocksFor(now);
-    el.innerHTML = `<div><small>Hoy toca</small><h3>${esc(Planes.nameOf(now))}</h3><p class="soft">${now.t === 'ruta' ? (r ? `Propuesta: ${esc(r.name)}, ${nf(build(r).total / 1000, 1)} km y ${nf(build(r).gain)} m.` : 'Elige una ruta con esa distancia.') : `${hm(planTime(b))}. ${esc(Planes.textOf(now))}`}${now.moved ? ` Movida desde el ${esc(Planes.fecha(now.moved))}.` : ''}</p><div class="row">${PREVIEW ? '' : `<button class="main" data-a="go">${ico('i-play')}Empezar</button>`}<button data-a="sim">Simular</button>${r ? '<button data-a="card">Ver ruta</button>' : ''}</div></div>${b ? '<canvas></canvas>' : ''}`;
-    for (const k of el.querySelectorAll('[data-a]')) k.onclick = () => { const a = k.dataset.a; if (r) { if (a === 'card') return routeCard(r); return openRide(r, a === 'sim', null, 0, { ps: now.date }); } openPower({ name: Planes.nameOf(now), blocks: b, ps: now.date, pp: P.id, sid: now.id, test: now.t === 'test' || undefined }, a === 'sim'); };
+    el.innerHTML = `<div><small>Hoy toca</small><h3>${esc(Planes.nameOf(now))}</h3><p class="soft">${now.t === 'ruta' ? (r ? `Propuesta: ${esc(r.name)}, ${nf(build(r).total / 1000, 1)} km y ${nf(build(r).gain)} m.` : 'Elige una ruta con esa distancia.') : `${hm(planTime(b))}. ${esc(Planes.textOf(now))}`}${now.moved ? ` Movida desde el ${esc(Planes.fecha(now.moved))}.` : ''}</p><div class="row">${PREVIEW ? '' : `<button class="main" data-a="go">${ico('i-play')}Empezar</button>`}<button data-a="sim">Simular</button>${r ? '<button data-a="card">Ver ruta</button>' : ''}${guideA(P, now)}</div></div>${b ? '<canvas></canvas>' : ''}`;
+    for (const k of el.querySelectorAll('[data-a]')) k.onclick = () => { const a = k.dataset.a; if (r) { if (a === 'card') return routeCard(r); return openRide(r, a === 'sim', null, 0, { ps: now.date }); } openPower({ name: Planes.nameOf(now), blocks: b, ps: now.date, pp: P.id, sid: now.id, test: now.t === 'test' || undefined, ...(now.sp ? { sp: now.sp } : {}) }, a === 'sim'); };
   } else el.innerHTML = `<div><small>Hoy</small><h3>${now?.done ? 'Sesión hecha' : 'Descanso'}</h3><p class="soft">${next ? `La próxima: ${esc(Planes.fecha(next.date))}, ${esc(Planes.nameOf(next).replace(/\.$/, ''))}.` : 'No quedan sesiones.'}</p></div>`;
   box.append(el); if (now && !now.done && el.querySelector('canvas')) blocks(el.querySelector('canvas'), Planes.blocksFor(now), cfg.ftp || 1);
   const mon = Planes.addDays(t, -Planes.dow(t)), wk = document.createElement('ol'); wk.className = 'pgWk'; wk.setAttribute('aria-label', 'Esta semana');
   for (let i = 0; i < 7; i++) { const d = Planes.addDays(mon, i), x = P.s.find(q => q.date === d && (!q.x || q.done)) || P.s.find(q => q.date === d), st = !x ? 'rest' : x.done ? 'ok' : x.x ? 'skip' : d < t ? 'skip' : d === t ? 'today' : 'next';
     wk.insertAdjacentHTML('beforeend', `<li class="${st}${d === t ? ' hoy' : ''}"><small>${Planes.DIAS[i].slice(0, 3)} ${+d.slice(8)}</small><b>${x ? esc(Planes.nameOf(x).replace(/^Ruta de unos /, 'Ruta ')) : d < P.start ? '<span>Antes del plan</span>' : d > P.end ? '<span>Plan terminado</span>' : 'Descanso'}</b><span>${!x ? '' : x.done ? 'Hecha' : x.x ? 'Saltada' : x.t === 'ruta' ? x.km + ' km' : x.m + ' min'}</span></li>`); }
   box.append(wk);
-  const act = document.createElement('div'); act.className = 'row'; act.innerHTML = '<button data-a="all">Ver el plan completo</button><button class="quiet" data-a="del">Borrar el plan</button>'; box.append(act);
+  const act = document.createElement('div'); act.className = 'row'; act.innerHTML = `<button data-a="all">Ver el plan completo</button>${P.guide ? `<a class="btn" href="${esc(P.guide)}" target="_blank" rel="noopener">Guía del plan</a>` : ''}<button class="quiet" data-a="del">Borrar el plan</button>`; box.append(act);
   act.querySelector('[data-a=all]').onclick = () => progAll(routes); act.querySelector('[data-a=del]').onclick = async () => { if (await ask('¿Borrar tu plan? Los entrenos hechos se quedan.')) { delProg(P.id); home(); } };
 }
 /* Pulso bajo el perfil, en el mismo tramo y a la misma escala: cada punto del pulso queda justo debajo del trozo de perfil donde lo tuviste */
@@ -1027,7 +1033,7 @@ function planSpan(P) { const d = P.s.map(x => x.date).sort(); if (!d.length) ret
 function drawMyPlans(plans) {
   mp.plans = plans || mp.plans; const L = progs(), P = mpPlan(), box = $('mpRail'), t = today(); box.textContent = ''; mp.sel = P?.id || null;
   $('mpSel').innerHTML = L.map(p => `<option value="${esc(p.id)}">${esc(p.title || Planes.GOALS[p.goal] || 'Plan')}${p.id === cfg.progActive ? ' (tu plan)' : ''}</option>`).join(''); $('mpSel').value = P?.id || ''; $('mpSel').hidden = !L.length;
-  $('mpAdd').hidden = $('mpOpt').hidden = !P;
+  $('mpAdd').hidden = $('mpOpt').hidden = !P; $('mpGuide').hidden = !P?.guide; if (P?.guide) $('mpGuide').href = P.guide;
   if (!P) { $('mpLine').textContent = 'Crea un plan y mete en él los entrenamientos por potencia de cada día.'; const el = document.createElement('button'); el.className = 'card add'; el.innerHTML = ico('i-plus') + '<span>Crear un plan<br><small>vacío o hecho por Cota</small></span>'; el.onclick = newPlan; box.append(el); return; }
   const s = P.s.slice().sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0), done = s.filter(x => x.done).length;
   $('mpLine').textContent = s.length ? `${s.length} ${s.length === 1 ? 'actividad' : 'actividades'}, ${done} ${done === 1 ? 'hecha' : 'hechas'}${P.id === cfg.progActive ? '. Es «Tu plan» del inicio.' : '.'}` : 'Este plan aún no tiene actividades.';
@@ -1056,13 +1062,13 @@ $('mpOpt').onclick = () => {
   };
 };
 function actCard(P, x) {
-  const b = Planes.blocksFor(x), t = today(), d = sheet(`${b ? '<canvas></canvas>' : ''}<div><p class="soft" style="margin:0">${esc(P.title || Planes.GOALS[P.goal] || 'Plan')}</p><h2>${esc(Planes.nameOf(x))}</h2><div class="facts"><span><b>${esc(fechaL(x.date))}</b>${x.date === t ? 'hoy' : ''}</span>${b ? `<span><b>${hm(planTime(b))}</b>duración</span><span><b>${b.length}</b>bloques</span>` : ''}</div>${Planes.textOf(x) ? `<p>${esc(Planes.textOf(x))}</p>` : ''}${x.done ? '<p class="soft">Hecha.</p>' : ''}<div class="row">${x.t === 'ruta' ? '' : startBtns}<button data-a="ed">Cambiar</button><button class="quiet" data-a="del">Quitar del plan</button></div></div>`);
+  const b = Planes.blocksFor(x), t = today(), d = sheet(`${b ? '<canvas></canvas>' : ''}<div><p class="soft" style="margin:0">${esc(P.title || Planes.GOALS[P.goal] || 'Plan')}</p><h2>${esc(Planes.nameOf(x))}</h2><div class="facts"><span><b>${esc(fechaL(x.date))}</b>${x.date === t ? 'hoy' : ''}</span>${b ? `<span><b>${hm(planTime(b))}</b>duración</span><span><b>${b.length}</b>bloques</span>` : ''}</div>${Planes.textOf(x) ? `<p>${esc(Planes.textOf(x))}</p>` : ''}${x.done ? '<p class="soft">Hecha.</p>' : ''}<div class="row">${x.t === 'ruta' ? '' : startBtns}${guideA(P, x)}<button data-a="ed">Cambiar</button><button class="quiet" data-a="del">Quitar del plan</button></div></div>`);
   if (b) blocks(d.querySelector('canvas'), b, cfg.ftp || 1);
   for (const k of d.querySelectorAll('[data-a]')) k.onclick = async () => {
     const a = k.dataset.a;
     if (a === 'ed') { d.close(); return actDialog(P, x); }
     if (a === 'del') { if (!await ask(`¿Quitar «${Planes.nameOf(x)}» del ${fechaL(x.date)}?`)) return; P.s = P.s.filter(q => q !== x); saveProgs(); d.close(); return home(); }
-    d.close(); openPower({ name: Planes.nameOf(x), blocks: b, ps: x.date, pp: P.id, sid: x.id, test: x.t === 'test' || undefined }, a === 'sim');
+    d.close(); openPower({ name: Planes.nameOf(x), blocks: b, ps: x.date, pp: P.id, sid: x.id, test: x.t === 'test' || undefined, ...(x.sp ? { sp: x.sp } : {}) }, a === 'sim');
   };
 }
 /* Añadir o cambiar una actividad: una sesión tipo (con sus minutos), uno de tus entrenamientos o uno de la biblioteca */
@@ -1194,7 +1200,7 @@ function freeCard() {
 }
 const rpmOf = b => { const c = b.map(q => q.c).filter(Boolean); if (!c.length) return ''; const a = Math.min(...c), z = Math.max(...c); return `<span><b>${a === z ? a : a + '-' + z}</b>rpm</span>`; };
 function planCard(p) {
-  const lib = p.id.startsWith('l-'), t = planTime(p.blocks), d = sheet(`<canvas></canvas><div><h2>${esc(p.name)}</h2><div class="facts"><span><b>${hm(t)}</b>${p.test ? 'como mucho' : ''}</span><span><b>${p.blocks.length}</b>bloques</span>${cfg.ftp ? `<span><b>${nf(Math.max(...p.blocks.map(b => b.p)) * cfg.ftp / 100)}</b>W en el más duro</span>` : ''}${rpmOf(p.blocks)}${p.blocks.some(b => b.pos === 'pie') ? `<span><b>${p.blocks.filter(b => b.pos === 'pie').length}</b>de pie</span>` : ''}</div>${p.text ? `<p>${esc(p.text)}</p>` : ''}${p.sp ? `<p><a href="https://open.spotify.com/playlist/${encodeURIComponent(p.sp)}" target="_blank" rel="noopener">Abrir su lista en Spotify</a></p>` : ''}<div class="row">${startBtns}<button data-a="ed">${lib ? 'Copiar y editar' : 'Editar'}</button><button data-a="img">Imagen</button>${PREVIEW ? '' : '<button data-a="send">Enviar</button>'}${lib ? '' : '<button class="quiet" data-a="del">Borrar</button>'}</div></div>`);
+  const lib = p.id.startsWith('l-'), t = planTime(p.blocks), d = sheet(`<canvas></canvas><div><h2>${esc(p.name)}</h2><div class="facts"><span><b>${hm(t)}</b>${p.test ? 'como mucho' : ''}</span><span><b>${p.blocks.length}</b>bloques</span>${cfg.ftp ? `<span><b>${nf(Math.max(...p.blocks.map(b => b.p)) * cfg.ftp / 100)}</b>W en el más duro</span>` : ''}${rpmOf(p.blocks)}${p.blocks.some(b => b.pos === 'pie' || b.sw) ? `<span><b>${hm(p.blocks.reduce((t, b) => t + C.pieTime(b), 0))}</b>de pie</span>` : ''}</div>${p.text ? `<p>${esc(p.text)}</p>` : ''}${p.sp ? `<p><a href="https://open.spotify.com/playlist/${encodeURIComponent(p.sp)}" target="_blank" rel="noopener">Abrir su lista en Spotify</a></p>` : ''}<div class="row">${startBtns}<button data-a="ed">${lib ? 'Copiar y editar' : 'Editar'}</button><button data-a="img">Imagen</button>${PREVIEW ? '' : '<button data-a="send">Enviar</button>'}${lib ? '' : '<button class="quiet" data-a="del">Borrar</button>'}</div></div>`);
   blocks(d.querySelector('canvas'), p.blocks, cfg.ftp || 1);
   for (const b of d.querySelectorAll('[data-a]')) b.onclick = async () => { const a = b.dataset.a; if (a === 'send') return shareOpen('plan', p, p.name); if (a === 'img') return imgShow({ title: 'Imagen del entreno', text: 'El entreno con sus bloques, vatios, cadencia y postura, para guardarlo o compartirlo.', one: true, name: () => `cota-entreno-${plain(p.name).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'potencia'}.jpg`, make: async () => [{ blob: await CotaImg.plan(p, cfg.ftp, `Entreno por potencia, ${hm(planTime(p.blocks))}${cfg.ftp ? `, FTP ${nf(cfg.ftp)} W` : ''}`), label: '', k: '' }] }); if (a === 'del') { if (await ask(`¿Borrar el entrenamiento «${p.name}»? Estará 30 días en la papelera.`)) { d.close(); await trash('plans', p.id); home(); } return; } d.close(); if (a === 'ed') return editPlan(p, lib); openPower(p, a === 'sim'); };
 }
@@ -1207,10 +1213,10 @@ function rows() {
   const box = $('plRows'); box.textContent = '';
   ed.blocks.forEach((b, i) => {
     const el = document.createElement('div'); el.className = 'blk';
-    el.innerHTML = `<label>Min<input type="number" min="0" max="300" value="${Math.floor(b.s / 60)}"></label><label>Seg<input type="number" min="0" max="59" value="${b.s % 60}"></label><label>% FTP<input type="number" min="20" max="250" value="${b.p}"></label><label>Rpm<input type="number" min="40" max="130" placeholder="Libre" value="${b.c || ''}"></label><label>Postura<select><option value="">Sentado</option><option value="pie"${b.pos === 'pie' ? ' selected' : ''}>De pie</option></select></label><b></b><span class="row"><button title="Subir" aria-label="Subir el bloque ${i + 1}">▲</button><button title="Bajar" aria-label="Bajar el bloque ${i + 1}">▼</button><button title="Duplicar" aria-label="Duplicar el bloque ${i + 1}">⧉</button><button title="Quitar" aria-label="Quitar el bloque ${i + 1}">✕</button></span>`;
+    el.innerHTML = `<label>Min<input type="number" min="0" max="300" value="${Math.floor(b.s / 60)}"></label><label>Seg<input type="number" min="0" max="59" value="${b.s % 60}"></label><label>% FTP<input type="number" min="20" max="250" value="${b.p}"></label><label>Rpm<input type="number" min="40" max="130" placeholder="Libre" value="${b.c || ''}"></label><label>Postura<select><option value="">Sentado</option><option value="pie"${b.pos === 'pie' ? ' selected' : ''}>De pie</option></select></label><label>Saltos<select><option value="">No</option>${[30, 45, 60].map(v => `<option value="${v}"${b.sw === v ? ' selected' : ''}>Cada ${v} s</option>`).join('')}</select></label><b></b><span class="row"><button title="Subir" aria-label="Subir el bloque ${i + 1}">▲</button><button title="Bajar" aria-label="Bajar el bloque ${i + 1}">▼</button><button title="Duplicar" aria-label="Duplicar el bloque ${i + 1}">⧉</button><button title="Quitar" aria-label="Quitar el bloque ${i + 1}">✕</button></span>`;
     const f = el.querySelectorAll('input'), w = el.querySelector('b'), watts = () => w.textContent = cfg.ftp ? nf(cfg.ftp * b.p / 100) + ' W' : ''; watts();
     f.forEach(q => q.oninput = () => { b.s = Math.round(C.clamp(+f[0].value || 0, 0, 300) * 60 + C.clamp(+f[1].value || 0, 0, 59)); b.p = C.clamp(+f[2].value || 0, 0, 250); const c = Math.round(+f[3].value || 0); if (c >= 40 && c <= 130) b.c = c; else delete b.c; watts(); prev(); });
-    el.querySelector('select').onchange = e => { if (e.target.value === 'pie') b.pos = 'pie'; else delete b.pos; prev(); };
+    const sl = el.querySelectorAll('select'); sl[0].onchange = e => { if (e.target.value === 'pie') b.pos = 'pie'; else delete b.pos; prev(); }; sl[1].onchange = e => { const v = +e.target.value; if (v) b.sw = v; else { delete b.sw; delete b.so; } prev(); };
     const k = el.querySelectorAll('button'), B = ed.blocks, act = fn => () => { fn(); rows(); };
     k[0].onclick = act(() => i && B.splice(i - 1, 0, B.splice(i, 1)[0])); k[1].onclick = act(() => i < B.length - 1 && B.splice(i + 1, 0, B.splice(i, 1)[0])); k[2].onclick = act(() => B.splice(i, 0, { ...b })); k[3].onclick = act(() => B.splice(i, 1)); box.append(el);
   }); prev();
@@ -1318,7 +1324,7 @@ function planMark(r) {
 }
 /* FTP: si el entreno apunta a uno más alto, se propone */
 function ftpBox(r) {
-  const e = $('ftpNew'); e.hidden = true; if (r.demo || r.test) return; const g = C.ftpGuess(r.samples, { fcMax: cfg.fcMax, fcRep: cfg.fcRep, ftp: r.ftp || cfg.ftp }); if (!g) return;
+  const e = $('ftpNew'); e.hidden = true; if (r.demo || r.test || r.ftpT) return; const g = C.ftpGuess(r.samples, { fcMax: cfg.fcMax, fcRep: cfg.fcRep, ftp: r.ftp || cfg.ftp }); if (!g) return;
   if (cfg.ftp && g.w < cfg.ftp * (g.hr ? 1.03 : 1.02)) return;
   e.innerHTML = `<span>${cfg.ftp ? `Por ${g.how}, tu FTP está en unos <b>${g.w} W</b>, por encima de los ${cfg.ftp} W que tienes puestos.` : `Por ${g.how}, tu FTP está en unos <b>${g.w} W</b>.`}</span><button class="main">Usar ${g.w} W</button>`; e.hidden = false;
   e.querySelector('button').onclick = () => { useFtp(g.w); e.hidden = true; };
@@ -1343,7 +1349,7 @@ async function summary(r, keep) {
 function tip(r) { // zonas y, si ha sido un test, el FTP nuevo
   $('znBox').hidden = !r.ftp; if (r.ftp) { const z = C.zoneTimes(r.samples, r.ftp), mx = Math.max(...z); $('zn').innerHTML = z.map((t, i) => `<span>${C.ZONES[i][0]}</span><div style="width:${t / mx * 100}%;background:${zone([50, 70, 80, 100, 110, 130][i])}"></div><b class="num" style="font-size:22px">${hms(t)}</b>`).join(''); }
   const mx = cfg.fcMax || Math.max(0, ...r.samples.map(x => x.h || 0)); $('hzBox').hidden = !r.samples.some(x => x.h) || !mx; if (!$('hzBox').hidden) { const z = C.hrZoneTimes(r.samples, mx).slice(1), m2 = Math.max(1, ...z); $('hz').innerHTML = z.map((t, i) => `<span>${C.HRZ[i][0]}<small> ${Math.round(C.HRZ[i][1] * mx / 100)}-${Math.round(C.HRZ[i][2] * mx / 100)}</small></span><div style="width:${t / m2 * 100}%;background:${['#7d7d7d', '#3b82b8', '#4fa362', '#f0802b', '#e23b2e'][i]}"></div><b class="num" style="font-size:22px">${hms(t)}</b>`).join('') + (cfg.fcMax ? '' : '<small style="grid-column:1/-1">Con tu pulso más alto de este entreno. Pon tu pulso máximo en tu perfil para que las zonas sean exactas.</small>'); }
-  const b = r.test && r.samples.length >= 480 && C.best(r.samples, 60), f = b ? Math.round(b * .75) : 0; $('tip').hidden = !f; if (f) { $('tip').innerHTML = `<span>Tu mejor minuto ha sido de ${nf(b)} W. Eso equivale a un FTP de unos <b>${f} W</b>.</span><button>Usar ${f} W</button>`; const q = $('tip').querySelector('button'); q.onclick = () => { useFtp(f); q.disabled = true; }; }
+  const b = r.test && r.samples.length >= 480 && C.best(r.samples, 60), T5 = !r.demo && r.ftpT, f = T5 ? T5.ftp : b ? Math.round(b * .75) : 0; $('tip').hidden = !f; if (f) { $('tip').innerHTML = `<span>${T5 ? `En el test de 5 minutos has hecho ${nf(T5.avg)} W de media. Tu FTP es el 85 %: <b>${f} W</b>${T5.was ? ` (tenías ${nf(T5.was)} W)` : ''}.` : `Tu mejor minuto ha sido de ${nf(b)} W. Eso equivale a un FTP de unos <b>${f} W</b>.`}</span><button>Usar ${f} W</button>`; const q = $('tip').querySelector('button'); q.disabled = cfg.ftp === f; q.onclick = () => { useFtp(f); q.disabled = true; }; }
 }
 function upState() {
   const r = cur; if (!r) return; const m = $('upMsg'); m.className = ''; $('bUp').hidden = !!r.strava || r.demo || !strava; $('bUp').disabled = false;

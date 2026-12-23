@@ -1,4 +1,12 @@
-# Novedades de Cota, versión 37
+# Novedades de Cota, versión 38
+
+- **Spinning Dreamfit.** Nuevo plan con las 26 clases de Group Cycle de Dreamfit, una por semana desde el 4 de enero de 2027, medidas en tus clases de Strava. Está en «Mis planes»; si lo quieres en el inicio, «Opciones» y «Usarlo como Tu plan».
+- **Una lista de Spotify para cada clase.** 26 listas distintas con tu música, ordenadas por intensidad, que suenan desde la primera canción al empezar la clase.
+- **Guía del plan.** Qué se busca cada mes, cada semana y en cada clase, con su gráfica, cadencias y saltos. Se abre desde el plan y desde cada clase.
+- **Test con carga a mano.** En el test la bici queda en llano y la carga la pones con sus botones. Al acabar los 5 minutos, Cota calcula tu FTP (el 85 % de tu media) y los bloques que quedan van con él.
+- **Saltos dentro del bloque.** La postura cambia cada 30 o 45 segundos dentro de un mismo bloque, con aviso 5 segundos antes y los tramos de pie rayados en la gráfica. También en el editor.
+
+# Novedades de la versión 37
 
 - **Soltar carga.** Si paras y la cadencia baja de la mitad de la que toca, sale un botón que quita el freno para que puedas volver a pedalear. Cuando estás cerca de la cadencia que toca, la carga vuelve poco a poco.
 - **La lista de Spotify del entreno empieza por la primera canción** al pulsar Empezar, en vez de seguir con lo que sonaba.

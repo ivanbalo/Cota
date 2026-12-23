@@ -144,19 +144,19 @@
     x.fillStyle = '#15171a'; x.fillRect(X0, Y0, W, H); x.font = `700 26px ${COND}`; x.textAlign = 'center';
     for (const b of B) {
       const X = X0 + a / T * W, bw = b.s / T * W, y = Y(b.p || 0); x.fillStyle = b.hz ? '#c58af9' : zcol(b.p || 0); x.fillRect(X, y, Math.max(1, bw - (bw > 4 ? 2 : 0)), Y0 + H - y);
-      if (b.pos === 'pie' && bw > 2) { x.save(); x.beginPath(); x.rect(X, y, bw - 2, Y0 + H - y); x.clip(); x.strokeStyle = 'rgba(0,0,0,.35)'; x.lineWidth = 6; x.beginPath(); for (let k = -H; k < bw + H; k += 20) { x.moveTo(X + k, Y0 + H); x.lineTo(X + k + H, Y0); } x.stroke(); x.restore(); }
-      if (bw > 60) { x.fillStyle = '#fff'; x.fillText(b.hz ? 'Z' + b.hz : ftp ? nf(ftp * b.p / 100) + ' W' : nf(b.p) + ' %', X + bw / 2, Math.max(Y0 + 30, y - 10)); }
+      if ((b.pos || b.sw) && bw > 2) for (const [s0, s1] of self.Core.pieSpans(b)) { const sx = X + s0 / T * W, sw = (s1 - s0) / T * W; x.save(); x.beginPath(); x.rect(sx, y, Math.max(1, Math.min(sw, X + bw - 2 - sx)), Y0 + H - y); x.clip(); x.strokeStyle = 'rgba(0,0,0,.35)'; x.lineWidth = 6; x.beginPath(); for (let k = -H; k < sw + H; k += 20) { x.moveTo(sx + k, Y0 + H); x.lineTo(sx + k + H, Y0); } x.stroke(); x.restore(); }
+      if (bw > 60) { x.fillStyle = '#fff'; x.fillText(b.man ? 'A tope' : b.hz ? 'Z' + b.hz : ftp ? nf(ftp * b.p / 100) + ' W' : nf(b.p) + ' %', X + bw / 2, Math.max(Y0 + 30, y - 10)); }
       a += b.s; }
     x.setLineDash([10, 8]); x.strokeStyle = 'rgba(255,255,255,.7)'; x.lineWidth = 2; x.beginPath(); x.moveTo(X0, Y(100)); x.lineTo(X0 + W, Y(100)); x.stroke(); x.setLineDash([]);
     x.fillStyle = '#fff'; x.font = `600 22px ${BAR}`; x.textAlign = 'right'; x.fillText('FTP', X0 + W - 10, Y(100) - 8);
-    const pw = B.filter(b => !b.hz), avg = pw.reduce((t, b) => t + b.s * b.p, 0) / (pw.reduce((t, b) => t + b.s, 0) || 1), up = B.filter(b => b.pos === 'pie');
-    stats(x, 56, 795, 968, [['Duración', hms(T)], ['Bloques', nf(B.length)], ['Intensidad media', nf(avg) + ' %'], ftp ? ['Trabajo previsto', nf(pw.reduce((t, b) => t + b.s * b.p / 100 * ftp, 0) / 1000) + ' kJ'] : ['De pie', nf(up.length)]], 4, 52);
+    const pw = B.filter(b => !b.hz), avg = pw.reduce((t, b) => t + b.s * b.p, 0) / (pw.reduce((t, b) => t + b.s, 0) || 1), up = B.reduce((t, b) => t + self.Core.pieTime(b), 0);
+    stats(x, 56, 795, 968, [['Duración', hms(T)], ['Bloques', nf(B.length)], ['Intensidad media', nf(avg) + ' %'], ftp ? ['Trabajo previsto', nf(pw.reduce((t, b) => t + b.s * b.p / 100 * ftp, 0) / 1000) + ' kJ'] : ['De pie', hms(up)]], 4, 52);
     const L = B.length > 20 ? B.slice(0, 19) : B, two = L.length > 10, rows = two ? Math.ceil(L.length / 2) : L.length, lh = Math.min(46, 330 / Math.max(1, rows)), cw = two ? 484 : 968; let t0 = 0;
     x.textAlign = 'left'; x.font = `600 ${Math.round(lh * .66)}px ${COND}`;
     L.forEach((b, i) => { const cx = 56 + (two && i >= rows ? cw : 0), cy = 945 + (i % rows) * lh + lh * .7;
       x.fillStyle = b.hz ? '#c58af9' : zcol(b.p || 0); x.fillRect(cx, cy - lh * .5, 8, lh * .6);
       x.fillStyle = '#9aa0a6'; x.fillText(hms(t0), cx + 20, cy); x.fillStyle = '#fff';
-      x.fillText([hms(b.s), b.hz ? 'pulso en zona ' + b.hz : (ftp ? nf(ftp * b.p / 100) + ' W (' + nf(b.p) + ' %)' : nf(b.p) + ' %'), b.c ? b.c + ' rpm' : '', b.pos === 'pie' ? 'de pie' : ''].filter(Boolean).join(', '), cx + 20 + lh * 2.1, cy); t0 += b.s; });
+      x.fillText([hms(b.s), b.man ? 'test a tope, carga a mano' : b.hz ? 'pulso en zona ' + b.hz : (ftp ? nf(ftp * b.p / 100) + ' W (' + nf(b.p) + ' %)' : nf(b.p) + ' %'), b.c ? b.c + ' rpm' : '', b.sw ? 'saltos cada ' + b.sw + ' s' : b.pos === 'pie' ? 'de pie' : ''].filter(Boolean).join(', '), cx + 20 + lh * 2.1, cy); t0 += b.s; });
     if (B.length > L.length) { x.fillStyle = '#9aa0a6'; x.fillText(`Y ${B.length - L.length} bloques más`, 56 + (two ? cw : 0), 945 + rows * lh + lh * .7); }
     x.fillStyle = '#6f757c'; x.font = `500 22px ${BAR}`; x.textAlign = 'right'; x.fillText('Hecho con Cota en una Stages SB20', 1024, 1328);
     return blob(c, .92);

@@ -403,6 +403,17 @@ class Ride {
   }
 }
 
+/* Saltos dentro de un bloque: {pos: postura al empezar, sw: cambia cada sw segundos, so: segundos que ya llevaba en esa postura}.
+   pieAt dice si en el segundo t del bloque toca ir de pie; pieSpans da los tramos de pie entre from y from + len; swIn, cuánto falta para el próximo cambio. */
+const pieAt = (q, t) => !q ? false : !q.sw ? q.pos === 'pie' : (Math.floor((t + (q.so || 0)) / q.sw) % 2 === 1) !== (q.pos === 'pie');
+function pieSpans(q, from = 0, len = q.s) {
+  if (!q.sw) return q.pos === 'pie' ? [[0, len]] : []; const o = [], so = q.so || 0, end = from + len;
+  for (let k = Math.floor((from + so) / q.sw); k * q.sw - so < end; k++) { const a = Math.max(from, k * q.sw - so), b = Math.min(end, (k + 1) * q.sw - so); if (b > a && pieAt(q, a)) o.push([a - from, b - from]); }
+  return o;
+}
+const swIn = (q, t) => !q?.sw ? Infinity : q.sw - ((t + (q.so || 0)) % q.sw);
+const pieTime = q => pieSpans(q).reduce((t, r) => t + r[1] - r[0], 0);
+
 /* Entreno por potencia. `plan` es una lista de bloques {s: segundos, p: % del FTP}; sin plan, el entreno es libre. */
 const FLAT = { total: Infinity, gradeAt: () => 0, at: () => ({ lat: null, lon: null, ele: null, up: 0, down: 0, grade: 0 }) };
 class PowerRide extends Ride {
@@ -420,8 +431,8 @@ class PowerRide extends Ride {
   cadence() { const b = this.block(); return b && this.plan[b.i].c || 0; } // cadencia que pide el bloque, o 0
   watts() { return Math.round(clamp(this.cfg.ftp * this.pct() / 100, 0, 1500)); }
   adjust(n) { this.adj = clamp(this.adj + n, this.plan ? 50 : 20, this.plan ? 150 : 250); }
-  skip() { if (!this.plan || this.state === 'ready') return; this.el = this.block().end; if (this.el >= this.length) this.state = this.samples.length ? 'done' : this.state; }
-  _step(now, r, dt) { super._step(now, r, dt); if (this.auto) return; this.el += dt; this.hrCtl(r, dt); if (this.el >= this.length) this.state = 'done'; }
+  skip() { if (!this.plan || this.state === 'ready') return; this.el = this.block().end; this._ftpTest(); if (this.el >= this.length) this.state = this.samples.length ? 'done' : this.state; }
+  _step(now, r, dt) { super._step(now, r, dt); if (this.auto) return; this.el += dt; this.hrCtl(r, dt); this._ftpTest(); if (this.el >= this.length) this.state = 'done'; }
   /* Control por pulso: cada 4 s corrige como mucho 8 W según lo lejos que esté el pulso del objetivo. Sin pulso, mantiene los vatios. */
   hrCtl(r, dt) {
     const t = this.hrTarget(); if (!t) return; this.pct(); this.hacc = (this.hacc || 0) + dt; if (this.hacc < 4) return; this.hacc = 0;
@@ -431,8 +442,18 @@ class PowerRide extends Ride {
   _extra() { const b = this.block(), t = this.hrTarget(); return { tg: this.watts(), b: b ? b.i : 0, ...(t ? { th: t.bpm } : {}) }; }
   /* Orden para la bici. Si bajas mucho la cadencia, suelta el freno y lo recupera poco a poco:
      así no se clava el pedal al volver. */
+  /* Carga a mano (bloque con man): la bici queda en llano y la carga la pones con sus botones. */
+  manual() { const b = this.block(); return !!(b && this.plan[b.i].man); }
+  /* Test de 5 minutos (bloque con ftp5): al acabarlo, el FTP es el 85 % de tu media, y los bloques que quedan se calculan con él. */
+  _ftpTest() {
+    if (!this.plan || this.ftpT) return; const k = this.plan.findIndex(q => q.ftp5); if (k < 0) return; const b = this.block();
+    if (b.i <= k && this.el < this.length) return; const s = this.samples.filter(q => q.b === k && q.p > 0); if (s.length < 60) return;
+    const avg = s.reduce((t, q) => t + q.p, 0) / s.length, ftp = Math.round(avg * .85);
+    this.ftpT = { avg: Math.round(avg), ftp, was: this.cfg.ftp, s: s.length }; if (ftp >= 60) this.cfg.ftp = ftp;
+  }
   command(dt, cad) {
     const on = this.state === 'riding' && !this.auto;
+    if (this.manual() && !this.ease) { this.held = true; this.ramp = 1; return { k: 'g', v: 0 }; }
     /* «Soltar carga»: pendiente cuesta abajo hasta que vuelves a estar cerca de la cadencia que toca; luego el freno vuelve poco a poco */
     if (this.ease) { if (cad >= this.easeTo) { this.ease = false; this.held = true; this.ramp = 0.5; } else return { k: 'g', v: -4 }; }
     if (!on || cad < 40) this.held = false; else if (cad >= 50) this.held = true;
@@ -520,6 +541,6 @@ function segTime(s, a, b) {
 function ghostOf(s, total, step = 50) { if (!s.length || (s[0].o?.d ?? 0) > 25) return null; const o = []; for (let d = 0; d <= Math.min(total, s[s.length - 1].d); d += step) { const t = d <= s[0].d ? 0 : timeAt(s, d); if (t == null) break; o.push(Math.round(t * 10)); } return o.length > 1 ? o : null; }
 /* Y al revés: de esa marca, una muestra por segundo con la distancia, como un entreno guardado */
 function ghostSamples(g, step = 50) { const o = []; let k = 0; const T = g[g.length - 1] / 10; for (let t = 1; t <= T; t++) { while (k < g.length - 2 && g[k + 1] / 10 < t) k++; const a = g[k] / 10, b = g[k + 1] / 10; o.push({ d: (k + (b > a ? clamp((t - a) / (b - a), 0, 1) : 1)) * step }); } return o; }
-const api = { HRZ, hrZoneOf, hrZoneTimes, ftpGuess, routeKey, officialClimbs, segTime, ghostOf, ghostSamples, RINGS, CASS, fixDrive, gearOf, learnGear, gearView, gearFor, decodeLine, legPoints, climbs, estimate, best, ZONES, zoneOf, zoneTimes, load, timeAt, PowerRide, ftmsPower, clamp, haversine, parseGpx, buildRoute, stepSpeed, parseBikeData, parseHr, stages, ftmsSim, summarize, encodeFit, encodeTcx, Ride };
+const api = { pieAt, pieSpans, swIn, pieTime, HRZ, hrZoneOf, hrZoneTimes, ftpGuess, routeKey, officialClimbs, segTime, ghostOf, ghostSamples, RINGS, CASS, fixDrive, gearOf, learnGear, gearView, gearFor, decodeLine, legPoints, climbs, estimate, best, ZONES, zoneOf, zoneTimes, load, timeAt, PowerRide, ftmsPower, clamp, haversine, parseGpx, buildRoute, stepSpeed, parseBikeData, parseHr, stages, ftmsSim, summarize, encodeFit, encodeTcx, Ride };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Core = api;
 })(typeof self !== 'undefined' ? self : globalThis);

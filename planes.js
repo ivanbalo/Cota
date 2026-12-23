@@ -65,18 +65,19 @@ const nameOf = x => x.name || (x.t === 'ruta' ? `Ruta de unos ${x.km} km y ${x.u
 const textOf = x => x.text ?? T[x.t]?.text ?? '';
 /* Reajuste: lo que quedó sin hacer antes de hoy. Si era una sesión clave y queda un día libre esta semana, se mueve allí; si no, se da por saltada. */
 function replan(p, today) {
+  const key = x => x.key || T[x.t]?.key; // las clases de un plan en orden (key) se mueven en vez de saltarse
   const msg = [], busy = new Set(p.s.filter(x => !x.x).map(x => x.date));
   for (const x of p.s) {
     if (x.done || x.x || x.date >= today) continue;
     busy.delete(x.date);
     const endW = addDays(today, 6 - dow(today)); let to = null;
-    if (T[x.t]?.key) for (let d = today; d <= endW; d = addDays(d, 1)) if (!busy.has(d) && p.days.includes(dow(d)) && !p.s.some(y => y.date === d && !y.x)) { to = d; break; }
-    if (!to && T[x.t]?.key) { // si no hay hueco, cambia la sesión suave más cercana de esta semana por la clave
+    if (key(x)) for (let d = today; d <= endW; d = addDays(d, 1)) if (!busy.has(d) && p.days.includes(dow(d)) && !p.s.some(y => y.date === d && !y.x)) { to = d; break; }
+    if (!to && key(x) && !x.b) { // si no hay hueco, cambia la sesión suave más cercana de esta semana por la clave
       const soft = p.s.find(y => !y.done && !y.x && y.date >= today && y.date <= endW && !T[y.t]?.key);
       if (soft) { msg.push(`${nameOf(x)} del ${fecha(x.date)} pasa al ${fecha(soft.date)}, en lugar de ${nameOf(soft).toLowerCase()}.`); Object.assign(soft, { t: x.t, l: x.l, m: Math.max(soft.m, Math.min(x.m, soft.m + 15)), km: x.km, up: x.up, moved: x.date }); x.x = 1; continue; }
     }
     if (to) { msg.push(`${nameOf(x)} del ${fecha(x.date)} pasa al ${fecha(to)}.`); p.s.push({ ...x, date: to, moved: x.date }); busy.add(to); x.x = 1; }
-    else { x.x = 1; if (T[x.t]?.key) msg.push(`Te saltaste ${nameOf(x).toLowerCase()} del ${fecha(x.date)}. Sigue el plan como está: no hace falta recuperarla.`); }
+    else { x.x = 1; if (key(x)) msg.push(`Te saltaste ${nameOf(x).toLowerCase()} del ${fecha(x.date)}. Sigue el plan como está: no hace falta recuperarla.`); }
   }
   p.s.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
   return msg;
