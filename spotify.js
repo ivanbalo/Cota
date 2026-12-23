@@ -186,7 +186,7 @@
     S.player?.activateElement?.();
     await guard(async () => {
       await api(`/me/player/shuffle?state=${!!S.shuf}&device_id=${dev}`, { method: 'PUT' }).catch(() => {});
-      await api(`/me/player/play?device_id=${dev}`, { method: 'PUT', body: { context_uri: 'spotify:playlist:' + id, ...(S.shuf && n > 1 ? { offset: { position: Math.floor(Math.random() * Math.min(n, 500)) } } : {}) } });
+      await api(`/me/player/play?device_id=${dev}`, { method: 'PUT', body: { context_uri: 'spotify:playlist:' + id, offset: { position: S.shuf && n > 1 ? Math.floor(Math.random() * Math.min(n, 500)) : 0 }, position_ms: 0 } });
       S.pl = id; S.playing = true; keep();
       await api(`/me/player/shuffle?state=${!!S.shuf}&device_id=${dev}`, { method: 'PUT' }).catch(() => {});
       if (!local()) setTimeout(() => readState().catch(() => {}), 900);
@@ -272,8 +272,14 @@
     else await api(`/me/player/pause${S.dev ? '?device_id=' + S.dev : ''}`, { method: 'PUT' }).catch(() => {});
     S.playing = false; setUi();
   }
+  /* Al empezar un entreno con lista: suena desde la primera canción, no lo que estuviera sonando. Si Spotify aún no está listo, espera hasta 20 s */
+  async function startList(id) {
+    if (!id) return; S.pl = id; S.shuf = false; S.player?.activateElement?.();
+    for (let i = 0; i < 40 && !target(); i++) { if (!S.open) return; await wait(500); }
+    if (!S.open || !target()) return; await play(id);
+  }
   const tvFlag = () => !!(S.st?.connected && S.mode && tvWanted());
-  self.CotaSpot = { open, close, status, S, start, api, tvFlag, _test: { play, toggle, skip, volume, shuffle, afterLogin } };
+  self.CotaSpot = { open, close, status, S, start, api, tvFlag, startList, _test: { play, toggle, skip, volume, shuffle, afterLogin } };
 
   function wire() {
     if (!$('spot')) return;

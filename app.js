@@ -551,7 +551,9 @@ async function firstRun() { try { if (localStorage.getItem('cota-ej-' + user.id)
 /* ---------- Entreno ---------- */
 let ride = null, rec = null, demo = false, lastCtl = 0, lastSent = null, lastSentT = 0, lastSave = 0, lastDraw = 0, lock = null, timer = null, finishing = false;
 const last = (a, k = 1) => a.length ? a[a.length - k] : null;
-const unzip = () => { clearInterval(timer); timer = setInterval(pump, 200); scrollTo(0, 0); draw(true); };
+const toTop = () => scrollTo({ top: 0, left: 0, behavior: 'instant' }); // sin animación: en el iPhone la subida suave se cortaba al dibujar la página y te dejaba abajo
+for (const e of ['touchstart', 'wheel', 'keydown']) addEventListener(e, () => { summary.touched = true; }, { passive: true });
+const unzip = () => { clearInterval(timer); timer = setInterval(pump, 200); toTop(); draw(true); };
 function openPower(plan, sim = false, prev = null, pct = 60) {
   if (!cfg.ftp) { toast('Primero pon tu FTP.'); return $('bSettings').click(); }
   if (!sim && !bike.ok) return toast('Conecta primero la bicicleta.');
@@ -618,7 +620,7 @@ document.addEventListener('visibilitychange', wake);
 let lastSync = Date.now(); document.addEventListener('visibilitychange', async () => { // al volver a la pestaña, trae lo hecho en otro aparato
   if (document.visibilityState !== 'visible' || !user || PREVIEW || ride || $('home').hidden || document.querySelector('dialog[open]') || Date.now() - lastSync < 60000) return; lastSync = Date.now(); if (await sync().catch(() => false) && !ride && !$('home').hidden) home(); });
 function reading(now) {
-  if (demo && ride.flat) { const w = ride.auto ? ride.watts() / 2 : ride.watts(), p = Math.max(20, w + 9 * Math.sin(now / 700) + 6 * Math.sin(now / 260)), dt = Math.min(5, (now - (live.ht || now)) / 1000) * (ride.cfg.warp || 1); live.ht = now; live.hs ??= 95; live.hs += (62 + p / ride.cfg.ftp * 96 - live.hs) * Math.min(1, dt / 28); onPower(p, now); live.c = (ride.cadence() || 88) + 3 * Math.sin(now / 1300); gearSet(C.gearFor(ride.v, live.c, 0, cfg.drive)); return { p, c: live.c, h: Math.round(live.hs + 2 * Math.sin(now / 5000)) }; }
+  if (demo && ride.flat) { const w = ride.auto ? ride.watts() / 2 : ride.watts(), p = Math.max(20, w + 9 * Math.sin(now / 700) + 6 * Math.sin(now / 260)), dt = Math.min(5, (now - (live.ht || now)) / 1000) * (ride.cfg.warp || 1); live.ht = now; live.hs ??= 95; live.hs += (62 + p / ride.cfg.ftp * 96 - live.hs) * Math.min(1, dt / 28); onPower(p, now); live.c = reading.cad ?? (ride.cadence() || 88) + 3 * Math.sin(now / 1300); /* reading.cad: cadencia fija para probar */ gearSet(C.gearFor(ride.v, live.c, 0, cfg.drive)); return { p, c: live.c, h: Math.round(live.hs + 2 * Math.sin(now / 5000)) }; }
   if (demo) { const g = ride.route.gradeAt(ride.d), p = 170 + C.clamp(g, -6, 9) * 11 + 14 * Math.sin(now / 900) + 8 * Math.sin(now / 310); onPower(p, now); live.c = 86 - C.clamp(g, 0, 10) * 1.6 + 3 * Math.sin(now / 1300); if (now - live.gearAt > 1500) gearSet(C.gearFor(ride.v, live.c, g, cfg.drive)); return { p, c: live.c, h: Math.round(128 + p / 12 + 4 * Math.sin(now / 5000)) }; }
   /* La bici reparte los datos en avisos distintos y, al parar, puede seguir mandando unos y no otros. Cada dato caduca por su cuenta.
      Además, vatios y cadencia idénticos durante 6 segundos (10 si no hay vatios) son una lectura congelada: pedaleando siempre varían algo. */
@@ -692,7 +694,10 @@ function drawPower(set, kv, r, n) {
     const up = nx && !nx.hz && !q.hz && nx.p > q.p; // la cuenta atrás solo avisa cuando el siguiente bloque es más duro
     if (cfg.cdown !== false && up && ride.state === 'riding' && !ride.auto && b.left > 0 && b.left <= 5) cd = Math.ceil(b.left);
   } else { set('pBkN', ''); set('pPos', ''); $('pPos').hidden = $('posB').hidden = true; kv('pLeft', nf(ride.samples.reduce((t, q) => t + q.p, 0) / 1000), 'kJ'); set('pNext', 'Libre'); set('pNextC', ''); set('pTot', 'Libre'); }
-  set('posW', pw); $('posW').hidden = !pw; drawPower.frac = b ? frac : -1;
+  set('posW', pw); $('posW').hidden = !pw;
+  /* Si la cadencia cae por debajo de la mitad de la que toca (90 rpm si el bloque no dice), sale «Soltar carga» */
+  const ctE = (b && P[b.i].c) || 90, cnow = live.c || 0, easeOn = !!ride.ease, showE = ride.state !== 'ready' && ride.state !== 'done' && (easeOn || cnow < ctE * .5);
+  $('bEase').hidden = !showE; $('bEase').classList.toggle('on', easeOn); $('bEase').textContent = easeOn ? `Carga suelta: pedalea hasta ${ride.easeTo} rpm` : 'Soltar carga'; drawPower.frac = b ? frac : -1;
   for (const e of [$('pBar'), $('kBar')]) { e.hidden = !b; e.firstElementChild.style.width = (frac * 100).toFixed(1) + '%'; e.classList.toggle('end', !!b && b.left <= 10); }
   /* La potencia en color: verde dentro del ±5 % del objetivo, ámbar si te quedas corto y rojo si te pasas */
   const p3 = draw.p3 || 0, tw = ride.watts(), qb = b && P[b.i], big = panelF()[0], bigE = PWK.includes(big) || big === 'pct' ? $(PF_BASE[big] || 'pf-' + big) : null;
@@ -710,6 +715,7 @@ function drawPower(set, kv, r, n) {
   blocks($('pv'), pvSegs(), ftp, ride.samples, n); say(set, 'Pulsa Empezar');
 }
 function clsApply() { const on = !!cfg.pwClase && !!ride?.flat; $('ride').classList.toggle('clase', on); $('bCls').setAttribute('aria-pressed', on); if (ride?.flat) { draw(true); requestAnimationFrame(() => ride?.flat && !on && panelFit()); } }
+$('bEase').onclick = () => { if (!ride?.flat || ride.ease) return; const b = ride.block(), ct = (b && ride.plan[b.i].c) || 90; ride.ease = true; ride.easeTo = Math.round(ct * .9); lastSent = null; toast(`Carga suelta. Vuelve cuando llegues a ${ride.easeTo} rpm.`); draw(true); };
 $('bCls').onclick = () => { cfg.pwClase = !cfg.pwClase; saveCfg('pwClase'); clsApply(); };
 function pvSegs() {
   const b = ride.block(), ftp = ride.cfg.ftp, n = ride.samples.length, past = doneSegs(ride.samples, ftp, true).map(q => ride.plan?.[q.b]?.pos ? { ...q, pos: ride.plan[q.b].pos } : q), fut = !b ? [{ s: Math.max(60, 600 - n, n * .12), p: ride.pct() }] : ride.plan.slice(b.i).map((q, i) => ({ s: i ? q.s : b.left, p: i || !q.hz ? q.p * (q.hz ? 1 : ride.adj / 100) : ride.pct(), hz: q.hz, pos: q.pos })).filter(q => q.s > 0);
@@ -773,7 +779,7 @@ function draw(force) {
   if (sat.mode === 'rib') ribbon($('rib'), rt._shape ||= shape(rt, 420), { yaw: .25, cy: .64, size: .44, at: d / rt.total });
   drawMap($('map'), rt, d, mates); satMove(q, mates); grpList(d);
 }
-$('bGo').onclick = () => { const now = Date.now(); if (ride.state === 'riding') { ride.pause(now); $('bGo').textContent = 'Continuar'; persist(); } else { $('fromL').hidden = true; if (ride.state === 'ready' && !ride.flat) pickGhost(); ride.state === 'ready' ? ride.start(now) : ride.resume(now); $('bGo').textContent = 'Pausar'; wake(); djOn(); } draw(true); };
+$('bGo').onclick = () => { const now = Date.now(); if (ride.state === 'riding') { ride.pause(now); $('bGo').textContent = 'Continuar'; persist(); } else { $('fromL').hidden = true; if (ride.state === 'ready' && !ride.flat) pickGhost(); if (ride.state === 'ready' && ride.flat && spOn() && rec?.plan?.sp && self.CotaSpot?.S.st?.connected) self.CotaSpot.startList(rec.plan.sp); ride.state === 'ready' ? ride.start(now) : ride.resume(now); $('bGo').textContent = 'Pausar'; wake(); djOn(); } draw(true); };
 $('bEnd').onclick = async () => { if (!ride.samples.length) { leave(); return home(); } if (await ask('¿Terminar el entreno aquí? Se guardará lo que llevas.')) finish(); };
 $('diff').oninput = e => { cfg.difficulty = +e.target.value; if (ride) ride.cfg.difficulty = cfg.difficulty; $('diffO').textContent = cfg.difficulty + ' %'; saveCfg(); };
 const startAt = m => { if (!ride || ride.state !== 'ready' || ride.samples.length) return; ride.from(m); draw(true); };
@@ -1321,7 +1327,7 @@ function ftpBox(r) {
 /* ---------- Resumen y Strava ---------- */
 let cur = null, strava = null;
 async function summary(r, keep) {
-  cur = r; tip(r); $('home').hidden = $('ride').hidden = true; $('sum').hidden = false; if (!keep) scrollTo(0, 0);
+  cur = r; tip(r); $('home').hidden = $('ride').hidden = true; $('sum').hidden = false; if (!keep) { summary.touched = false; toTop(); requestAnimationFrame(toTop); setTimeout(() => { if (cur === r && scrollY > 0 && !summary.touched) toTop(); }, 400); }
   const s = r.samples, m = C.summarize(s); $('sTitle').textContent = r.name; const pw = r.kind === 'power'; $('actName').value = r.title || r.name;
   $('tot').innerHTML = [['Distancia', nf(m.dist / 1000, 2) + ' km'], ['Tiempo', hms(m.time)], pw ? ['FTP', nf(r.ftp) + ' W'] : ['Subida', nf(m.up) + ' m'], ['Velocidad media', nf(m.avgV * 3.6, 1) + ' km/h'], ['Potencia media', nf(m.avgP) + ' W'], ['Potencia normalizada', nf(m.np) + ' W'], ...(pw ? [['Intensidad', nf(m.np / r.ftp, 2)]] : []), ['Potencia máxima', nf(m.maxP) + ' W'], ['Cadencia media', nf(m.avgC || 0) + ' rpm'], ['Pulso medio', m.avgH ? nf(m.avgH) + ' ppm' : 'Sin datos'], ['Pulso máximo', m.maxH ? nf(m.maxH) + ' ppm' : 'Sin datos'], ['Trabajo', nf(m.work / 1000) + ' kJ'], ...(r.ftp ? [['Carga', nf(C.load(m, r.ftp))]] : [])].map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
   if (pw) blocks($('sumProf'), doneSegs(s, r.ftp, true), r.ftp, s); else { const rt = { total: 1e9, at: d => { const i = idx(d), b = s[i], a = s[i - 1]; return { ele: a && b.d > a.d && d < b.d ? a.e + (b.e - a.e) * (d - a.d) / (b.d - a.d) : b.e }; }, gradeAt: d => s[idx(d)].g }; let j = 0; function idx(d) { if (s[j].d > d) j = 0; while (j < s.length - 1 && s[j].d < d) j++; return j; } const [x, w, h] = ctx2($('sumProf')); profile(x, w, 0, h, rt, s[0].d, s.at(-1).d, 60); }
@@ -1421,7 +1427,7 @@ async function adopt() { // pasa a la primera cuenta las rutas y entrenos guarda
   old.close(); localStorage.setItem('cota-mig', '1');
 }
 requestAnimationFrame(spin);
-self.COTA_APP = { tvState: () => tvState1(), spOn: () => spOn(), pwMus: () => pwMus(), musState: () => musState(), pvSegs: () => pvSegs(), planCard, editPlan, drawPower: (...a) => drawPower(...a), celebrate, segsOf, inbox, trashOpen, calendar, panelF, C, $, cfg, live, PREVIEW, IGN, ask, toast, home, put, del, uid, facts, profile, ctx2, clearFilters, net: () => net, ride: () => ride, rec: () => rec, grp: () => grp, others, all, summary, afterRide, rkey, offi, routeByKey, saveCfg, flush, pendL, CAT, build, openRide, openPower, routeCard }; // lo que usa mapa.js, y las pruebas // lo que usa mapa.js
+self.COTA_APP = { simCad: v => { reading.cad = v; }, tvState: () => tvState1(), spOn: () => spOn(), pwMus: () => pwMus(), musState: () => musState(), pvSegs: () => pvSegs(), planCard, editPlan, drawPower: (...a) => drawPower(...a), celebrate, segsOf, inbox, trashOpen, calendar, panelF, C, $, cfg, live, PREVIEW, IGN, ask, toast, home, put, del, uid, facts, profile, ctx2, clearFilters, net: () => net, ride: () => ride, rec: () => rec, grp: () => grp, others, all, summary, afterRide, rkey, offi, routeByKey, saveCfg, flush, pendL, CAT, build, openRide, openPower, routeCard }; // lo que usa mapa.js, y las pruebas // lo que usa mapa.js
 (async () => {
   await Promise.race([Promise.all(['600 17px "Barlow Condensed"', '700 22px "Barlow Condensed"', '500 15px Barlow'].map(f => document.fonts.load(f))), wait(1500)]).catch(() => {});
   if (PREVIEW) return enter({ id: 'prueba', first: false, email: '', settings: { }, strava: null }).then(() => { if (!cfg.ftp) { cfg.ftp = 200; home(); } });
@@ -1429,4 +1435,37 @@ self.COTA_APP = { tvState: () => tvState1(), spOn: () => spOn(), pwMus: () => pw
   let r; try { if (!/^http/.test(location.protocol)) throw 0; SRV = await (await fetch('/api/version')).json(); r = await fetch('/api/me'); } catch { let me = null; try { me = JSON.parse(localStorage.getItem('cota-me')); SRV = JSON.parse(localStorage.getItem('cota-srv')) || SRV; } catch {} if (me?.id) { OFF = true; offUi(true); return enter({ ...me, settings: {} }); } return showLogin(/^(localhost|127\.|$)/.test(location.hostname) ? 'Cota no está en marcha. Ábrela con «iniciar.bat» en Windows o «iniciar.command» en Mac.' : 'No hay conexión con Cota. Comprueba que está en marcha y recarga la página.'); }
   r.ok ? await enter(await r.json()) : (r.status === 401 ? (localStorage.removeItem('cota-me'), showLogin()) : showLogin());
 })().catch(() => toast('El navegador no deja guardar datos. Sal del modo incógnito y recarga.'));
+
+/* ---------- Atrás: deslizar desde el borde izquierdo (iPhone), el botón atrás de Android o el del navegador ----------
+   Mientras hay algo encima del inicio (una ventana, una actividad o un entreno) se guarda un paso en el historial: «atrás» cierra la
+   ventana o vuelve al inicio en vez de salir de Cota. En un entreno no se sale: hay que pulsar «Terminar». */
+const NAV = { going: 0 }; // going: hora en que Cota pidió volver ella sola (al cerrar con sus botones); hasta que llegue, no se toca nada
+const navDeep = () => !!document.querySelector('dialog[open]') || !$('sum').hidden || !!ride;
+const navArmed = () => !!history.state?.cota;
+function navSync() {
+  if (NAV.going && Date.now() - NAV.going < 1500) return; NAV.going = 0;
+  if (navDeep() && !navArmed()) history.pushState({ cota: 1 }, '');
+  else if (!navDeep() && navArmed()) { NAV.going = Date.now(); history.back(); }
+}
+function goBack() {
+  const d = [...document.querySelectorAll('dialog[open]')].pop();
+  if (d) { if (d.dispatchEvent(new Event('cancel', { cancelable: true }))) d.close(); return; }
+  if (ride) return toast('Para salir del entreno, pulsa «Terminar».');
+  if (!$('sum').hidden) return home();
+}
+addEventListener('popstate', () => {
+  if (NAV.going) { NAV.going = 0; return navSync(); } // era nuestra vuelta
+  if (!navArmed() && navDeep()) goBack(); // la persona ha ido atrás
+  setTimeout(navSync, 0);
+});
+new MutationObserver(() => queueMicrotask(navSync)).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open', 'hidden'] });
+/* En la app de iPhone y en Cota instalada en la pantalla de inicio no hay gesto del navegador: lo hace Cota */
+if ((navigator.standalone || matchMedia('(display-mode: standalone)').matches || /CotaiOS/.test(navigator.userAgent)) && 'ontouchstart' in window) {
+  const ind = document.createElement('div'); ind.id = 'swipeB'; ind.setAttribute('aria-hidden', 'true'); ind.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>'; document.body.append(ind);
+  let sw = null; const hide = () => { ind.style.transform = ''; ind.style.opacity = ''; ind.classList.remove('go'); };
+  addEventListener('touchstart', e => { const t = e.touches[0]; sw = e.touches.length === 1 && t.clientX < 24 && navArmed() ? { x: t.clientX, y: t.clientY, dx: 0 } : null; }, { passive: true });
+  addEventListener('touchmove', e => { if (!sw) return; const t = e.touches[0], dy = Math.abs(t.clientY - sw.y); sw.dx = t.clientX - sw.x; if (dy > 50 && dy > sw.dx) { sw = null; return hide(); } const k = Math.min(1, Math.max(0, sw.dx) / 90); ind.style.transform = `translate(${-56 + k * 76}px,-50%)`; ind.style.opacity = k; ind.classList.toggle('go', k >= 1); }, { passive: true });
+  const end = () => { if (sw && sw.dx >= 90) history.back(); sw = null; hide(); };
+  addEventListener('touchend', end, { passive: true }); addEventListener('touchcancel', () => { sw = null; hide(); }, { passive: true });
+}
 }

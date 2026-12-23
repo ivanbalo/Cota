@@ -1,4 +1,11 @@
-# Novedades de Cota, versión 36
+# Novedades de Cota, versión 37
+
+- **Soltar carga.** Si paras y la cadencia baja de la mitad de la que toca, sale un botón que quita el freno para que puedas volver a pedalear. Cuando estás cerca de la cadencia que toca, la carga vuelve poco a poco.
+- **La lista de Spotify del entreno empieza por la primera canción** al pulsar Empezar, en vez de seguir con lo que sonaba.
+- **Volver atrás deslizando.** Desliza desde el borde izquierdo para cerrar una ventana o volver al inicio, como en el iPhone. También vale el botón atrás de Android o del navegador. Durante un entreno no se sale: hay que pulsar Terminar.
+- **La actividad se abre arriba del todo** en el móvil, no al final.
+
+# Novedades de la versión 36
 
 - **El iPhone ya no te sube arriba.** Al ver una actividad en Safari, la página volvía al principio cada vez que se escondía o aparecía la barra de direcciones. Ahora se queda donde estás, también al girar el móvil.
 

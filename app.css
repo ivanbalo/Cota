@@ -298,3 +298,9 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
 }
 @media(orientation:portrait) and (max-height:740px){#ride.pw #mid{height:max(170px,32vh)}}
 #ride:not(.pw) #bCls{display:none}#bCls[aria-pressed=true]{background:var(--cap);color:#000;border-color:var(--cap)}
+/* v37: botón «Soltar carga» */
+#bEase{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:8;font:800 clamp(20px,2.2vw,34px)/1.1 var(--num);padding:14px 30px;border-radius:14px;background:#ff9f1c;color:#000;border:0;box-shadow:0 6px 24px #000a;white-space:nowrap;max-width:calc(100% - 24px);overflow:hidden;text-overflow:ellipsis}
+#bEase.on{background:#2b2b2b;color:#ffd60a;box-shadow:inset 0 0 0 3px #ffd60a}
+#bEase[hidden]{display:none!important}
+@media(prefers-reduced-motion:no-preference){#bEase:not(.on){animation:easeP 1.4s ease-in-out infinite}@keyframes easeP{50%{box-shadow:0 0 0 8px #ff9f1c66,0 6px 24px #000a}}}
+#swipeB{position:fixed;left:0;top:50%;z-index:9999;width:48px;height:48px;border-radius:50%;background:#2b2b2b;color:#fff;display:grid;place-items:center;transform:translate(-56px,-50%);opacity:0;pointer-events:none;box-shadow:0 4px 18px #000a}#swipeB.go{background:var(--cap);color:#000}

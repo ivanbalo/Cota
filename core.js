@@ -433,6 +433,8 @@ class PowerRide extends Ride {
      así no se clava el pedal al volver. */
   command(dt, cad) {
     const on = this.state === 'riding' && !this.auto;
+    /* «Soltar carga»: pendiente cuesta abajo hasta que vuelves a estar cerca de la cadencia que toca; luego el freno vuelve poco a poco */
+    if (this.ease) { if (cad >= this.easeTo) { this.ease = false; this.held = true; this.ramp = 0.5; } else return { k: 'g', v: -4 }; }
     if (!on || cad < 40) this.held = false; else if (cad >= 50) this.held = true;
     if (!this.held) { this.ramp = 0.5; return { k: 'g', v: 0 }; }
     this.ramp = Math.min(1, this.ramp + dt / 10);
