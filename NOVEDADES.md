@@ -1,4 +1,10 @@
-# Novedades de Cota, versión 38
+# Novedades de Cota, versión 39
+
+- **Tres rutas en la portada.** Al abrir Cota salen tres rutas distintas, entre las tuyas y las del catálogo, que van pasando solas. Cambian cada vez que la abres. Desliza o toca los puntos para pasar de una a otra.
+- **Descartar la actividad.** Al pulsar Terminar, o al llegar al final de una ruta o de una sesión de potencia, puedes descartarla para que no se guarde. Cota te pregunta antes si estás seguro.
+- **Si no respondes, se guarda.** Al llegar al final, si en un minuto no eliges nada, la actividad se guarda sola.
+
+# Novedades de la versión 38
 
 - **Spinning Technogym.** Nuevo plan con las 26 clases del programa Group Cycle de Technogym, una por semana desde el 4 de enero de 2027. Está en «Mis planes»; si lo quieres en el inicio, «Opciones» y «Usarlo como Tu plan».
 - **Una lista de Spotify para cada clase.** 26 listas distintas, ordenadas por intensidad, que suenan desde la primera canción al empezar la clase.

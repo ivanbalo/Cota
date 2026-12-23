@@ -48,7 +48,7 @@ Si ya usabas la versión anterior, descomprime esta **encima de la misma carpeta
 1. Conecta la bici y el pulsómetro y abre la ficha de Gijón - Noreña - Gijón.
 2. Escribe **11** en «Desde el km» y pulsa «Hacer la ruta». Ahí empieza la subida; el primer kilómetro de la ruta es casi llano.
 3. Pulsa «Empezar» y pedalea. La resistencia debe subir poco a poco con la pendiente.
-4. Al llegar a 1 km, pulsa «Terminar» y después «Subir a Strava».
+4. Al llegar a 1 km, pulsa «Terminar», «Guardar» y después «Subir a Strava».
 
 La actividad se sube como paseo virtual, con la visibilidad que tengas por defecto en Strava.
 

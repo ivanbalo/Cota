@@ -9,8 +9,11 @@ let SRV = { web: false, mail: false, invite: false }; // qué servidor hay detr�
 const noSrv = () => SRV.casa ? 'No hay conexión con Cota. Comprueba que sigue encendido el ordenador donde está.' : SRV.web ? 'No hay conexión con Cota. Comprueba internet y prueba de nuevo.' : 'No se encuentra el servidor de Cota. Vuelve a abrir «iniciar» y deja abierta la ventana negra.';
 let toastT; const toast = m => { $('toast').textContent = m; $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(() => $('toast').hidden = true, 5000); };
 
-const askText = (t, v = '') => new Promise(ok => { const d = $('dAsk'), i = $('askI'); $('askT').textContent = t; i.hidden = false; i.value = v; d.returnValue = ''; d.onclose = () => { i.hidden = true; ok(d.returnValue === 'ok' ? i.value.trim() : null); }; d.showModal(); i.focus(); i.select(); });
-const ask = t => new Promise(ok => { const d = $('dAsk'); $('askI').hidden = true; $('askT').textContent = t; d.returnValue = ''; d.onclose = () => ok(d.returnValue === 'ok'); d.showModal(); });
+/* Ventana de pregunta. Con «no» sale un tercer botón, y entonces responde 'ok', 'no' o '' */
+const askBtns = (ok = 'Aceptar', no = '', cancel = 'Cancelar') => { $('askY').textContent = ok; $('askN').textContent = no; $('askN').hidden = !no; $('askC').textContent = cancel; $('askC').hidden = !cancel; };
+const askText = (t, v = '') => new Promise(ok => { const d = $('dAsk'), i = $('askI'); askBtns(); $('askT').textContent = t; i.hidden = false; i.value = v; d.returnValue = ''; d.onclose = () => { i.hidden = true; ok(d.returnValue === 'ok' ? i.value.trim() : null); }; d.showModal(); i.focus(); i.select(); });
+const ask3 = (t, y, no, cancel) => new Promise(ok => { const d = $('dAsk'); askBtns(y, no, cancel); $('askI').hidden = true; $('askT').textContent = t; d.returnValue = ''; d.onclose = () => ok(d.returnValue); if (!d.open) d.showModal(); });
+const ask = (t, y) => ask3(t, y).then(v => v === 'ok');
 
 /* ---------- Ajustes y almacenamiento ---------- */
 const cfg = { pwUnit: 'w', cdown: true, pwClase: false, pwMusic: '', segs: [], tvLay: 'clasico', celeb: true, live3d: false, rider: 75, bike: 8, smooth: 'media', maxGrade: 20, difficulty: 100, ftp: 0, gkey: '', auto: false, music: false, vol: 70, genre: 'sorpresa', tvSound: false, spTv: true, tvWait: true, tvNews: true, coast: false, drive: null, alias: '', color: '', rankOn: true, mailWeek: true, fcMax: 0, fcRep: 0, prof: { win: 2000, col: 'pend', km: true, rivals: true, ex: 1 }, program: null, ftpLog: [] };
@@ -313,9 +316,10 @@ function ribbon(cv, P, { yaw = 0, cx = .5, cy = .62, size = .46, at = null } = {
   if (at != null) { const q = Q[Math.round(at * (Q.length - 1))]; x.fillStyle = '#ffd60a'; x.strokeStyle = '#000'; x.lineWidth = 4; x.beginPath(); x.arc(q[0], q[1] - q[2], 12, 0, 7); x.fill(); x.stroke(); }
 }
 const still = matchMedia('(prefers-reduced-motion:reduce)'); let heroP = null, heroT = 0;
+const heroCy = () => { const h = $('hero'), H = h.clientHeight; return C.clamp(($('heroTx').offsetTop - .13 * innerWidth * .47) / H, .25, .42); }; // en el móvil, el dibujo queda encima del nombre aunque ocupe dos líneas
 function spin(t) { // la portada gira despacio, solo mientras se ve
   requestAnimationFrame(spin); const on = !$('home').hidden && scrollY < innerHeight * .8, lg = !$('login').hidden; if (!heroP || !(on || lg) || document.hidden || document.querySelector('dialog[open]') || (still.matches && heroT) || t - heroT < 32) return; heroT = t;
-  const yaw = still.matches ? .3 : .45 * Math.sin(t / 9000) + .15, phone = innerWidth < 760 || innerHeight > innerWidth; if (lg) ribbon($('loginArt'), heroP, { yaw, size: .44, cy: .6 }); else ribbon($('heroCv'), heroP, phone ? { yaw, cy: .42, size: .47 } : { yaw, cx: .66, cy: .64, size: .34 });
+  const yaw = still.matches ? .3 : .45 * Math.sin(t / 9000) + .15, phone = innerWidth < 760 || innerHeight > innerWidth; if (lg) ribbon($('loginArt'), heroP, { yaw, size: .44, cy: .6 }); else ribbon($('heroCv'), heroP, phone ? { yaw, cy: heroCy(), size: .47 } : { yaw, cx: .66, cy: .64, size: .34 });
 }
 /* ---------- Inicio ---------- */
 const cache = new Map();
@@ -363,19 +367,47 @@ async function home() {
   for (const r of done) { const s = C.summarize(r.samples), li = document.createElement('li'); li.dataset.id = r.id; li.innerHTML = `<input type="checkbox" class="sel" aria-label="Elegir ${esc(r.title || r.name)}"><span><b>${esc(r.title || r.name)}</b><br><small>${new Date(r.start).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}${r.demo ? ', simulado' : ''}${r.strava ? ', en Strava' : ''}</small></span><span class="num">${nf(s.dist / 1000, 1)} km &nbsp;${hms(s.time)} &nbsp;${nf(s.avgP)} W</span><span class="row"><button>Ver</button><button class="quiet" aria-label="Borrar el entreno">${ico('i-x')}</button></span>`; const b = li.querySelectorAll('button'); b[0].onclick = () => summary(r); b[1].onclick = async () => { if (await ask('¿Borrar este entreno? Estará 30 días en la papelera por si lo quieres recuperar.')) { await trash('rides', r.id); home(); } }; li.querySelector('.sel').onchange = logCount; li.onclick = e => { if (!$('log').classList.contains('edit') || e.target.matches('.sel')) return; const k = li.querySelector('.sel'); k.checked = !k.checked; logCount(); }; $('log').append(li); }
 }
 function hero(routes, done, open) {
-  const t = $('heroTx');
+  const t = $('heroTx'); heroL = [];
   if (open) {
     const at = open.kind ? 'en el minuto ' + Math.floor(open.samples.length / 60) : 'en el km ' + nf(last(open.samples).d / 1000, 1), r = routes.find(q => q.id === open.routeId); heroP = shape(r ? build(r) : C.buildRoute(example().pts, cfg), 520); heroT = 0;
-    t.innerHTML = `<h1>${esc(open.name)}</h1><p>Lo dejaste a medias ${at}.</p><div class="row" id="recover"><button class="main">${ico('i-play')}Continuar</button><button class="go">Dar por terminada</button></div>`; const b = t.querySelectorAll('button');
+    t.innerHTML = `<h1>${esc(open.name)}</h1><p>Lo dejaste a medias ${at}.</p><div class="row" id="recover"><button class="main">${ico('i-play')}Continuar</button><button class="go">Dar por terminada</button><button class="go">Descartar</button></div>`; const b = t.querySelectorAll('button');
     b[0].onclick = () => { if (open.kind) return openPower(open.plan, open.demo, open); r ? openRide(r, open.demo, open) : toast('La ruta original ya no está. Puedes dar el entreno por terminado.'); };
-    b[1].onclick = async () => { open.state = 'done'; await put('rides', open); summary(open); }; return;
+    b[1].onclick = async () => { open.state = 'done'; await put('rides', open); summary(open); };
+    b[2].onclick = async () => { if (await askDrop()) dropRide(open); }; return;
   }
-  const lastR = done.find(d => d.routeId && routes.some(r => r.id === d.routeId)), r = lastR && done[0] === lastR ? routes.find(q => q.id === lastR.routeId) : routes[0];
-  if (!r) { heroP = shape(C.buildRoute(example().pts, cfg), 520); heroT = 0; t.innerHTML = `<h1>Sube tu primera ruta</h1><p>Elige un GPX y recórrelo desde casa, con su desnivel real.</p><div class="row"><button class="main">${ico('i-up')}Subir GPX</button></div>`; t.querySelector('button').onclick = () => $('file').click(); return; }
-  const rt = build(r); heroP = shape(rt, 520); heroT = 0;
-  t.innerHTML = `<h1>${esc(r.name)}</h1><div class="facts">${facts(rt)}</div><div class="row">${PREVIEW ? '' : `<button class="main">${ico('i-play')}Hacer la ruta</button>`}<button class="${PREVIEW ? 'main' : 'go'}">${PREVIEW ? ico('i-play') : ''}Simular</button><button class="go">Ver ficha</button></div>`;
-  const b = [...t.querySelectorAll('button')]; if (!PREVIEW) b.shift().onclick = () => openRide(r); b[0].onclick = () => openRide(r, true); b[1].onclick = () => routeCard(r);
+  heroPick(routes); if (heroL.length) return heroShow(heroI);
+  heroP = shape(C.buildRoute(example().pts, cfg), 520); heroT = 0; t.innerHTML = `<h1>Sube tu primera ruta</h1><p>Elige un GPX y recórrelo desde casa, con su desnivel real.</p><div class="row"><button class="main">${ico('i-up')}Subir GPX</button></div>`; t.querySelector('button').onclick = () => $('file').click();
 }
+/* Portada: tres rutas al azar que van pasando. Se eligen al abrir Cota, sin repetir las de las últimas veces, y no cambian mientras sigue abierta */
+const HERO_N = 3, HERO_MS = 8000; let heroIds = [], heroL = [], heroI = 0, heroAt = 0, awayT = 0;
+const heroNew = () => { heroIds = []; heroI = 0; };
+function heroPick(routes) {
+  const n = Math.min(HERO_N, routes.length), K = 'cota-portada-' + user?.id; heroIds = heroIds.filter(id => routes.some(r => r.id === id)).slice(0, n);
+  if (heroIds.length < n) {
+    let old = []; try { old = JSON.parse(localStorage.getItem(K)) || []; } catch {} old = old.slice(-Math.max(0, Math.min(30, routes.length - n)));
+    const free = routes.filter(r => !heroIds.includes(r.id)), pool = free.filter(r => !old.includes(r.id)), add = [];
+    while (heroIds.length < n) { const from = pool.length ? pool : free.filter(r => !heroIds.includes(r.id)), r = from.splice(Math.floor(Math.random() * from.length), 1)[0]; heroIds.push(r.id); add.push(r.id); }
+    try { localStorage.setItem(K, JSON.stringify(old.concat(add).slice(-30))); } catch {}
+  }
+  heroL = heroIds.map(id => routes.find(r => r.id === id)); if (heroI >= heroL.length) heroI = 0;
+}
+function heroShow(i, move) {
+  const t = $('heroTx'), n = heroL.length, r = heroL[heroI = (i + n) % n], rt = build(r); heroP = shape(rt, 520); heroT = 0; heroAt = Date.now();
+  t.innerHTML = `<h1>${esc(r.name)}</h1><div class="facts">${facts(rt)}</div><div class="row">${PREVIEW ? '' : `<button class="main">${ico('i-play')}Hacer la ruta</button>`}<button class="${PREVIEW ? 'main' : 'go'}">${PREVIEW ? ico('i-play') : ''}Simular</button><button class="go">Ver ficha</button></div>${n > 1 ? `<div class="dots" role="group" aria-label="Rutas propuestas">${heroL.map((q, k) => `<button data-i="${k}" aria-label="${esc(q.name)}"${k === heroI ? ' aria-current="true"' : ''}></button>`).join('')}</div>` : ''}`;
+  const b = [...t.querySelectorAll('.row button')]; if (!PREVIEW) b.shift().onclick = () => openRide(r); b[0].onclick = () => openRide(r, true); b[1].onclick = () => routeCard(r);
+  for (const e of t.querySelectorAll('.dots button')) e.onclick = () => { heroShow(+e.dataset.i, true); t.querySelector('.dots [aria-current]').focus({ preventScroll: true }); };
+  if (move && !still.matches) for (const e of [t, $('heroCv')]) e.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 500, easing: 'ease-out' });
+}
+setInterval(() => { // pasa sola a la siguiente, salvo que no se vea o la persona esté con ella
+  if (heroL.length < 2 || still.matches || $('home').hidden || document.hidden || document.querySelector('dialog[open]') || scrollY > innerHeight * .5 || Date.now() - heroAt < HERO_MS) return;
+  if ($('heroTx').querySelector(':focus-visible') || matchMedia('(hover:hover)').matches && $('heroTx').matches(':hover')) return; heroShow(heroI + 1, true);
+}, 500);
+{ let p = null; const h = $('hero'); // en pantallas táctiles, también deslizando
+  h.addEventListener('touchstart', e => { const q = e.touches[0]; heroAt = Date.now(); p = e.touches.length === 1 && q.clientX >= 24 ? { x: q.clientX, y: q.clientY } : null; }, { passive: true });
+  h.addEventListener('touchend', e => { if (!p) return; const q = e.changedTouches[0], dx = q.clientX - p.x, dy = q.clientY - p.y; p = null; if (heroL.length > 1 && Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) heroShow(heroI + (dx < 0 ? 1 : -1), true); }, { passive: true });
+}
+/* Instalada en el móvil, Cota puede quedarse abierta de un día para otro: tras media hora fuera, cuenta como abrirla de nuevo */
+document.addEventListener('visibilitychange', () => { if (document.hidden) { awayT = Date.now(); return; } if (awayT && Date.now() - awayT > 18e5) { heroNew(); if (user && !ride && !$('home').hidden && !document.querySelector('dialog[open]')) home(); } awayT = 0; });
 function sheet(html) { const d = $('dCard'); d.innerHTML = `<button class="x" aria-label="Cerrar">${ico('i-x')}</button>` + html; d.querySelector('.x').onclick = () => d.close(); d.onclick = e => { if (e.target === d) d.close(); }; d.showModal(); d.scrollTop = 0; return d; }
 /* Clave del ranking: la del catálogo, o la huella del trazado para las rutas propias */
 const rkey = r => r.cat ? r.id : (r._k ||= C.routeKey(r.pts)), offi = r => r._oc ||= C.officialClimbs(r.pts);
@@ -785,7 +817,7 @@ function draw(force) {
   drawMap($('map'), rt, d, mates); satMove(q, mates); grpList(d);
 }
 $('bGo').onclick = () => { const now = Date.now(); if (ride.state === 'riding') { ride.pause(now); $('bGo').textContent = 'Continuar'; persist(); } else { $('fromL').hidden = true; if (ride.state === 'ready' && !ride.flat) pickGhost(); if (ride.state === 'ready' && ride.flat && spOn() && rec?.plan?.sp && self.CotaSpot?.S.st?.connected) self.CotaSpot.startList(rec.plan.sp); ride.state === 'ready' ? ride.start(now) : ride.resume(now); $('bGo').textContent = 'Pausar'; wake(); djOn(); } draw(true); };
-$('bEnd').onclick = async () => { if (!ride.samples.length) { leave(); return home(); } if (await ask('¿Terminar el entreno aquí? Se guardará lo que llevas.')) finish(); };
+$('bEnd').onclick = async () => { if (!ride.samples.length) { leave(); return home(); } const r = rec, v = await ask3('¿Terminar el entreno aquí? Puedes guardar lo que llevas o descartarlo.', 'Guardar', 'Descartar', 'Seguir'); if (!ride || rec !== r || finishing) return; if (v === 'ok') return finish(true); if (v === 'no' && await askDrop() && ride && rec === r && !finishing) { finishing = true; leave(); dropRide(r); } };
 $('diff').oninput = e => { cfg.difficulty = +e.target.value; if (ride) ride.cfg.difficulty = cfg.difficulty; $('diffO').textContent = cfg.difficulty + ' %'; saveCfg(); };
 const startAt = m => { if (!ride || ride.state !== 'ready' || ride.samples.length) return; ride.from(m); draw(true); };
 $('from').oninput = e => startAt((parseFloat(e.target.value) || 0) * 1000);
@@ -799,7 +831,20 @@ addEventListener('keydown', e => { if (!ride || /INPUT|SELECT/.test(e.target.tag
 $('warp').onchange = e => { if (ride && demo) ride.cfg.warp = +e.target.value; };
 $('bFs').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => {});
 function leave() { clearInterval(timer); sat.v3?.close(); sat.v3 = null; $('lft')._k = ''; djOff(); self.CotaSpot?.close(); rival = null; if (!demo && bike.ok) pushCmd({ k: 'g', v: 0 }); lock?.release?.().catch(() => {}); lock = null; ride = null; if (document.fullscreenElement && !tvOn) document.exitFullscreen(); }
-async function finish() { if (finishing) return; finishing = true; const now = Date.now(); if (ride.state === 'riding') ride.pause(now); const p = last(ride.pauses); if (p && p[1] == null) ride.pauses.pop(); rec.state = 'done'; const r = rec; await persist(); leave(); await summary(r); afterRide(r); if (cfg.auto && !r.demo && strava?.connected && r.samples.length >= 60) $('bUp').click(); }
+/* Descartar: un entreno sin terminar solo está en este aparato, así que basta con borrarlo de aquí */
+const askDrop = () => ask('¿Seguro que quieres descartar la actividad? No se guardará y no podrás recuperarla.', 'Descartar');
+async function dropRide(r) { await db('rides', o => o.delete(r.id), 'readwrite').catch(() => {}); await home(); toast('Actividad descartada.'); }
+async function finish(sure) { // sure: ya ha dicho que la guarda. Si no, al llegar al final se pregunta, y sin respuesta en un minuto se guarda
+  if (finishing) return; finishing = true; const now = Date.now(), r = rec; if (ride.state === 'riding') ride.pause(now); const p = last(ride.pauses); if (p && p[1] == null) ride.pauses.pop();
+  if (sure) r.state = 'done'; await persist(); leave();
+  if (!sure) {
+    let late = false; const T = setTimeout(() => { late = true; if ($('dAsk').open) $('dAsk').close(''); }, 60000);
+    while (!late && await ask3('¡Has terminado! ¿Guardamos la actividad? Si no respondes en un minuto, se guarda sola.', 'Guardar', 'Descartar', '') === 'no') if (await askDrop() && !late) { clearTimeout(T); return dropRide(r); }
+    clearTimeout(T);
+    r.state = 'done'; await put('rides', r).catch(() => toast('No se puede guardar el entreno en el navegador. Queda poco espacio.'));
+  }
+  await summary(r); afterRide(r); if (cfg.auto && !r.demo && strava?.connected && r.samples.length >= 60) $('bUp').click();
+}
 addEventListener('beforeunload', e => { if (ride && ride.samples.length) { persist(); e.preventDefault(); } });
 
 /* ---------- Rodar en grupo ---------- */
@@ -1405,7 +1450,7 @@ function goto(to, note) {
   $('lSwap').textContent = to === 'in' ? 'Crear una cuenta' : 'Volver a iniciar sesión'; $('lForgot').hidden = to !== 'in'; $('lAgain').hidden = !(to === 'code' || to === 'reset'); $('lCode').value = '';
   if (to === 'reset') $('lPass').value = ''; if (!$('login').hidden) $('l' + f[0]).focus();
 }
-function showLogin(note) { for (const k of ['home', 'ride', 'sum']) $(k).hidden = true; $('login').hidden = false; if (note) { $('fLogin').hidden = true; $('lNote').textContent = note; } else { $('lNote').hidden = SRV.web; goto('in'); } heroP = shape(C.buildRoute(example().pts, cfg), 520); heroT = 0; }
+function showLogin(note) { heroNew(); for (const k of ['home', 'ride', 'sum']) $(k).hidden = true; $('login').hidden = false; if (note) { $('fLogin').hidden = true; $('lNote').textContent = note; } else { $('lNote').hidden = SRV.web; goto('in'); } heroP = shape(C.buildRoute(example().pts, cfg), 520); heroT = 0; }
 $('lSwap').onclick = () => goto(step === 'in' ? 'up' : 'in'); $('lForgot').onclick = () => goto('forgot');
 const post = async (u, b) => { const r = await fetch(u, { method: 'POST', body: JSON.stringify(b) }), j = await r.json(); if (!r.ok) throw new Error(j.error); return j; };
 const sent = () => `Hemos enviado un código de 6 cifras a ${$('lMail').value.trim()}. Puede tardar un par de minutos. Si no lo ves, mira en el correo no deseado.`;

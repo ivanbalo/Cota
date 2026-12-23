@@ -35,6 +35,7 @@ dialog{border:1px solid #2c2c2c;box-shadow:0 24px 60px #000;border-radius:12px;p
 #hero{position:relative;height:min(82dvh,780px);min-height:520px;display:flex;align-items:end;padding:100px var(--pad) 54px;overflow:hidden}
 #heroCv{position:absolute;inset:0;height:100%}#hero::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#000d 0,#0007 34%,#0000 62%),linear-gradient(0deg,#000 0,#0000 34%);pointer-events:none}
 #heroTx{position:relative;z-index:1;max-width:620px;display:grid;gap:18px}#heroTx h1{font-size:clamp(46px,6.6vw,92px);line-height:.94;text-wrap:balance;overflow-wrap:anywhere}#heroTx .main,#heroTx .go{min-height:56px;padding-inline:28px;font-size:19px}
+.dots{display:flex;margin:-6px 0 -14px -12px}.dots button{width:34px;min-width:0;height:44px;min-height:44px;padding:0;background:none;display:grid;place-items:center}.dots button::before{content:"";width:10px;height:10px;border-radius:50%;background:#fff6;transition:background .2s}.dots button:hover::before{background:#fffb}.dots button[aria-current]::before{background:var(--cap)}
 .facts{display:flex;flex-wrap:wrap;gap:4px 26px}.facts span{font-weight:500}.facts b{font:700 28px/1.1 var(--num);margin-right:5px}
 #home main{display:grid;gap:52px;padding-bottom:80px;position:relative}
 #noBt{margin:0 var(--pad);padding:14px 18px;background:var(--s2);border-radius:8px}
